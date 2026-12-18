@@ -84,8 +84,7 @@
       back: 'red',             // 'red' | 'blue' | 'green' | 'gold' | 'sun' | 'purple'
       mode: 'easy',            // 'easy' (มีตัวช่วย) | 'normal' (โหมดปกติ)
       bet: 'low',              // 'low' (1/2) | 'mid' (5/10) | 'high' (20/40)
-      botCount: 1,             // 1 | 2 | 3 bots (2..4 players total)
-      colorRule: 'samecolor6'  // 'samecolor6'
+      botCount: 1              // 1 | 2 | 3 bots (2..4 players total)
     }
   };
 
@@ -631,13 +630,12 @@
     return targetSuit || cards[0].suit;
   }
 
-  function evaluateWin(cards, jokerRank, deadRank, colorRule) {
+  function evaluateWin(cards, jokerRank, deadRank) {
     if (!cards || cards.length !== 6) {
       return null;
     }
     var jr = (typeof jokerRank === 'number') ? jokerRank : state.jokerRank;
     var dr = (arguments.length >= 3) ? deadRank : state.deadRank;
-    var cr = colorRule || state.settings.colorRule;
 
     var i;
     for (i = 0; i < 6; i++) {
@@ -687,28 +685,7 @@
       };
     }
 
-    if (cr === 'samecolor6' || cr === 'both') {
-      var targetColor = null;
-      var sameColor = true;
-      for (i = 0; i < 6; i++) {
-        if (isJoker(cards[i], jr)) { continue; }
-        var col = cardColor(cards[i]);
-        if (targetColor === null) {
-          targetColor = col;
-        } else if (col !== targetColor) {
-          sameColor = false;
-          break;
-        }
-      }
-      if (sameColor) {
-        return {
-          type: 'special_color',
-          label: 'เซ็ตพิเศษ: คู่สี (' + (targetColor === 'red' ? 'แดงล้วน 6 ใบ' : 'ดำล้วน 6 ใบ') + ')',
-          cards: cards.slice()
-        };
-      }
-    }
-
+    // Note: All-6-cards-same-color (mixed suits) is NOT a win — all 6 cards must share the same SUIT/SYMBOL (handled above as special_flush = 4x).
     // Also support 3 same-rank same-color pairs (e.g., 2♥+2♦, 4♠+4♣, 7♥+7♦)
     var colorPairs = findThreePairs(cards, canPairSameRankColor, jr, dr);
     if (colorPairs) {
@@ -769,8 +746,6 @@
     var deadCount = 0;
     var jokerCount = 0;
     var courtCount = 0;
-    var redCount = 0;
-    var blackCount = 0;
     var suitCounts = { S: 0, H: 0, D: 0, C: 0 };
 
     var minCourtRank = (getBotCount() >= 3) ? 10 : 11;
@@ -778,7 +753,6 @@
       if (isDead(cards[i], dr)) { deadCount++; }
       if (isJoker(cards[i], jr)) { jokerCount++; }
       if (cards[i].rank >= minCourtRank) { courtCount++; }
-      if (cardColor(cards[i]) === 'red') { redCount++; } else { blackCount++; }
       suitCounts[cards[i].suit] = (suitCounts[cards[i].suit] || 0) + 1;
     }
 
@@ -810,10 +784,7 @@
         }
       }
       if (courtCount >= 4) { score += 35; }
-      if (suitCounts.S >= 4 || suitCounts.H >= 4 || suitCounts.D >= 4 || suitCounts.C >= 4) { score += 40; }
-      if (state.settings.colorRule === 'samecolor6' && (redCount >= 4 || blackCount >= 4)) {
-        score += 30;
-      }
+      if (suitCounts.S >= 4 || suitCounts.H >= 4 || suitCounts.D >= 4 || suitCounts.C >= 4) { score += 45; }
     }
 
     score += outs * 5;

@@ -195,22 +195,7 @@ function evaluateWin(cards, jokerRank, deadRank, playerCount) {
     };
   }
 
-  var targetColor = null;
-  var sameColor = true;
-  for (i = 0; i < 6; i++) {
-    if (isJoker(cards[i], jokerRank)) { continue; }
-    var col = cardColor(cards[i]);
-    if (targetColor === null) { targetColor = col; }
-    else if (col !== targetColor) { sameColor = false; break; }
-  }
-  if (sameColor) {
-    return {
-      type: 'special_color',
-      label: 'เซ็ตพิเศษ: คู่สี (' + (targetColor === 'red' ? 'แดงล้วน 6 ใบ' : 'ดำล้วน 6 ใบ') + ')',
-      cards: cards.slice()
-    };
-  }
-
+  // All-6-cards-same-color (mixed suits) is NOT a win — all 6 must share the exact same suit (special_flush above).
   var colorPairs = findThreePairs(cards, canPairSameRankColor, jokerRank, deadRank);
   if (colorPairs) {
     return {

@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.1.5 - Fix multi-bot result modal layout overflow
+# Version 3.1.6 - Require exact same suit/symbol for 6-card flush (remove same-color-only 6-card win)
 
 CACHE:
 index.html
-style.css?v=315
-game.js?v=315
+style.css?v=316
+game.js?v=316
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg
