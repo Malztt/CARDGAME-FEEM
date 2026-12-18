@@ -742,16 +742,21 @@
     var i;
     var deadCount = 0;
     var jokerCount = 0;
-    var courtCount = 0;
+    var courtReady = 0;
     var suitCounts = { S: 0, H: 0, D: 0, C: 0 };
 
     var minCourtRank = (getBotCount() >= 3) ? 10 : 11;
     for (i = 0; i < cards.length; i++) {
       if (isDead(cards[i], dr)) { deadCount++; }
-      if (isJoker(cards[i], jr)) { jokerCount++; }
-      if (cards[i].rank >= minCourtRank) { courtCount++; }
-      suitCounts[cards[i].suit] = (suitCounts[cards[i].suit] || 0) + 1;
+      if (isJoker(cards[i], jr)) {
+        jokerCount++;
+        courtReady++;
+      } else {
+        if (cards[i].rank >= minCourtRank) { courtReady++; }
+        suitCounts[cards[i].suit] = (suitCounts[cards[i].suit] || 0) + 1;
+      }
     }
+    var maxSuitReady = Math.max(suitCounts.S, suitCounts.H, suitCounts.D, suitCounts.C) + jokerCount;
 
     score -= deadCount * 120;
     var bestPairs = findBestPartialPairs(cards, jr, dr);
@@ -780,12 +785,62 @@
           }
         }
       }
-      if (courtCount >= 4) { score += 55; }
-      if (suitCounts.S >= 4 || suitCounts.H >= 4 || suitCounts.D >= 4 || suitCounts.C >= 4) { score += 45; }
+      var isNormalMode = (state.settings.mode === 'normal');
+      if (courtReady >= 5) { score += isNormalMode ? 240 : 120; }
+      else if (courtReady >= 4) { score += isNormalMode ? 85 : 55; }
+      if (maxSuitReady >= 5) { score += isNormalMode ? 200 : 100; }
+      else if (maxSuitReady >= 4) { score += isNormalMode ? 70 : 45; }
     }
 
     score += outs * 5;
     return score;
+  }
+
+  function shouldBotPassForJackpot(bot, flipped, winInfo, isDrawer) {
+    // Only in Normal Mode: Bots sometimes Pass on ordinary 1x/2x wins to chase 5x Court or 4x Flush!
+    if (state.settings.mode !== 'normal') { return null; }
+    if (!bot || !winInfo || winInfo.isCourtWin || winInfo.isFlush) { return null; }
+    if (state.deck.length < 6) { return null; }
+
+    var jr = state.jokerRank;
+    var dr = state.deadRank;
+    var minCourtRank = (getBotCount() >= 3) ? 10 : 11;
+    var checkCards = isDrawer ? bot.hand.concat([flipped]) : bot.hand;
+    var deadCnt = 0;
+    var jokerCnt = 0;
+    var courtReady = 0;
+    var suitCnt = { S: 0, H: 0, D: 0, C: 0 };
+    var i;
+    for (i = 0; i < checkCards.length; i++) {
+      if (isDead(checkCards[i], dr)) { deadCnt++; }
+      if (isJoker(checkCards[i], jr)) {
+        jokerCnt++;
+        courtReady++;
+      } else {
+        if (checkCards[i].rank >= minCourtRank) { courtReady++; }
+        suitCnt[checkCards[i].suit] = (suitCnt[checkCards[i].suit] || 0) + 1;
+      }
+    }
+    if (deadCnt > 0) { return null; }
+    var maxSuitReady = Math.max(suitCnt.S, suitCnt.H, suitCnt.D, suitCnt.C) + jokerCnt;
+
+    // 1. Chase 5x Court (ไพ่ขอบ 5 เท่า)
+    if (!isDrawer && courtReady >= 4 && Math.random() < 0.55) {
+      return { pass: true, reason: 'ไพ่ขอบ 5 เท่า' };
+    }
+    if (isDrawer && courtReady >= 5 && Math.random() < 0.45) {
+      return { pass: true, reason: 'ไพ่ขอบ 5 เท่า' };
+    }
+
+    // 2. Chase 4x Flush (ดอกล้วน 4 เท่า)
+    if (!isDrawer && maxSuitReady >= 4 && Math.random() < 0.45) {
+      return { pass: true, reason: 'ดอกล้วน 4 เท่า' };
+    }
+    if (isDrawer && maxSuitReady >= 5 && Math.random() < 0.35) {
+      return { pass: true, reason: 'ดอกล้วน 4 เท่า' };
+    }
+
+    return null;
   }
 
   function chooseBotDiscardIndex(hand6) {
@@ -967,7 +1022,8 @@
       return wrap;
     }
 
-    var helperEnabled = (state.settings.mode === 'easy');
+    // All modes show Joker/Dead badges & V-pair helpers!
+    var helperEnabled = true;
     var cardIsJoker = !opts.hideBadges && (helperEnabled || opts.forceJokerHighlight) && state.jokerRank !== null && isJoker(card);
     var cardIsDead = !opts.hideBadges && helperEnabled && state.deadRank !== null && isDead(card);
 
@@ -1034,7 +1090,7 @@
     mover.style.transform = initTransform;
 
     var flipInner = null;
-    var helperEnabled = (state.settings.mode === 'easy');
+    var helperEnabled = true;
     if (flipToFace && card) {
       var scene = document.createElement('div');
       scene.className = 'fx-flip-scene';
@@ -1462,7 +1518,7 @@
     }
 
     var deckLabel = DECK_NAMES[state.settings.deck] || DECK_NAMES.deck1;
-    var modeLabel = (state.settings.mode === 'easy') ? 'โหมดง่าย' : 'โหมดปกติ';
+    var modeLabel = (state.settings.mode === 'easy') ? 'โหมดง่าย' : 'โหมดปกติ (บอทลุ้น 4×/5×)';
     var botLabel = curBotCount + ' บอท (' + (curBotCount + 1) + ' คน)';
     dom.rulesSelectionSummary.textContent = deckLabel + ' \u2022 ' + botLabel + ' \u2022 ' + modeLabel + ' \u2022 ' + rate.label;
 
@@ -2061,9 +2117,9 @@
 
     var canSelect = (!state.busy && (state.phase === 'PLAYER_DISCARD' || state.phase === 'PLAYER_CAN_KNOCK_PICK' || (state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard)));
     var canDrag = (!state.busy && state.phase !== 'DEALING' && state.phase !== 'ROUND_END' && state.phase !== 'BOT_TURN' && state.phase !== 'RESOLVING_PLAYER_DRAW' && state.playerHand.length > 0);
-    var isEasy = (state.settings.mode === 'easy');
+    var isEasy = true;
 
-    // Special 6-card win bar highlight (only if easy mode, non-pair special win, and knock is legal this turn)
+    // Special 6-card win bar highlight (all modes when knock is legal this turn)
     var specialWin = (isEasy && state.playerHand.length === 6 && !state.turnKnockBlocked) ? evaluateWin(state.playerHand) : null;
     var isSpecialSet = (specialWin && !specialWin.pairs);
 
@@ -2698,7 +2754,7 @@
     if (showDiscardBtn && state.playerHand[state.selectedIndex]) {
       dom.btnDiscardSelected.textContent = 'ทิ้ง ' + cardText(state.playerHand[state.selectedIndex]) + ' ลงกองขวา';
     }
-    var showSortBtn = (state.settings.mode === 'easy' && !isWinPrompt);
+    var showSortBtn = !isWinPrompt;
     dom.btnSortHand.className = 'btn btn-subtle' + (showSortBtn ? '' : ' hidden');
     dom.btnSortHand.textContent = 'จัดเรียงคู่';
   }
@@ -2722,12 +2778,8 @@
     var oldMap = animateFlip ? snapshotHandPositions() : null;
     var selectedId = (state.selectedIndex !== -1 && state.playerHand[state.selectedIndex]) ? state.playerHand[state.selectedIndex].id : null;
 
-    // Easy mode: auto-discover best pairs; Normal mode: keep player's manually built pairs!
-    if (state.settings.mode === 'easy') {
-      autoPopulateEasyPairs();
-    } else {
-      sanitizeManualPairs();
-    }
+    // All modes get V-pair helper sorting!
+    autoPopulateEasyPairs();
 
     var used = {};
     var sorted = [];
@@ -2803,6 +2855,7 @@
     for (bIdx = 0; bIdx < bc; bIdx++) {
       state.bots[bIdx].hand = [];
       state.bots[bIdx].discard = [];
+      state.bots[bIdx].skipThokOnce = false;
       state.bots[bIdx].speech = '';
       if (state.bots[bIdx].score <= 0) {
         var oldName = state.bots[bIdx].name;
@@ -3163,7 +3216,19 @@
       return;
     }
 
-    // Candidate is a Bot!
+    // Candidate is a Bot! Check if Normal Mode bot decides to PASS on a 1x/2x win to chase 4x/5x!
+    var candBot = state.bots[cand.botIdx];
+    var passDecision = shouldBotPassForJackpot(candBot, flipped, cand.winInfo, cand.isDrawer);
+    if (passDecision && passDecision.pass) {
+      setSingleBotSpeech(cand.botIdx, 'ผ่าน! ลุ้น' + passDecision.reason + '!');
+      showDragToast(candBot.name + ' กดผ่าน! ลุ้น' + passDecision.reason, 'normal');
+      if (cand.isDrawer) {
+        candBot.skipThokOnce = true;
+      }
+      resolveNextDrawWinCandidate(drawerKey, flipped, fallbackFn);
+      return;
+    }
+
     if (cand.isDrawer) {
       state.drawWinQueue = [];
       schedule(function () { continueBotAfterDraw(cand.botIdx); }, bc > 1 ? 1150 : 1300);
@@ -3316,9 +3381,9 @@
         schedule(function () {
           state.busy = false;
           state.phase = 'PLAYER_DECIDE_DRAWN';
-          if (state.settings.mode === 'easy' && isDead(flipped)) {
+          if (isDead(flipped)) {
             setStatus('จั่วได้ ' + cardText(flipped) + ' (ไพ่ขี้!) — แนะนำกด "ทิ้งใบนี้เลย"', false);
-          } else if (state.settings.mode === 'easy' && isJoker(flipped)) {
+          } else if (isJoker(flipped)) {
             setStatus('จั่วได้ ' + cardText(flipped) + ' (ไพ่โจ๊ก!) — กด "เก็บเข้ามือ" หรือ "ทิ้งใบนี้เลย"', false);
           } else {
             setStatus('จั่วได้ ' + cardText(flipped) + ' — เลือกว่าจะ "เก็บเข้ามือ" หรือ "ทิ้งใบนี้เลย"', false);
@@ -3607,6 +3672,7 @@
     state.activeBotIdx = idx;
     var bot = state.bots[idx];
     if (!bot) { return; }
+    bot.skipThokOnce = false;
 
     var leftPile = (idx === 0) ? state.playerDiscard : state.bots[idx - 1].discard;
     var feederKey = (idx === 0) ? 'player' : ('bot_' + (idx - 1));
@@ -3732,7 +3798,9 @@
       state.busy = false;
       renderBotHand();
 
-      var botWinDraw = evaluateWin(bot.hand);
+      var skipThok = !!bot.skipThokOnce;
+      bot.skipThokOnce = false;
+      var botWinDraw = (!skipThok) ? evaluateWin(bot.hand) : null;
       if (botWinDraw) {
         var botWinEach = botWinDraw.isCourtWin ? getBetRate().court : (botWinDraw.isFlush ? getBetRate().flush : getBetRate().thok);
         setSingleBotSpeech(idx, (botWinDraw.isCourtWin ? 'ไพ่ขอบ 5 เท่า!' : (botWinDraw.isFlush ? 'ดอกล้วน 4 เท่า!' : 'ถก! น็อคชนะ')) + ' (+' + (botWinEach * bc) + ' ฿)');

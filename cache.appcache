@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.2.8 - Remove self-discarded rank ban; keep discard-pile knock ban only
+# Version 3.2.9 - Enable V-pair & Joker/Dead helpers in all modes; Normal mode bots can pass 1x/2x to chase 4x/5x
 
 CACHE:
 index.html
-style.css?v=328
-game.js?v=328
+style.css?v=329
+game.js?v=329
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg
