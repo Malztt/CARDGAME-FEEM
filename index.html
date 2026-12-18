@@ -17,7 +17,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23124a32'/%3E%3Crect x='14' y='8' width='36' height='48' rx='6' fill='%23ffffff' stroke='%23d4af37' stroke-width='3'/%3E%3Ctext x='32' y='40' font-size='26' text-anchor='middle' fill='%23d62828'%3E%E2%99%A5%3C/text%3E%3C/svg%3E">
   <title>ไพ่ผสมสิบ (ฉบับคุณยาย)</title>
-  <link rel="stylesheet" href="style.css?v=327">
+  <link rel="stylesheet" href="style.css?v=328">
 </head>
 <body class="deck-1 back-red">
 
@@ -54,7 +54,7 @@
           </div>
 
           <h1 class="title-main-heading">ไพ่ผสมสิบ</h1>
-          <div class="title-edition-pill">ฉบับคุณยาย &bull; สู้บอท 1&ndash;3 ตัว &bull; v3.2.7</div>
+          <div class="title-edition-pill">ฉบับคุณยาย &bull; สู้บอท 1&ndash;3 ตัว &bull; v3.2.8</div>
         </div>
 
         <!-- Existing Save View (Continue vs New Game) -->
@@ -310,7 +310,7 @@
         <div class="rules-tabs-bar" id="rules-tabs-bar">
           <button type="button" class="rules-tab-btn active" data-rules-page="1">1. ผังโต๊ะ &amp; โจ๊ก/ขี้</button>
           <button type="button" class="rules-tab-btn" data-rules-page="2">2. ท่าชนะ (5×–1×)</button>
-          <button type="button" class="rules-tab-btn" data-rules-page="3">3. ข้อห้าม 4 ข้อ</button>
+          <button type="button" class="rules-tab-btn" data-rules-page="3">3. ข้อห้ามสำคัญ</button>
           <button type="button" class="rules-tab-btn" data-rules-page="4">4. ลำดับชนะ &amp; เงิน</button>
         </div>
 
@@ -467,23 +467,23 @@
               </div>
 
               <div class="rule-ban-card">
-                <div class="rule-ban-title"><span class="ban-x">&#10005;</span> 3. ห้ามน็อค "เลขที่เพิ่งทิ้งในรอบนั้น"</div>
-                <div class="rule-ban-visual">
-                  <div class="rule-card-row" data-rule-cards="4S"></div>
-                  <span class="rule-eq-op">&rarr;</span>
-                  <div class="rule-card-row" data-rule-cards="4H:dead"></div>
-                  <div class="rule-ban-tag">รอบนี้ห้ามกินเลข 4!</div>
-                </div>
-                <p class="rule-win-desc">เลขที่เพิ่งทิ้งในรอบนั้น จะ <strong>ห้ามกินในรอบเดียวกัน</strong> (จนกว่าจะวนกลับมาถึงตาเราอีกครั้ง รอบใหม่ก็กลับมาใช้น็อคได้ตามปกติ!)</p>
-              </div>
-
-              <div class="rule-ban-card">
-                <div class="rule-ban-title"><span class="ban-x">&#10005;</span> 4. ห้ามถือ "ไพ่ขี้" ในมือตอนน็อค</div>
+                <div class="rule-ban-title"><span class="ban-x">&#10005;</span> 3. ห้ามถือ "ไพ่ขี้" ในมือตอนน็อค</div>
                 <div class="rule-ban-visual">
                   <div class="rule-card-row" data-rule-cards="7S:dead"></div>
                   <div class="rule-ban-tag">มีไพ่ขี้แม้ 1 ใบ &rarr; น็อคไม่ได้ทุกกรณี!</div>
                 </div>
                 <p class="rule-win-desc">ห้ามจับคู่กับไพ่ขี้เด็ดขาด แม้ 6 ใบจะดอกเดียวกันหรือเป็นไพ่ขอบก็ต้องทิ้งไพ่ขี้ออกก่อนถึงจะน็อคได้</p>
+              </div>
+
+              <div class="rule-ban-card rule-ok-card">
+                <div class="rule-ban-title rule-ok-title"><span class="ok-check">&#10003;</span> น็อคได้จากไพ่ "เปิดจั่วกลางโต๊ะ" เท่านั้น</div>
+                <div class="rule-ban-visual">
+                  <div class="rule-card-row" data-rule-cards="BACK"></div>
+                  <span class="rule-eq-op">&rarr;</span>
+                  <div class="rule-card-row" data-rule-cards="9H"></div>
+                  <div class="rule-ok-tag">เปิดเอง = ถก &bull; คนอื่นเปิด = กิน</div>
+                </div>
+                <p class="rule-win-desc">สรุปจำง่าย: <strong>กองทิ้ง</strong> ใช้เก็บเปลี่ยนไพ่ได้อย่างเดียว — <strong>น็อคชนะ</strong> เกิดจากไพ่ที่เปิดจั่วกลางโต๊ะเท่านั้น!</p>
               </div>
             </div>
           </div>
@@ -779,7 +779,7 @@
             <ul>
               <li>จับคู่ครบ <strong>3 คู่</strong>: เลข <strong>A+9, 2+8, 3+7, 4+6, 5+5</strong> และ <strong>10+10, J+J, Q+Q, K+K</strong></li>
               <li><strong>เซ็ตพิเศษ:</strong> <strong>ไพ่ขอบครบทั้ง 6 ใบ (5 เท่า! ใหญ่สุด — K, Q, J หรือ 10, J, Q, K เมื่อเล่น 4 คน)</strong> หรือ <strong>สัญลักษณ์/ดอกเดียวกันทั้ง 6 ใบ (4 เท่า!)</strong></li>
-              <li><strong>ข้อห้ามน็อค:</strong> <strong>ห้ามน็อคจากไพ่ในกองทิ้ง</strong> (เก็บเข้ามือได้แต่ต้องทิ้ง 1 ใบ) และ <strong>ห้ามน็อคด้วยเลขที่เพิ่งทิ้งในรอบนั้น</strong> (จนกว่าจะวนกลับมาถึงตาเราอีกครั้ง รอบใหม่ก็ใช้น็อคได้ปกติ!)</li>
+              <li><strong>ข้อห้ามน็อค:</strong> <strong>ห้ามน็อคจากไพ่ในกองทิ้ง</strong> (เก็บเข้ามือเปลี่ยนไพ่ได้แต่ต้องทิ้ง 1 ใบ — การน็อคทำได้เฉพาะจากไพ่เปิดจั่วกลางโต๊ะเท่านั้น!)</li>
             </ul>
 
             <h3>4. การจ่ายเงิน (กิน และ ถก)</h3>
@@ -789,7 +789,7 @@
               <li><strong>โบนัสตองตอนแจก (3 เท่า — ไม่จบตา!):</strong> เปิดไพ่ 5 ใบแรกแล้วได้ตอง (3 ใบเลขเดียวกัน) รับเงินโบนัส <strong>3 เท่าจากทุกคนทันที</strong> (เรท 1/2 ฿ = 3 ฿ จากทุกคน) แล้วเล่นตานั้นต่อตามปกติ! หากได้ตองพร้อมกันเทียบความใหญ่ไพ่ (<strong>K &gt; Q &gt; J &gt; 10 &gt; ... &gt; 2 &gt; A</strong>)</li>
               <li><strong>ชนะพร้อมกันหลายคน:</strong> ถ้ามีคนน็อคได้พร้อมกันหลายคนบนไพ่ใบเดียวกัน <strong>ใครได้เงินมากกว่าเป็นผู้ชนะ</strong> (หากได้เงินเท่ากัน <strong>วนทวนเข็มนาฬิกาถึงใครก่อน</strong> คนนั้นชนะ)</li>
               <li><strong>ถก (2 เท่า):</strong> เปิดจั่วจากกองกลางเองแล้วน็อคชนะทันที (รับจากทุกคนในวง)</li>
-              <li><strong>กิน (1 เท่า):</strong> น็อคจากไพ่ที่อีกฝ่ายเปิดจั่วกลางโต๊ะ (มีสิทธิ์กดกินก่อนคนจั่ว! ห้ามน็อคจากกองทิ้งและห้ามน็อคเลขที่ตัวเองเคยทิ้ง)</li>
+              <li><strong>กิน (1 เท่า):</strong> น็อคจากไพ่ที่อีกฝ่ายเปิดจั่วกลางโต๊ะ (ห้ามน็อคจากกองทิ้งและห้ามกินโจ๊กคนอื่น)</li>
               <li><strong>เสมอ (0 ฿):</strong> ไพ่ในกองจั่วหมดแล้วยังไม่มีใครน็อค</li>
             </ul>
           </div>
@@ -1106,7 +1106,7 @@
     </div>
   </div>
 
-  <script src="game.js?v=327"></script></script></script></script>
+  <script src="game.js?v=328"></script></script></script></script>
   <!-- Online multiplayer paused for now: <script src="multiplayer.js?v=306"></script> -->
 </body>
 </html>

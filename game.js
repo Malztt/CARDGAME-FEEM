@@ -66,7 +66,6 @@
     botHand: [],
     playerDiscard: [], // Right pile (Player discards here)
     botDiscard: [],    // Left pile (Last bot's discard; Player can pick up)
-    playerOrbitBannedRank: null, // Rank Player discarded in the current orbit (cleared when Player's next turn starts!)
     turnKnockBlocked: false,  // True when turn card came from discard pile or player chose to Pass knock
     drawWinQueue: [],         // Priority-sorted simultaneous win candidates on current drawn card
     drawnCard: null,   // Face-up card currently in center spotlight
@@ -833,42 +832,6 @@
       if (i !== bestDiscardIdx) { next5.push(test6[i]); }
     }
     return (scoreFiveCardHand(next5) >= currentScore + 75);
-  }
-
-  function recordDiscardedRank(ownerKey, card) {
-    if (!card) { return; }
-    // Rule: Only the rank discarded in THIS orbit (รอบนั้น) is banned until the turn rotates back to this player!
-    if (ownerKey === 'player') {
-      state.playerOrbitBannedRank = card.rank;
-      return;
-    }
-    var bIdx = parseBotKeyIndex(ownerKey);
-    if (bIdx >= 0 && state.bots[bIdx]) {
-      state.bots[bIdx].orbitBannedRank = card.rank;
-    }
-  }
-
-  function clearDiscardedRankForTurn(ownerKey) {
-    if (ownerKey === 'player') {
-      state.playerOrbitBannedRank = null;
-      return;
-    }
-    var bIdx = parseBotKeyIndex(ownerKey);
-    if (bIdx >= 0 && state.bots[bIdx]) {
-      state.bots[bIdx].orbitBannedRank = null;
-    }
-  }
-
-  function isSelfDiscardedRank(ownerKey, card) {
-    if (!card) { return false; }
-    if (ownerKey === 'player') {
-      return state.playerOrbitBannedRank !== null && state.playerOrbitBannedRank === card.rank;
-    }
-    var bIdx = parseBotKeyIndex(ownerKey);
-    if (bIdx >= 0 && state.bots[bIdx]) {
-      return state.bots[bIdx].orbitBannedRank !== null && state.bots[bIdx].orbitBannedRank === card.rank;
-    }
-    return false;
   }
 
   /* ---------------- MULTI-BOT ROSTER HELPERS (1-3 BOTS + RANDOM NAME & 70-100% BANKROLL) ---------------- */
@@ -2078,8 +2041,7 @@
     } else {
       dom.playerDiscardSlot.innerHTML = '<div class="empty-slot-label">ลากหรือแตะทิ้งฝั่งนี้</div>';
     }
-    dom.playerDiscardCount.textContent = state.playerDiscard.length + ' ใบ' +
-      (state.playerOrbitBannedRank !== null ? (' • รอบนี้ห้ามกินเลข ' + RANK_LABELS[state.playerOrbitBannedRank]) : '');
+    dom.playerDiscardCount.textContent = state.playerDiscard.length + ' ใบ';
     dom.rightZone.className = 'table-zone' + (canDiscard ? ' can-discard' : (isDiscardPhase ? ' discard-ready' : ''));
     dom.playerDiscardSlot.className = 'pile-slot' + (canDiscard ? ' glow-action' : '');
     dom.playerDiscardHint.className = 'zone-hint' + ((canDiscard || isDiscardPhase) ? '' : ' hidden');
@@ -2841,7 +2803,6 @@
     for (bIdx = 0; bIdx < bc; bIdx++) {
       state.bots[bIdx].hand = [];
       state.bots[bIdx].discard = [];
-      state.bots[bIdx].orbitBannedRank = null;
       state.bots[bIdx].speech = '';
       if (state.bots[bIdx].score <= 0) {
         var oldName = state.bots[bIdx].name;
@@ -2877,7 +2838,6 @@
     state.playerHand = [];
     state.manualPairs = [];
     state.playerDiscard = [];
-    state.playerOrbitBannedRank = null;
     state.turnKnockBlocked = false;
     state.drawWinQueue = [];
     state.botHand = state.bots[0].hand;
@@ -3147,22 +3107,6 @@
       // Rule: Nobody else can win from another player's drawn Joker!
       if (drawnIsJoker && !isDrawer) { continue; }
 
-      // Rule: Self-discarded rank ban!
-      if (isSelfDiscardedRank(key, flipped)) {
-        if (key === 'player') {
-          var rawPl = evaluateWin(state.playerHand.concat([flipped]));
-          if (rawPl) {
-            if (isDrawer) {
-              state.turnKnockBlocked = true;
-              showDragToast('ห้ามถก ' + cardText(flipped) + ' (เพิ่งทิ้งเลข ' + RANK_LABELS[flipped.rank] + ' ในรอบนี้!)', 'error');
-            } else {
-              showDragToast('ห้ามกิน ' + cardText(flipped) + ' (คุณเพิ่งทิ้งเลข ' + RANK_LABELS[flipped.rank] + ' ในรอบนี้!)', 'error');
-            }
-          }
-        }
-        continue;
-      }
-
       var hand = (key === 'player') ? state.playerHand : state.bots[parseBotKeyIndex(key)].hand;
       var winInfo = evaluateWin(hand.concat([flipped]));
       if (winInfo) {
@@ -3260,7 +3204,6 @@
     state.drawnOwner = null;
     state.lastAcquireSource = null;
     state.turnKnockBlocked = false;
-    clearDiscardedRankForTurn('player'); // New orbit starts -> previous orbit's discarded rank is now allowed again!
     state.drawnCardHidden = false;
     state.selectedIndex = -1;
     state.newlyAddedId = null;
@@ -3367,21 +3310,13 @@
 
       // Evaluate ALL simultaneous win candidates (both Bots' กิน and Player's ถก):
       // Highest payout wins priority; ties break by counter-clockwise order!
-      var playerSelfBanned = isSelfDiscardedRank('player', flipped);
-      var rawPlayerWin = evaluateWin(state.playerHand.concat([flipped]));
-      if (playerSelfBanned) {
-        state.turnKnockBlocked = true;
-      }
       state.drawWinQueue = buildDrawWinCandidates('player', flipped);
       resolveNextDrawWinCandidate('player', flipped, function () {
         // No winner claimed -> Pop up drawn card and let Player choose "เก็บเข้ามือ" or "ทิ้งใบนี้เลย"!
         schedule(function () {
           state.busy = false;
           state.phase = 'PLAYER_DECIDE_DRAWN';
-          if (playerSelfBanned && rawPlayerWin) {
-            setStatus('จั่วได้ ' + cardText(flipped) + ' — ห้ามถกใบนี้ (คุณเคยทิ้งเลข ' + RANK_LABELS[flipped.rank] + ' ไปแล้ว!) เลือก "เก็บเข้ามือ" หรือ "ทิ้งใบนี้เลย"', false);
-            showDragToast('ห้ามน็อคเลข ' + RANK_LABELS[flipped.rank] + ' ที่คุณเคยทิ้งไปแล้ว!', 'error');
-          } else if (state.settings.mode === 'easy' && isDead(flipped)) {
+          if (state.settings.mode === 'easy' && isDead(flipped)) {
             setStatus('จั่วได้ ' + cardText(flipped) + ' (ไพ่ขี้!) — แนะนำกด "ทิ้งใบนี้เลย"', false);
           } else if (state.settings.mode === 'easy' && isJoker(flipped)) {
             setStatus('จั่วได้ ' + cardText(flipped) + ' (ไพ่โจ๊ก!) — กด "เก็บเข้ามือ" หรือ "ทิ้งใบนี้เลย"', false);
@@ -3470,7 +3405,6 @@
       endTilt: 2
     }, function () {
       state.playerDiscard.push(cardObj);
-      recordDiscardedRank('player', cardObj);
       state.turnKnockBlocked = false;
       state.busy = false;
       state.phase = 'BOT_TURN';
@@ -3562,7 +3496,6 @@
       endTilt: 2
     }, function () {
       state.playerDiscard.push(cardObj);
-      recordDiscardedRank('player', cardObj);
       state.turnKnockBlocked = false;
       state.busy = false;
       state.phase = 'BOT_TURN';
@@ -3580,7 +3513,6 @@
     state.drawWinQueue = [];
     if (state.drawnCard) {
       var winningCard = state.drawnCard;
-      if (isSelfDiscardedRank('player', winningCard)) { return; }
       var testHand = state.playerHand.concat([winningCard]);
       var winInfo = evaluateWin(testHand);
       if (!winInfo) { return; }
@@ -3599,10 +3531,9 @@
   function onPlayerKnockKin() {
     if (state.busy) { return; }
     unlockAudio();
-    // Rule: Can ONLY "กิน" from a deck-drawn card shown in center spotlight (never from a discard pile, never from self-discarded rank)!
+    // Rule: Can ONLY "กิน" from a deck-drawn card shown in center spotlight (never from a discard pile)!
     if (state.phase === 'PLAYER_CAN_STEAL_KIN' && state.drawnCard) {
       var stolen = state.drawnCard;
-      if (isSelfDiscardedRank('player', stolen)) { return; }
       var testHand = state.playerHand.concat([stolen]);
       var winInfo2 = evaluateWin(testHand);
       if (!winInfo2) { return; }
@@ -3676,7 +3607,6 @@
     state.activeBotIdx = idx;
     var bot = state.bots[idx];
     if (!bot) { return; }
-    clearDiscardedRankForTurn('bot_' + idx); // New orbit starts for this bot -> clear previous orbit's discarded rank!
 
     var leftPile = (idx === 0) ? state.playerDiscard : state.bots[idx - 1].discard;
     var feederKey = (idx === 0) ? 'player' : ('bot_' + (idx - 1));
@@ -3802,8 +3732,7 @@
       state.busy = false;
       renderBotHand();
 
-      // Rule: Bot cannot ถก if it already discarded this rank earlier in the round!
-      var botWinDraw = !isSelfDiscardedRank('bot_' + idx, flipped) ? evaluateWin(bot.hand) : null;
+      var botWinDraw = evaluateWin(bot.hand);
       if (botWinDraw) {
         var botWinEach = botWinDraw.isCourtWin ? getBetRate().court : (botWinDraw.isFlush ? getBetRate().flush : getBetRate().thok);
         setSingleBotSpeech(idx, (botWinDraw.isCourtWin ? 'ไพ่ขอบ 5 เท่า!' : (botWinDraw.isFlush ? 'ดอกล้วน 4 เท่า!' : 'ถก! น็อคชนะ')) + ' (+' + (botWinEach * bc) + ' ฿)');
@@ -3851,7 +3780,6 @@
         endTilt: -2
       }, function () {
         bot.discard.push(discarded);
-        recordDiscardedRank('bot_' + idx, discarded);
         state.botDiscard = bot.discard;
         state.busy = false;
         renderAll();
@@ -3866,7 +3794,6 @@
     } else {
       // Intermediate bot discards to its own pile -> next bot in counter-clockwise order plays!
       bot.discard.push(discarded);
-      recordDiscardedRank('bot_' + idx, discarded);
       var nextIdx = idx + 1;
       var nextBot = state.bots[nextIdx];
       setStatus(bot.name + ' ทิ้ง ' + cardText(discarded) + ' — ตา ' + nextBot.name + '...', false);

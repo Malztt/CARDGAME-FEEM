@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.2.7 - Self-discarded rank ban applies only to the current orbit (รอบนั้น) until next turn
+# Version 3.2.8 - Remove self-discarded rank ban; keep discard-pile knock ban only
 
 CACHE:
 index.html
-style.css?v=327
-game.js?v=327
+style.css?v=328
+game.js?v=328
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg
