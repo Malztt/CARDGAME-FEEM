@@ -165,7 +165,6 @@
     dom.btnSound = $('btn-sound');
     dom.btnRules = $('btn-rules');
     dom.btnHome = $('btn-home');
-    dom.btnReset = $('btn-reset');
 
     // Table
     dom.botHand = $('bot-hand');
@@ -237,12 +236,6 @@
     dom.rulesOverlay = $('rules-overlay');
     dom.btnCloseRules = $('btn-close-rules');
     dom.btnOkRules = $('btn-ok-rules');
-
-    dom.resetOverlay = $('reset-overlay');
-    dom.resetModalTitle = $('reset-modal-title');
-    dom.resetModalDesc = $('reset-modal-desc');
-    dom.btnCancelReset = $('btn-cancel-reset');
-    dom.btnConfirmReset = $('btn-confirm-reset');
 
     dom.fullscreenOverlay = $('fullscreen-overlay');
     dom.btnCloseFsGuide = $('btn-close-fs-guide');
@@ -1423,7 +1416,6 @@
     dom.resultOverlay.className = 'overlay hidden';
     dom.borrowOverlay.className = 'overlay hidden';
     dom.rulesOverlay.className = 'overlay hidden';
-    dom.resetOverlay.className = 'overlay hidden';
     dom.lobbyScreen.className = 'hidden';
     dom.rulesScreen.className = 'hidden';
     dom.gameScreen.className = 'hidden';
@@ -1512,10 +1504,6 @@
       dom.rulesTagThok.textContent = 'ถก (+' + rate.thok + ' / -' + rate.thok + ' ฿)';
       dom.rulesTagKin.textContent = 'กิน (+' + rate.kin + ' / -' + rate.kin + ' ฿)';
     }
-    if (dom.resetModalTitle) {
-      dom.resetModalTitle.textContent = 'รีเซ็ตเงินกลับเป็น ' + state.startingMoney + ' ฿ ทั้งคู่?';
-      dom.resetModalDesc.textContent = 'เงินของคุณและบอทจะกลับไปที่เงินตั้งต้น ' + state.startingMoney + ' ฿ และล้างหนี้ค้างทั้งหมด';
-    }
   }
 
   function showLobby() {
@@ -1525,7 +1513,6 @@
     dom.resultOverlay.className = 'overlay hidden';
     dom.borrowOverlay.className = 'overlay hidden';
     dom.rulesOverlay.className = 'overlay hidden';
-    dom.resetOverlay.className = 'overlay hidden';
     dom.titleScreen.className = 'hidden';
     dom.rulesScreen.className = 'hidden';
     dom.gameScreen.className = 'hidden';
@@ -4349,31 +4336,6 @@
       unlockAudio();
       sfxSelect();
       showLobby();
-    };
-
-    dom.btnReset.onclick = function () {
-      unlockAudio();
-      sfxSelect();
-      dom.resetOverlay.className = 'overlay';
-    };
-    dom.btnCancelReset.onclick = function () {
-      dom.resetOverlay.className = 'overlay hidden';
-    };
-    dom.btnConfirmReset.onclick = function () {
-      unlockAudio();
-      sfxCoinClink();
-      var startCash = state.startingMoney || 100;
-      state.playerScore = startCash;
-      state.playerDebt = 0;
-      state.botScore = startCash;
-      ensureBotsArray(true);
-      state.totalWins = 0;
-      state.bestNetWorth = startCash;
-      state.roundNum = 1;
-      state.nextStarter = 'player';
-      saveData();
-      dom.resetOverlay.className = 'overlay hidden';
-      startNewRound(false);
     };
   }
 

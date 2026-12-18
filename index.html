@@ -17,7 +17,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23124a32'/%3E%3Crect x='14' y='8' width='36' height='48' rx='6' fill='%23ffffff' stroke='%23d4af37' stroke-width='3'/%3E%3Ctext x='32' y='40' font-size='26' text-anchor='middle' fill='%23d62828'%3E%E2%99%A5%3C/text%3E%3C/svg%3E">
   <title>ไพ่ผสมสิบ (ฉบับคุณยาย)</title>
-  <link rel="stylesheet" href="style.css?v=313">
+  <link rel="stylesheet" href="style.css?v=314">
 </head>
 <body class="deck-1 back-red">
 
@@ -88,7 +88,7 @@
 
         <!-- First-Time View (Pick Starting Money directly -> New Game) -->
         <div id="title-first-panel" class="title-panel">
-          <div class="start-money-heading">เลือกเงินตั้งต้นสำหรับเริ่มเกมใหม่ (ไม่เปลี่ยนจนกว่าจะรีเซ็ต)</div>
+          <div class="start-money-heading">เลือกเงินตั้งต้นสำหรับเริ่มเกมใหม่ (ไม่เปลี่ยนจนกว่าจะเริ่มเกมใหม่)</div>
           <div class="start-money-choices" id="first-bankroll-choices">
             <div class="bankroll-card active" data-startcash="100" role="button" tabindex="0">
               <img src="assets/money/note_100.png" alt="" class="bankroll-img">
@@ -404,7 +404,6 @@
             <button type="button" id="btn-sound" class="hud-btn" title="เปิด/ปิดเสียง">เสียง: เปิด</button>
             <button type="button" id="btn-rules" class="hud-btn" title="กติกา">กติกา</button>
             <button type="button" id="btn-home" class="hud-btn" title="กลับหน้าแรก">หน้าแรก</button>
-            <button type="button" id="btn-reset" class="hud-btn hud-btn-warn" title="รีเซ็ตเงิน">รีเซ็ต</button>
           </div>
         </div>
 
@@ -634,18 +633,6 @@
           <div class="modal-actions">
             <button type="button" id="btn-borrow-home" class="btn btn-secondary">กลับหน้าแรก</button>
             <button type="button" id="btn-confirm-borrow" class="btn btn-gold btn-large">ยืมเงิน +100 ฿ เล่นต่อ</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Reset Confirmation Modal -->
-      <div id="reset-overlay" class="overlay hidden">
-        <div class="modal-card confirm-modal">
-          <h2 id="reset-modal-title">รีเซ็ตเงินเป็น 100 ฿ ทั้งคู่?</h2>
-          <p id="reset-modal-desc">เงินของคุณและบอทจะกลับไปเริ่มต้นที่คนละ 100 ฿ และเริ่มแจกไพ่ตาใหม่</p>
-          <div class="modal-actions">
-            <button type="button" id="btn-cancel-reset" class="btn btn-secondary">ยกเลิก</button>
-            <button type="button" id="btn-confirm-reset" class="btn btn-danger">ยืนยันรีเซ็ต</button>
           </div>
         </div>
       </div>
@@ -915,7 +902,7 @@
     </div>
   </div>
 
-  <script src="game.js?v=313"></script></script>
+  <script src="game.js?v=314"></script></script>
   <!-- Online multiplayer paused for now: <script src="multiplayer.js?v=306"></script> -->
 </body>
 </html>
