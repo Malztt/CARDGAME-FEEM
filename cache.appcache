@@ -1,15 +1,17 @@
 CACHE MANIFEST
-# Version 3.2.12 - Immediate visual alert when bot steals kin on drawn card + guard right discard tap during drag
+# Version 3.3.5 - Hide redundant mini discard pile on leftmost bot (already uses big left pile)
 
 CACHE:
 index.html
-style.css?v=3212
-game.js?v=3212
+style.css?v=335
+game.js?v=335
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg
 assets/deck2.jpg
 assets/deck3.jpg
+assets/deck4.jpg
+assets/deck5.jpg
 assets/backs.jpg
 assets/money/note_20.png
 assets/money/note_50.png

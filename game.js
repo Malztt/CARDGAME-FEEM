@@ -26,9 +26,19 @@
     11: 'J', 12: 'Q', 13: 'K'
   };
   var DECK_NAMES = {
-    deck1: 'สำรับที่ 1: คลาสสิกมินิมอล',
-    deck2: 'สำรับที่ 2: การ์ตูนอ่านง่าย',
-    deck3: 'สำรับที่ 3: ดำทองออบซิเดียน'
+    deck1: 'คลาสสิก',
+    deck2: 'การ์ตูน',
+    deck3: 'ดำทอง',
+    deck4: 'ดาราทอง',
+    deck5: 'สีสัน'
+  };
+
+  var DECK_DESCS = {
+    deck1: 'ไพ่ขาวเรียบหรู คมชัด',
+    deck2: 'การ์ตูนน่ารัก ตัวเลขใหญ่',
+    deck3: 'พื้นดำลายทอง ถนอมสายตา',
+    deck4: 'กรมท่าทอง หรูหราสไตล์ดารา',
+    deck5: 'แยก 4 สีตามดอก ดูง่ายมาก'
   };
   var BET_RATES = {
     low:  { key: 'low',  label: 'กิน 1฿ / ถก 2฿',   kin: 1,  thok: 2,  tong: 3,  flush: 4,  court: 5 },
@@ -131,6 +141,12 @@
     dom.lobbyDebtPill = $('lobby-debt-pill');
     dom.lobbyWinsVal = $('lobby-wins-val');
     dom.lobbyBestVal = $('lobby-best-val');
+    dom.previewCardBack = $('preview-card-back');
+    dom.previewCard1 = $('preview-card-1');
+    dom.previewCard2 = $('preview-card-2');
+    dom.previewCard3 = $('preview-card-3');
+    dom.lobbyPreviewTitle = $('lobby-preview-title');
+    dom.lobbyPreviewDesc = $('lobby-preview-desc');
     dom.btnLobbyTitle = $('btn-lobby-title');
     dom.btnToRules = $('btn-to-rules');
     dom.rulesSelectionSummary = $('rules-selection-summary');
@@ -144,6 +160,7 @@
     dom.rulesP2Flush = $('rules-p2-flush');
     dom.rulesP2ThokKin = $('rules-p2-thokkin');
     dom.rulesP2Tong = $('rules-p2-tong');
+    dom.rulesDemoThok = $('rules-demo-thok');
     dom.btnRulesPrev = $('btn-rules-prev');
     dom.btnRulesNext = $('btn-rules-next');
     dom.rulesPageIndicator = $('rules-page-indicator');
@@ -843,7 +860,7 @@
     return null;
   }
 
-  function chooseBotDiscardIndex(hand6) {
+  function chooseBotDiscardIndex(hand6, preferLastOnTie) {
     var bestIdx = 0;
     var bestScore = -999999;
     var i, j, sub, sc;
@@ -856,7 +873,11 @@
       sc = scoreFiveCardHand(sub);
       if (isDead(hand6[i])) { sc += 50; }
       if (isJoker(hand6[i])) { sc -= 35; }
-      sc += Math.random() * 0.5;
+      if (preferLastOnTie && i === hand6.length - 1) {
+        sc += 0.6;
+      } else {
+        sc += Math.random() * 0.5;
+      }
 
       if (sc > bestScore) {
         bestScore = sc;
@@ -969,6 +990,41 @@
     return getStageRect(panel || dom.multiBotsRow);
   }
 
+  function getBotDiscardTargetRect(botIdx) {
+    var bc = getBotCount();
+    if (botIdx === bc - 1) {
+      return getStageRect(dom.botDiscardSlot);
+    }
+    var panel = dom.multiBotsRow ? dom.multiBotsRow.querySelector('[data-bot-idx="' + botIdx + '"]') : null;
+    var slot = panel ? panel.querySelector('.solo-bot-discard-slot') : null;
+    if (slot) {
+      return getStageRect(slot);
+    }
+    var ref = getStageRect(panel || dom.multiBotsRow);
+    var w = 48;
+    var h = 68;
+    return {
+      left: ref.left + ref.width - w - 12,
+      top: ref.top + (ref.height - h) / 2 + 6,
+      width: w,
+      height: h
+    };
+  }
+
+  function getBotCardsOriginRect(botIdx) {
+    var panel = dom.multiBotsRow ? dom.multiBotsRow.querySelector('[data-bot-idx="' + botIdx + '"]') : null;
+    var cards = panel ? panel.querySelector('.mp-opp-cards') : null;
+    var ref = getStageRect(cards || panel || dom.multiBotsRow);
+    var w = 52;
+    var h = 72;
+    return {
+      left: ref.left + (ref.width - w) / 2,
+      top: ref.top + (ref.height - h) / 2,
+      width: w,
+      height: h
+    };
+  }
+
   function setSingleBotSpeech(botIdx, text) {
     if (state.bots[botIdx]) {
       state.bots[botIdx].speech = text || '';
@@ -1072,6 +1128,7 @@
     var duration = options.duration || 360;
     var flipToFace = !!options.flipToFace;
     var faceDown = !!options.faceDown;
+    var fadeOut = !!options.fadeOut;
     var startTilt = options.startTilt || 0;
     var endTilt = options.endTilt || 0;
 
@@ -1129,14 +1186,17 @@
     var _force = mover.offsetWidth;
     void _force;
 
-    var transCss = '-webkit-transform ' + duration + 'ms cubic-bezier(0.2, 0.9, 0.28, 1)';
-    var transStd = 'transform ' + duration + 'ms cubic-bezier(0.2, 0.9, 0.28, 1)';
+    var transCss = '-webkit-transform ' + duration + 'ms cubic-bezier(0.2, 0.9, 0.28, 1)' + (fadeOut ? (', opacity ' + duration + 'ms ease-in') : '');
+    var transStd = 'transform ' + duration + 'ms cubic-bezier(0.2, 0.9, 0.28, 1)' + (fadeOut ? (', opacity ' + duration + 'ms ease-in') : '');
     mover.style.webkitTransition = transCss;
     mover.style.transition = transStd;
 
     var endTransform = 'translate3d(' + toRect.left.toFixed(1) + 'px, ' + toRect.top.toFixed(1) + 'px, 0) scale(1,1) rotate(' + endTilt + 'deg)';
     mover.style.webkitTransform = endTransform;
     mover.style.transform = endTransform;
+    if (fadeOut) {
+      mover.style.opacity = '0.18';
+    }
 
     if (flipInner) {
       schedule(function () {
@@ -1455,7 +1515,7 @@
     }
     var iconSrc = getWealthIcon(net);
     document.body.className = 'deck-' + state.settings.deck + ' back-' + state.settings.back;
-    dom.btnSound.textContent = state.settings.sound ? 'เสียง: เปิด' : 'เสียง: ปิด';
+    dom.btnSound.textContent = state.settings.sound ? 'เสียง' : 'ปิดเสียง';
     if (dom.lobbyWealthIcon) { dom.lobbyWealthIcon.src = iconSrc; }
 
     dom.lobbyCashVal.textContent = state.playerScore + ' ฿';
@@ -1518,22 +1578,35 @@
     }
 
     var deckLabel = DECK_NAMES[state.settings.deck] || DECK_NAMES.deck1;
-    var modeLabel = (state.settings.mode === 'easy') ? 'โหมดง่าย' : 'โหมดปกติ (บอทลุ้น 4×/5×)';
-    var botLabel = curBotCount + ' บอท (' + (curBotCount + 1) + ' คน)';
+    var deckDesc = DECK_DESCS[state.settings.deck] || DECK_DESCS.deck1;
+    if (dom.previewCardBack) {
+      dom.previewCardBack.className = 'card card-studio-hero sprite-back back-pos-' + state.settings.back;
+    }
+    if (dom.previewCard1) {
+      dom.previewCard1.className = 'card card-studio-hero sprite-face sprite-' + state.settings.deck;
+      dom.previewCard2.className = 'card card-studio-hero sprite-face sprite-' + state.settings.deck;
+      dom.previewCard3.className = 'card card-studio-hero sprite-face sprite-' + state.settings.deck;
+    }
+    if (dom.lobbyPreviewTitle) { dom.lobbyPreviewTitle.textContent = deckLabel; }
+    if (dom.lobbyPreviewDesc) { dom.lobbyPreviewDesc.textContent = deckDesc; }
+
+    var modeLabel = (state.settings.mode === 'easy') ? 'โหมดง่าย' : 'โหมดปกติ';
+    var botLabel = curBotCount + ' บอท';
     dom.rulesSelectionSummary.textContent = deckLabel + ' \u2022 ' + botLabel + ' \u2022 ' + modeLabel + ' \u2022 ' + rate.label;
 
     if (dom.rulesMoneyHeading) {
-      dom.rulesMoneyHeading.textContent = 'ตารางเงินเดิมพัน (เงินของคุณตอนนี้ ' + state.playerScore + ' ฿)';
+      dom.rulesMoneyHeading.textContent = 'อัตราจ่าย (เงินคุณ ' + state.playerScore + ' ฿)';
       if (dom.rulesTagCourt) { dom.rulesTagCourt.textContent = 'ไพ่ขอบ 5× (+' + rate.court + ' ฿)'; }
       if (dom.rulesTagFlush) { dom.rulesTagFlush.textContent = 'ดอกล้วน 4× (+' + rate.flush + ' ฿)'; }
       if (dom.rulesTagTong) { dom.rulesTagTong.textContent = 'โบนัสตอง 3× (+' + rate.tong + ' ฿)'; }
       dom.rulesTagThok.textContent = 'ถก 2× (+' + rate.thok + ' ฿)';
       dom.rulesTagKin.textContent = 'กิน 1× (+' + rate.kin + ' ฿)';
     }
-    if (dom.rulesP2Court) { dom.rulesP2Court.textContent = '5 เท่า (+' + rate.court + ' ฿)'; }
-    if (dom.rulesP2Flush) { dom.rulesP2Flush.textContent = '4 เท่า (+' + rate.flush + ' ฿)'; }
-    if (dom.rulesP2ThokKin) { dom.rulesP2ThokKin.textContent = 'ถก 2× (+' + rate.thok + ' ฿) / กิน 1× (+' + rate.kin + ' ฿)'; }
-    if (dom.rulesP2Tong) { dom.rulesP2Tong.textContent = 'โบนัส 3× (+' + rate.tong + ' ฿/คน)'; }
+    if (dom.rulesP2Court) { dom.rulesP2Court.textContent = '5× (+' + rate.court + ' ฿)'; }
+    if (dom.rulesP2Flush) { dom.rulesP2Flush.textContent = '4× (+' + rate.flush + ' ฿)'; }
+    if (dom.rulesP2ThokKin) { dom.rulesP2ThokKin.textContent = 'ถก +' + rate.thok + ' / กิน +' + rate.kin + ' ฿'; }
+    if (dom.rulesP2Tong) { dom.rulesP2Tong.textContent = '3× (+' + rate.tong + ' ฿/คน)'; }
+    if (dom.rulesDemoThok) { dom.rulesDemoThok.textContent = 'ถก! (+' + (rate.thok * curBotCount) + ' ฿)'; }
   }
 
   var currentRulesPage = 1;
@@ -1590,7 +1663,7 @@
       tabs[i].className = 'rules-tab-btn' + (tp === p ? ' active' : '');
     }
     if (dom.rulesPageIndicator) {
-      dom.rulesPageIndicator.textContent = 'หน้า ' + p + ' / ' + TOTAL_RULES_PAGES;
+      dom.rulesPageIndicator.textContent = p + ' / ' + TOTAL_RULES_PAGES;
     }
     if (dom.btnRulesPrev) {
       dom.btnRulesPrev.disabled = (p <= 1);
@@ -1931,22 +2004,26 @@
       var bot = state.bots[b];
       if (!bot) { continue; }
       var panel = document.createElement('div');
+      var isLeftmost = (b === bc - 1);
       var isActive = (state.phase === 'BOT_TURN' && state.activeBotIdx === b);
-      panel.className = 'solo-bot-panel' + (isActive ? ' active-turn' : '');
+      panel.className = 'solo-bot-panel' + (isActive ? ' active-turn' : '') + (isLeftmost ? ' is-leftmost' : '');
       panel.setAttribute('data-bot-idx', String(b));
+
+      var mainCol = document.createElement('div');
+      mainCol.className = 'solo-bot-main';
 
       var hdr = document.createElement('div');
       hdr.className = 'mp-opp-header';
-      var nm = document.createElement('span');
-      nm.className = 'mp-opp-name';
-      nm.textContent = bot.name + (b === bc - 1 ? ' (ซ้าย)' : '');
-      hdr.appendChild(nm);
-
       var cashEl = document.createElement('span');
       cashEl.className = 'mp-opp-cash';
       cashEl.textContent = bot.score + ' ฿';
       hdr.appendChild(cashEl);
-      panel.appendChild(hdr);
+
+      var nm = document.createElement('span');
+      nm.className = 'mp-opp-name';
+      nm.textContent = bot.name + (b === bc - 1 ? ' (ซ้าย)' : '');
+      hdr.appendChild(nm);
+      mainCol.appendChild(hdr);
 
       var mid = document.createElement('div');
       mid.className = 'mp-opp-mid';
@@ -1960,22 +2037,44 @@
       }
       mid.appendChild(cardsWrap);
 
-      var bdg = document.createElement('span');
-      bdg.className = 'mp-opp-badge';
-      if (isActive) {
-        bdg.textContent = 'กำลังเล่น...';
-      } else {
-        var lastDisc = bot.discard.length > 0 ? ('ทิ้ง ' + cardText(bot.discard[bot.discard.length - 1])) : (bot.hand.length + ' ใบ');
-        bdg.textContent = lastDisc;
-      }
-      mid.appendChild(bdg);
-      panel.appendChild(mid);
+      var cnt = document.createElement('span');
+      cnt.className = 'solo-bot-hand-count';
+      cnt.textContent = isActive ? 'กำลังเล่น...' : (bot.hand.length + ' ใบ');
+      mid.appendChild(cnt);
+      mainCol.appendChild(mid);
 
-      if (bot.speech) {
-        var sp = document.createElement('div');
-        sp.className = 'solo-bot-speech';
-        sp.textContent = bot.speech;
-        panel.appendChild(sp);
+      var sp = document.createElement('div');
+      sp.className = 'solo-bot-speech' + (bot.speech ? '' : ' is-idle');
+      sp.textContent = bot.speech || (isActive ? 'กำลังคิด...' : 'รอตาเล่น');
+      mainCol.appendChild(sp);
+
+      panel.appendChild(mainCol);
+
+      if (!isLeftmost) {
+        var discCol = document.createElement('div');
+        discCol.className = 'solo-bot-discard-col';
+
+        var discLbl = document.createElement('div');
+        discLbl.className = 'solo-bot-discard-label';
+        discLbl.textContent = bot.discard.length > 0 ? ('ทิ้ง (' + bot.discard.length + ')') : 'ทิ้ง';
+        discCol.appendChild(discLbl);
+
+        var discSlot = document.createElement('div');
+        discSlot.className = 'solo-bot-discard-slot' + (bot.discard.length > 0 ? ' has-card' : '');
+        if (bot.discard.length > 0) {
+          var topDisc = bot.discard[bot.discard.length - 1];
+          var discExtra = (state.jokerRank !== null && isJoker(topDisc) ? ' is-joker' : '') +
+                          (state.deadRank !== null && isDead(topDisc) ? ' is-dead' : '') +
+                          (bot.discard.length > 1 ? ' has-stack' : '');
+          discSlot.appendChild(createSpriteFaceDiv(topDisc, ' card-mini-discard', discExtra));
+        } else {
+          var emp = document.createElement('span');
+          emp.className = 'solo-bot-discard-empty';
+          emp.textContent = 'ว่าง';
+          discSlot.appendChild(emp);
+        }
+        discCol.appendChild(discSlot);
+        panel.appendChild(discCol);
       }
 
       dom.multiBotsRow.appendChild(panel);
@@ -1987,8 +2086,8 @@
     var bc = getBotCount();
     if (dom.leftZoneTitle) {
       dom.leftZoneTitle.textContent = (bc > 1 && state.bots[bc - 1])
-        ? ('กองทิ้ง ' + state.bots[bc - 1].name + ' (ซ้าย)')
-        : 'กองทิ้งคู่แข่ง (ซ้าย)';
+        ? ('กองทิ้ง ' + state.bots[bc - 1].name)
+        : 'กองทิ้งซ้าย';
     }
     dom.botDiscardSlot.innerHTML = '';
     var topBot = state.botDiscard.length > 0 ? state.botDiscard[state.botDiscard.length - 1] : null;
@@ -2002,16 +2101,16 @@
       }
       dom.botDiscardSlot.appendChild(leftEl);
     } else {
-      dom.botDiscardSlot.innerHTML = '<div class="empty-slot-label">ยังไม่มีไพ่ทิ้ง</div>';
+      dom.botDiscardSlot.innerHTML = '<div class="empty-slot-label">ว่าง</div>';
     }
     dom.botDiscardCount.textContent = state.botDiscard.length + ' ใบ';
     dom.leftZone.className = 'table-zone' + (canPickLeft ? ' can-pick' : '');
     dom.botDiscardSlot.className = 'pile-slot' + (canPickLeft ? ' glow-action drag-source-slot' : '');
     if (leftIsOtherJoker && !state.busy && state.phase === 'PLAYER_CHOOSE') {
-      dom.botDiscardHint.textContent = 'โจ๊กคนอื่น ห้ามเก็บ';
+      dom.botDiscardHint.textContent = 'โจ๊กห้ามเก็บ';
       dom.botDiscardHint.className = 'zone-hint';
     } else {
-      dom.botDiscardHint.textContent = 'ลากเข้ามือ (ห้ามน็อค)';
+      dom.botDiscardHint.textContent = 'ลากเข้ามือ';
       dom.botDiscardHint.className = 'zone-hint' + (canPickLeft ? '' : ' hidden');
     }
 
@@ -2043,10 +2142,10 @@
       }));
     }
     if (state.deadRank !== null) {
-      dom.deadCardNote.textContent = 'ไพ่ขี้: เลข ' + RANK_LABELS[state.deadRank] + ' (ห้ามคู่)';
+      dom.deadCardNote.textContent = 'ไพ่ขี้: ' + RANK_LABELS[state.deadRank];
       dom.deadCardNote.className = 'dead-note';
     } else {
-      dom.deadCardNote.textContent = 'ตานี้ไม่มีไพ่ขี้';
+      dom.deadCardNote.textContent = 'ไม่มีไพ่ขี้';
       dom.deadCardNote.className = 'dead-note no-dead';
     }
 
@@ -2100,7 +2199,7 @@
       var topPlayer = state.playerDiscard[state.playerDiscard.length - 1];
       dom.playerDiscardSlot.appendChild(createCardElement(topPlayer, { size: 'md', showTopBadge: false }));
     } else {
-      dom.playerDiscardSlot.innerHTML = '<div class="empty-slot-label">ลากหรือแตะทิ้งฝั่งนี้</div>';
+      dom.playerDiscardSlot.innerHTML = '<div class="empty-slot-label">ลากมาทิ้ง</div>';
     }
     dom.playerDiscardCount.textContent = state.playerDiscard.length + ' ใบ';
     dom.rightZone.className = 'table-zone' + (canDiscard ? ' can-discard' : (isDiscardPhase ? ' discard-ready' : ''));
@@ -2909,22 +3008,22 @@
 
     if (showKeepDiscardDrawn && state.drawnCard) {
       if (showThokDrawnPass) {
-        dom.btnKeepDrawn.textContent = 'เก็บ (เล่นต่อ)';
-        dom.btnDiscardDrawn.textContent = 'ผ่าน / ทิ้งเลย';
+        dom.btnKeepDrawn.textContent = 'เก็บเล่นต่อ';
+        dom.btnDiscardDrawn.textContent = 'ผ่าน / ทิ้ง';
       } else {
-        dom.btnKeepDrawn.textContent = 'เก็บ ' + cardText(state.drawnCard) + ' เข้ามือ';
-        dom.btnDiscardDrawn.textContent = 'ทิ้ง ' + cardText(state.drawnCard) + ' เลย';
+        dom.btnKeepDrawn.textContent = 'เก็บ ' + cardText(state.drawnCard);
+        dom.btnDiscardDrawn.textContent = 'ทิ้ง ' + cardText(state.drawnCard);
       }
     }
 
     var showDiscardBtn = (!state.busy && state.selectedIndex !== -1 && (state.phase === 'PLAYER_DISCARD' || (state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard)));
     dom.btnDiscardSelected.className = 'btn btn-danger' + (showDiscardBtn ? '' : ' hidden');
     if (showDiscardBtn && state.playerHand[state.selectedIndex]) {
-      dom.btnDiscardSelected.textContent = 'ทิ้ง ' + cardText(state.playerHand[state.selectedIndex]) + ' ลงกองขวา';
+      dom.btnDiscardSelected.textContent = 'ทิ้ง ' + cardText(state.playerHand[state.selectedIndex]);
     }
     var showSortBtn = !isWinPrompt;
     dom.btnSortHand.className = 'btn btn-subtle' + (showSortBtn ? '' : ' hidden');
-    dom.btnSortHand.textContent = 'จัดเรียงคู่';
+    dom.btnSortHand.textContent = 'เรียงคู่';
   }
 
   function renderAll() {
@@ -3453,13 +3552,13 @@
     }
 
     if (topLeft && !isJoker(topLeft)) {
-      setStatus('ตาคุณ: แตะ "กองจั่วกลาง" หรือ "ลากไพ่ฝั่งซ้ายเข้ามือ"', false);
+      setStatus('ตาคุณ — แตะกองจั่ว หรือลากกองทิ้งซ้าย', false);
     } else if (topLeft && isJoker(topLeft)) {
-      setStatus('ตาคุณ: แตะ "กองจั่วกลาง" เพื่อเปิดไพ่ (ไพ่โจ๊กฝั่งซ้ายห้ามเก็บ)', false);
+      setStatus('ตาคุณ — แตะกองจั่ว (โจ๊กซ้ายห้ามเก็บ)', false);
     } else if (isRoundStart && state.roundNum > 1) {
-      setStatus('ตาที่ ' + state.roundNum + ': คุณเริ่มก่อน (ชนะตาที่แล้ว!) — แตะ "กองจั่วกลาง" เพื่อเปิดไพ่', false);
+      setStatus('ตาที่ ' + state.roundNum + ': คุณเริ่มก่อน — แตะกองจั่ว', false);
     } else {
-      setStatus('ตาคุณ: แตะ "กองจั่วกลาง" เพื่อเปิดไพ่', false);
+      setStatus('ตาคุณ — แตะกองจั่วเพื่อเปิดไพ่', false);
     }
     renderAll();
   }
@@ -3508,10 +3607,10 @@
         pairTwoCardsInHand(picked.id, pairWithCardId);
       }
       if (evaluateWin(state.playerHand)) {
-        setStatus('เก็บ ' + cardText(picked) + ' แล้ว (ห้ามน็อคจากกองทิ้ง!) — แตะหรือลากไพ่ 1 ใบไปทิ้งลงกองขวา', false);
-        showDragToast('ห้ามน็อคจากไพ่ในกองทิ้ง กรุณาทิ้ง 1 ใบ', 'error');
+        setStatus('เก็บ ' + cardText(picked) + ' แล้ว (ห้ามน็อคกองทิ้ง) — เลือกทิ้ง 1 ใบ', false);
+        showDragToast('ห้ามน็อคจากกองทิ้ง กรุณาทิ้ง 1 ใบ', 'error');
       } else {
-        setStatus('เก็บ ' + cardText(picked) + ' แล้ว — แตะหรือลากไพ่ 1 ใบไปทิ้งลงกองขวา', false);
+        setStatus('เก็บ ' + cardText(picked) + ' แล้ว — เลือกทิ้ง 1 ใบ', false);
       }
       renderAll();
     });
@@ -3557,11 +3656,11 @@
           state.busy = false;
           state.phase = 'PLAYER_DECIDE_DRAWN';
           if (isDead(flipped)) {
-            setStatus('จั่วได้ ' + cardText(flipped) + ' (ไพ่ขี้!) — แนะนำกด "ทิ้งใบนี้เลย"', false);
+            setStatus('จั่วได้ ' + cardText(flipped) + ' (ไพ่ขี้!) — แนะนำทิ้งเลย', false);
           } else if (isJoker(flipped)) {
-            setStatus('จั่วได้ ' + cardText(flipped) + ' (ไพ่โจ๊ก!) — กด "เก็บเข้ามือ" หรือ "ทิ้งใบนี้เลย"', false);
+            setStatus('จั่วได้ ' + cardText(flipped) + ' (ไพ่โจ๊ก!) — เก็บ หรือ ทิ้ง?', false);
           } else {
-            setStatus('จั่วได้ ' + cardText(flipped) + ' — เลือกว่าจะ "เก็บเข้ามือ" หรือ "ทิ้งใบนี้เลย"', false);
+            setStatus('จั่วได้ ' + cardText(flipped) + ' — เก็บ หรือ ทิ้ง?', false);
           }
           renderAll();
         }, 650);
@@ -3606,9 +3705,9 @@
         pairTwoCardsInHand(kept.id, pairWithCardId);
       }
       if (passKnock) {
-        setStatus('ผ่านการน็อคแล้ว — เก็บ ' + cardText(kept) + ' เข้ามือ แตะหรือลากไพ่ 1 ใบไปทิ้งเพื่อเล่นต่อ', false);
+        setStatus('ผ่านแล้ว — เก็บ ' + cardText(kept) + ' เลือกทิ้ง 1 ใบ', false);
       } else {
-        setStatus('เก็บ ' + cardText(kept) + ' เข้ามือแล้ว — แตะหรือลากไพ่ 1 ใบไปทิ้งลงกองขวา', false);
+        setStatus('เก็บ ' + cardText(kept) + ' แล้ว — เลือกทิ้ง 1 ใบ', false);
       }
       renderAll();
     }, overrideFromRect);
@@ -3650,7 +3749,7 @@
       state.phase = 'BOT_TURN';
       state.activeBotIdx = 0;
       var firstBotName = state.bots[0] ? state.bots[0].name : 'บอท';
-      setStatus('คุณทิ้ง ' + cardText(cardObj) + ' ลงกองขวา — ตา ' + firstBotName + '...', false);
+      setStatus('คุณทิ้ง ' + cardText(cardObj) + ' • ตา ' + firstBotName, false);
       renderAll();
       schedule(function () { runBotTurn(0); }, 1250);
     });
@@ -3741,7 +3840,7 @@
       state.phase = 'BOT_TURN';
       state.activeBotIdx = 0;
       var nextBName = state.bots[0] ? state.bots[0].name : 'บอท';
-      setStatus('คุณทิ้ง ' + cardText(cardObj) + ' ลงกองขวา — ตา ' + nextBName + '...', false);
+      setStatus('คุณทิ้ง ' + cardText(cardObj) + ' • ตา ' + nextBName, false);
       renderAll();
       schedule(function () { runBotTurn(0); }, 1250);
     });
@@ -3859,7 +3958,7 @@
     if (topLeftDiscard && shouldBotPickDiscard(topLeftDiscard, bot.hand)) {
       sfxCard();
       state.busy = true;
-      var fromRect = (idx === 0) ? getStageRect(dom.playerDiscardSlot) : getBotTargetRect(idx - 1);
+      var fromRect = (idx === 0) ? getStageRect(dom.playerDiscardSlot) : getBotDiscardTargetRect(idx - 1);
       var picked = leftPile.pop();
       bot.hand.push(picked);
       setSingleBotSpeech(idx, 'เก็บ ' + cardText(picked) + ' จาก' + (idx === 0 ? 'คุณ' : state.bots[idx - 1].name));
@@ -3874,8 +3973,7 @@
         var targetSlot = botSlots[botSlots.length - 1];
         toBotRect = getStageRect(targetSlot);
       } else {
-        var pRect = getBotTargetRect(idx);
-        toBotRect = { left: pRect.left + pRect.width / 2 - 36, top: pRect.top + 28, width: 72, height: 100 };
+        toBotRect = getBotCardsOriginRect(idx);
       }
 
       flyCard(picked, fromRect, toBotRect, {
@@ -3946,10 +4044,76 @@
     var bot = state.bots[idx];
     if (!bot) { return; }
 
-    state.busy = true;
     var flipped = state.drawnCard;
     var fromSpot = getStageRect(dom.drawnCardSlot);
 
+    var skipThok = !!bot.skipThokOnce;
+    bot.skipThokOnce = false;
+    var testHand6 = bot.hand.concat([flipped]);
+    var botWinDraw = (!skipThok) ? evaluateWin(testHand6) : null;
+    var plannedDiscardIdx = botWinDraw ? -1 : chooseBotDiscardIndex(testHand6, true);
+
+    // If Bot does NOT win and does NOT want the drawn card -> discard directly from spotlight without pulling into hand!
+    if (!botWinDraw && plannedDiscardIdx === testHand6.length - 1) {
+      state.busy = true;
+      state.drawnCard = null;
+      state.drawnOwner = null;
+      sfxCard();
+      setSingleBotSpeech(idx, 'ทิ้ง ' + cardText(flipped) + ' เลย');
+
+      var isLastDirect = (idx === bc - 1);
+      if (isLastDirect) {
+        var toLeftDirect = getStageRect(dom.botDiscardSlot);
+        setStatus(bot.name + ' ไม่เอา ' + cardText(flipped) + ' • ทิ้งลงกองซ้ายเลย', false);
+        renderTableCenter();
+
+        flyCard(flipped, fromSpot, toLeftDirect, {
+          duration: 560,
+          startTilt: 4,
+          endTilt: -2
+        }, function () {
+          bot.discard.push(flipped);
+          state.botDiscard = bot.discard;
+          state.busy = false;
+          renderAll();
+
+          if (state.deck.length === 0) {
+            schedule(endRoundDraw, 900);
+            return;
+          }
+
+          schedule(enterPlayerChoosePhase, 720);
+        });
+      } else {
+        var toDirectBadge = getBotDiscardTargetRect(idx);
+        setStatus(bot.name + ' ไม่เอา ' + cardText(flipped) + ' • ทิ้งเลย', false);
+        renderTableCenter();
+
+        flyCard(flipped, fromSpot, toDirectBadge, {
+          duration: 440,
+          startTilt: 2,
+          endTilt: 0
+        }, function () {
+          bot.discard.push(flipped);
+          var nextDirectIdx = idx + 1;
+          var nextDirectBot = state.bots[nextDirectIdx];
+          setStatus(bot.name + ' ทิ้ง ' + cardText(flipped) + ' เลย • ตา ' + nextDirectBot.name, false);
+          state.busy = false;
+          state.activeBotIdx = nextDirectIdx;
+          renderAll();
+
+          if (state.deck.length === 0) {
+            schedule(endRoundDraw, 900);
+            return;
+          }
+          schedule(function () { runBotTurn(nextDirectIdx); }, 750);
+        });
+      }
+      return;
+    }
+
+    // Bot wants this drawn card (or wins with it) -> pull into hand!
+    state.busy = true;
     state.drawnCard = null;
     state.drawnOwner = null;
     bot.hand.push(flipped);
@@ -3962,8 +4126,7 @@
       var targetSlot = botSlots[botSlots.length - 1];
       toRect = getStageRect(targetSlot);
     } else {
-      var pr = getBotTargetRect(idx);
-      toRect = { left: pr.left + pr.width / 2 - 36, top: pr.top + 28, width: 72, height: 100 };
+      toRect = getBotCardsOriginRect(idx);
     }
 
     flyCard(flipped, fromSpot, toRect, {
@@ -3974,9 +4137,6 @@
       state.busy = false;
       renderBotHand();
 
-      var skipThok = !!bot.skipThokOnce;
-      bot.skipThokOnce = false;
-      var botWinDraw = (!skipThok) ? evaluateWin(bot.hand) : null;
       if (botWinDraw) {
         var botWinEach = botWinDraw.isCourtWin ? getBetRate().court : (botWinDraw.isFlush ? getBetRate().flush : getBetRate().thok);
         setSingleBotSpeech(idx, (botWinDraw.isCourtWin ? 'ไพ่ขอบ 5 เท่า!' : (botWinDraw.isFlush ? 'ดอกล้วน 4 เท่า!' : 'ถก! น็อคชนะ')) + ' (+' + (botWinEach * bc) + ' ฿)');
@@ -3986,26 +4146,27 @@
         return;
       }
 
-      schedule(function () { botDiscardAndFinishTurn(idx); }, bc > 1 ? 900 : 1100);
+      schedule(function () { botDiscardAndFinishTurn(idx, plannedDiscardIdx); }, bc > 1 ? 900 : 1100);
     });
   }
 
-  function botDiscardAndFinishTurn(botIdx) {
+  function botDiscardAndFinishTurn(botIdx, forcedDiscardIdx) {
     var bc = getBotCount();
     var idx = (typeof botIdx === 'number') ? botIdx : (state.activeBotIdx || 0);
     var bot = state.bots[idx];
     if (!bot) { return; }
 
     state.busy = true;
-    var discardIdx = chooseBotDiscardIndex(bot.hand);
+    var discardIdx = (typeof forcedDiscardIdx === 'number' && forcedDiscardIdx >= 0 && forcedDiscardIdx < bot.hand.length)
+      ? forcedDiscardIdx
+      : chooseBotDiscardIndex(bot.hand);
     var isLastBot = (idx === bc - 1);
     var fromRect;
     if (bc === 1) {
       var botSlots = dom.botHand.querySelectorAll('.card-wrap');
       fromRect = getStageRect(botSlots[discardIdx] || dom.botHand);
     } else {
-      var bpr = getBotTargetRect(idx);
-      fromRect = { left: bpr.left + bpr.width / 2 - 36, top: bpr.top + 24, width: 72, height: 100 };
+      fromRect = getBotCardsOriginRect(idx);
     }
 
     var discarded = bot.hand.splice(discardIdx, 1)[0];
@@ -4036,20 +4197,31 @@
         schedule(enterPlayerChoosePhase, 720);
       });
     } else {
-      // Intermediate bot discards to its own pile -> next bot in counter-clockwise order plays!
-      bot.discard.push(discarded);
-      var nextIdx = idx + 1;
-      var nextBot = state.bots[nextIdx];
-      setStatus(bot.name + ' ทิ้ง ' + cardText(discarded) + ' — ตา ' + nextBot.name + '...', false);
-      state.busy = false;
-      state.activeBotIdx = nextIdx;
-      renderAll();
+      // Intermediate bot discards to its own discard badge -> next bot in counter-clockwise order plays!
+      var toBotDiscRect = getBotDiscardTargetRect(idx);
+      setStatus(bot.name + ' ทิ้ง ' + cardText(discarded), false);
+      renderBotHand();
 
-      if (state.deck.length === 0) {
-        schedule(endRoundDraw, 900);
-        return;
-      }
-      schedule(function () { runBotTurn(nextIdx); }, 950);
+      flyCard(discarded, fromRect, toBotDiscRect, {
+        duration: 440,
+        flipToFace: true,
+        startTilt: -4,
+        endTilt: 0
+      }, function () {
+        bot.discard.push(discarded);
+        var nextIdx = idx + 1;
+        var nextBot = state.bots[nextIdx];
+        setStatus(bot.name + ' ทิ้ง ' + cardText(discarded) + ' • ตา ' + nextBot.name, false);
+        state.busy = false;
+        state.activeBotIdx = nextIdx;
+        renderAll();
+
+        if (state.deck.length === 0) {
+          schedule(endRoundDraw, 900);
+          return;
+        }
+        schedule(function () { runBotTurn(nextIdx); }, 750);
+      });
     }
   }
 
@@ -4358,11 +4530,14 @@
     }, 650);
   }
 
-  /* ---------------- RESPONSIVE STAGE SCALER (iPAD 1024x768 + FULL-WIDTH WIDESCREEN MOBILE) ---------------- */
+  /* ---------------- RESPONSIVE STAGE SCALER (iPAD 1024x768 + FULL-WIDTH WIDESCREEN MOBILE & DESKTOP) ---------------- */
   function fitStage() {
-    var vv = window.visualViewport;
-    var vw = (vv && vv.width) ? vv.width : (window.innerWidth || document.documentElement.clientWidth || 1024);
-    var vh = (vv && vv.height) ? vv.height : (window.innerHeight || document.documentElement.clientHeight || 768);
+    var vw = (dom.viewportWrap && dom.viewportWrap.clientWidth)
+      ? dom.viewportWrap.clientWidth
+      : (window.innerWidth || document.documentElement.clientWidth || 1024);
+    var vh = (dom.viewportWrap && dom.viewportWrap.clientHeight)
+      ? dom.viewportWrap.clientHeight
+      : (window.innerHeight || document.documentElement.clientHeight || 768);
 
     // Measure iPhone safe-area padding from #viewport-wrap (0 on iPad Gen 2 / desktop)
     var padTop = 0, padRight = 0, padBottom = 0, padLeft = 0;
@@ -4383,7 +4558,7 @@
     var scale;
     if (safeW / safeH > 1024 / 768) {
       scale = safeH / stageH;
-      stageW = Math.min(1760, Math.max(1024, Math.round(safeW / scale)));
+      stageW = Math.min(2200, Math.max(1024, Math.floor(safeW / scale)));
     } else {
       scale = Math.min(safeW / stageW, safeH / stageH);
     }
@@ -4463,6 +4638,12 @@
     }, false);
     if (window.visualViewport && window.visualViewport.addEventListener) {
       window.visualViewport.addEventListener('resize', fitStage, false);
+    }
+    if (typeof window.ResizeObserver === 'function' && dom.viewportWrap) {
+      try {
+        var ro = new window.ResizeObserver(function () { fitStage(); });
+        ro.observe(dom.viewportWrap);
+      } catch (eRo) { /* ignore */ }
     }
 
     dom.btnDismissRotate.onclick = function () {
@@ -4723,14 +4904,15 @@
       }
     }
 
-    document.addEventListener('fullscreenchange', function () {
+    function onFullscreenStateChanged() {
       syncFullscreenBtn();
-      window.setTimeout(fitStage, 100);
-    }, false);
-    document.addEventListener('webkitfullscreenchange', function () {
-      syncFullscreenBtn();
-      window.setTimeout(fitStage, 100);
-    }, false);
+      fitStage();
+      window.setTimeout(fitStage, 150);
+      window.setTimeout(fitStage, 450);
+      window.setTimeout(fitStage, 850);
+    }
+    document.addEventListener('fullscreenchange', onFullscreenStateChanged, false);
+    document.addEventListener('webkitfullscreenchange', onFullscreenStateChanged, false);
     syncFullscreenBtn();
 
     function handleFullscreenToggle() {
@@ -4764,6 +4946,8 @@
             } catch (e2) { /* ignore */ }
           }
           window.setTimeout(fitStage, 150);
+          window.setTimeout(fitStage, 500);
+          window.setTimeout(fitStage, 900);
           return;
         } catch (e3) {
           // Fall through to iPhone guide modal
