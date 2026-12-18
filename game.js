@@ -68,7 +68,6 @@
     botDiscard: [],    // Left pile (Last bot's discard; Player can pick up)
     playerDiscardedRanks: {}, // Ranks Player has discarded this round (cannot knock on self-discarded ranks)
     turnKnockBlocked: false,  // True when turn card came from discard pile, self-discarded rank, or player chose to Pass knock
-    pendingTong: null,        // Holds opening ตอง check when Player has option to claim ตอง or Pass
     drawnCard: null,   // Face-up card currently in center spotlight
     drawnOwner: null,  // 'player' or 'bot'
     lastAcquireSource: null, // 'draw' | 'pick'
@@ -2589,12 +2588,11 @@
 
   function renderActionButtons() {
     var rate = getBetRate();
-    var showTong = (!state.busy && state.phase === 'PLAYER_CAN_TONG' && !!state.pendingTong);
     var showThok = (!state.busy && state.phase === 'PLAYER_CAN_THOK');
     var showKin = (!state.busy && state.phase === 'PLAYER_CAN_STEAL_KIN');
     var showThokDrawnPass = (showThok && !!state.drawnCard);
-    var showPassBtn = (!state.busy && (state.phase === 'PLAYER_CAN_STEAL_KIN' || state.phase === 'PLAYER_CAN_TONG' || (state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard)));
-    var isWinPrompt = (showTong || showThok || showKin);
+    var showPassBtn = (!state.busy && (state.phase === 'PLAYER_CAN_STEAL_KIN' || (state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard)));
+    var isWinPrompt = (showThok || showKin);
     var showKeepDiscardDrawn = (!state.busy && !!state.drawnCard && (state.phase === 'PLAYER_DECIDE_DRAWN' || showThokDrawnPass));
 
     var bcThok = getBotCount();
@@ -2607,17 +2605,12 @@
     var isPreviewFlush = !!(previewWin && previewWin.isFlush);
     var thokPayout = (isPreviewFlush ? rate.flush : rate.thok) * bcThok;
     var kinPayout = isPreviewFlush ? rate.flush : rate.kin;
-    var tongPayout = rate.tong * bcThok;
 
-    if (showTong) {
-      dom.btnKnockThok.textContent = 'น็อคตอง! (+' + tongPayout + ' ฿)';
-    } else {
-      dom.btnKnockThok.textContent = (isPreviewFlush ? 'ถก! ดอกล้วน (+' : 'ถก! (+') + thokPayout + ' ฿)';
-    }
+    dom.btnKnockThok.textContent = (isPreviewFlush ? 'ถก! ดอกล้วน (+' : 'ถก! (+') + thokPayout + ' ฿)';
     dom.btnKnockKin.textContent = (isPreviewFlush ? 'กิน! ดอกล้วน (+' : 'กิน! (+') + kinPayout + ' ฿)';
     dom.btnPassKin.textContent = (state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard) ? 'ผ่าน (ทิ้งเล่นต่อ)' : 'ผ่าน (ลุ้นต่อ)';
 
-    dom.btnKnockThok.className = 'btn btn-gold pulse-btn' + ((showThok || showTong) ? '' : ' hidden');
+    dom.btnKnockThok.className = 'btn btn-gold pulse-btn' + (showThok ? '' : ' hidden');
     dom.btnKnockKin.className = 'btn btn-emerald pulse-btn' + (showKin ? '' : ' hidden');
     dom.btnPassKin.className = 'btn btn-secondary' + (showPassBtn ? '' : ' hidden');
     dom.btnKeepDrawn.className = 'btn ' + (showThokDrawnPass ? 'btn-secondary' : 'btn-emerald') + (showKeepDiscardDrawn ? '' : ' hidden');
@@ -2781,7 +2774,6 @@
     state.playerDiscard = [];
     state.playerDiscardedRanks = {};
     state.turnKnockBlocked = false;
-    state.pendingTong = null;
     state.botHand = state.bots[0].hand;
     state.botDiscard = state.bots[bc - 1].discard;
     state.activeBotIdx = 0;
@@ -2892,34 +2884,11 @@
         endTilt: 0
       }, function () {
         state.busy = false;
-        // Rule: Opening 3-of-a-kind (ตอง) on the deal wins 3x from everyone! (Compare rank strength if multiple)
-        // If Player holds the strongest ตอง, let Player choose to claim ตอง OR Pass to chase bigger payouts!
+        // Rule: Opening 3-of-a-kind (ตอง) on the deal pays an INSTANT BONUS (3x from everyone),
+        // NOT a round-ending knock — the round continues normally right after paying the bonus!
         var tongCheck = checkOpeningTong();
         if (tongCheck) {
-          var tw = tongCheck.winner;
-          if (tw.key === 'player') {
-            state.pendingTong = tongCheck;
-            state.phase = 'PLAYER_CAN_TONG';
-            setStatus('คุณเปิดไพ่ตอนแจกได้ ' + tw.tong.label + '! กด "น็อคตอง!" (+' + (getBetRate().tong * bc) + ' ฿) หรือ "ผ่าน (ลุ้นต่อ)"', true);
-            sfxAlert();
-            renderAll();
-            return;
-          }
-          var descTong = tw.name + ' เปิดไพ่ตอนแจกได้ ' + tw.tong.label + '!';
-          if (tongCheck.all.length > 1) {
-            var others = [];
-            var ti;
-            for (ti = 1; ti < tongCheck.all.length; ti++) {
-              others.push(tongCheck.all[ti].name + ' (' + tongCheck.all[ti].tong.label + ')');
-            }
-            descTong += ' ใหญ่กว่า ' + others.join(', ');
-          }
-          setStatus(descTong + ' รับ ' + getBetRate().tong + ' ฿ จากทุกคน!', true);
-          sfxAlert();
-          renderAll();
-          schedule(function () {
-            endRoundWin(tw.key, 'tong', tw.tong, descTong, null);
-          }, 950);
+          applyOpeningTongBonus(tongCheck);
           return;
         }
         startRoundFirstTurn();
@@ -2927,7 +2896,111 @@
     }, 5 * stepDelay * 2 + 180);
   }
 
+  function applyOpeningTongBonus(tongCheck) {
+    var bc = getBotCount();
+    var rate = getBetRate();
+    var bonusPerPlayer = rate.tong;
+    var tw = tongCheck.winner;
+    var compareNote = '';
+    var i;
+    if (tongCheck.all.length > 1) {
+      var others = [];
+      for (i = 1; i < tongCheck.all.length; i++) {
+        others.push(tongCheck.all[i].name + ' (' + tongCheck.all[i].tong.label + ')');
+      }
+      compareNote = ' (ใหญ่กว่า ' + others.join(', ') + ')';
+    }
+
+    state.busy = true;
+    var totalBonus = 0;
+
+    if (tw.key === 'player') {
+      for (i = 0; i < bc; i++) {
+        var bPay = Math.min(state.bots[i].score, bonusPerPlayer);
+        state.bots[i].score -= bPay;
+        totalBonus += bPay;
+      }
+      state.botScore = state.bots[0].score;
+      var repaid = Math.min(state.playerDebt, totalBonus);
+      var cashGain = totalBonus - repaid;
+      state.playerDebt -= repaid;
+      state.playerScore += cashGain;
+      var curNet = getNetWorth();
+      if (curNet > state.bestNetWorth) {
+        state.bestNetWorth = curNet;
+      }
+      saveData();
+      sfxWin();
+      showChipDelta(totalBonus, -Math.min(bonusPerPlayer, totalBonus), '+' + totalBonus + ' ฿ โบนัสตอง!');
+      var bonusMsg = 'โบนัสตอง! คุณเปิดได้ ' + tw.tong.label + compareNote + ' รับโบนัส +' + totalBonus + ' ฿ จากทุกคน! (เล่นต่อตามปกติ)';
+      setStatus(bonusMsg, true);
+      showDragToast('โบนัส ' + tw.tong.label + '! +' + totalBonus + ' ฿ (เล่นต่อตามปกติ)', 'ok');
+      renderAll();
+
+      if (bc === 1 && totalBonus > 0) {
+        flyMoneyPayment('bot', 'player', totalBonus, function () {
+          schedule(function () {
+            dom.playerChipDelta.className = 'chip-delta hidden';
+            dom.botChipDelta.className = 'chip-delta hidden';
+            startRoundFirstTurn();
+          }, 1250);
+        });
+      } else {
+        if (totalBonus > 0) { bounceCashMat(dom.playerMoneyPile); }
+        schedule(function () {
+          dom.playerChipDelta.className = 'chip-delta hidden';
+          dom.botChipDelta.className = 'chip-delta hidden';
+          startRoundFirstTurn();
+        }, 1900);
+      }
+      return;
+    }
+
+    // A bot won the opening ตอง bonus!
+    var winBotIdx = parseBotKeyIndex(tw.key);
+    if (winBotIdx < 0 || winBotIdx >= bc) { winBotIdx = 0; }
+    var winBot = state.bots[winBotIdx];
+    var playerLoss = Math.min(state.playerScore, bonusPerPlayer);
+    state.playerScore -= playerLoss;
+    totalBonus += playerLoss;
+    for (i = 0; i < bc; i++) {
+      if (i !== winBotIdx) {
+        var otherPay = Math.min(state.bots[i].score, bonusPerPlayer);
+        state.bots[i].score -= otherPay;
+        totalBonus += otherPay;
+      }
+    }
+    winBot.score += totalBonus;
+    state.botScore = state.bots[0].score;
+    saveData();
+    sfxAlert();
+    showChipDelta(-playerLoss, totalBonus, '-' + playerLoss + ' ฿ โบนัสตอง');
+    setSingleBotSpeech(winBotIdx, 'โบนัส ' + tw.tong.label + '! +' + totalBonus + ' ฿');
+    var botBonusMsg = 'โบนัสตอง! ' + winBot.name + ' เปิดได้ ' + tw.tong.label + compareNote + ' เก็บโบนัส ' + bonusPerPlayer + ' ฿ จากทุกคน! (เล่นต่อตามปกติ)';
+    setStatus(botBonusMsg, true);
+    showDragToast(winBot.name + ' ได้โบนัส ' + tw.tong.label + ' (-' + playerLoss + ' ฿) เล่นต่อ!', 'error');
+    renderAll();
+
+    if (bc === 1 && playerLoss > 0) {
+      flyMoneyPayment('player', 'bot', playerLoss, function () {
+        schedule(function () {
+          dom.playerChipDelta.className = 'chip-delta hidden';
+          dom.botChipDelta.className = 'chip-delta hidden';
+          startRoundFirstTurn();
+        }, 1250);
+      });
+    } else {
+      if (playerLoss > 0) { bounceCashMat(dom.playerMoneyPile); }
+      schedule(function () {
+        dom.playerChipDelta.className = 'chip-delta hidden';
+        dom.botChipDelta.className = 'chip-delta hidden';
+        startRoundFirstTurn();
+      }, 1900);
+    }
+  }
+
   function startRoundFirstTurn() {
+    state.busy = false;
     var bc = getBotCount();
     if (state.nextStarter === 'player') {
       enterPlayerChoosePhase(true);
@@ -3296,26 +3369,8 @@
   }
 
   function onPlayerKnockThok() {
-    if (state.busy) { return; }
+    if (state.busy || state.phase !== 'PLAYER_CAN_THOK' || state.turnKnockBlocked) { return; }
     unlockAudio();
-    // Claim opening ตอง!
-    if (state.phase === 'PLAYER_CAN_TONG' && state.pendingTong) {
-      var tc = state.pendingTong;
-      state.pendingTong = null;
-      var tw = tc.winner;
-      var descTong = tw.name + ' เปิดไพ่ตอนแจกได้ ' + tw.tong.label + '!';
-      if (tc.all.length > 1) {
-        var others = [];
-        var ti;
-        for (ti = 1; ti < tc.all.length; ti++) {
-          others.push(tc.all[ti].name + ' (' + tc.all[ti].tong.label + ')');
-        }
-        descTong += ' ใหญ่กว่า ' + others.join(', ');
-      }
-      endRoundWin('player', 'tong', tw.tong, descTong, null);
-      return;
-    }
-    if (state.phase !== 'PLAYER_CAN_THOK' || state.turnKnockBlocked) { return; }
     if (state.drawnCard) {
       var winningCard = state.drawnCard;
       if (isSelfDiscardedRank('player', winningCard)) { return; }
@@ -3359,28 +3414,7 @@
     unlockAudio();
     sfxSelect();
 
-    // Case 1: Player chooses to Pass on opening ตอง (3x) to keep playing for bigger payouts!
-    if (state.phase === 'PLAYER_CAN_TONG' && state.pendingTong) {
-      var tc = state.pendingTong;
-      state.pendingTong = null;
-      if (tc.all.length > 1) {
-        // Another bot also had opening ตอง — that bot claims it!
-        var nextBotTong = tc.all[1];
-        var descOther = nextBotTong.name + ' เปิดไพ่ตอนแจกได้ ' + nextBotTong.tong.label + '! (คุณผ่านตอง)';
-        setStatus(descOther + ' รับ ' + getBetRate().tong + ' ฿ จากทุกคน!', true);
-        sfxAlert();
-        renderAll();
-        schedule(function () {
-          endRoundWin(nextBotTong.key, 'tong', nextBotTong.tong, descOther, null);
-        }, 900);
-        return;
-      }
-      showDragToast('ผ่านตองแล้ว! ลุยต่อลุ้นเงินที่มากกว่า!', 'ok');
-      startRoundFirstTurn();
-      return;
-    }
-
-    // Case 2: Player chooses to Pass on in-hand ถก (6 cards already in hand) -> discard 1 card to continue!
+    // Case 1: Player chooses to Pass on in-hand ถก (6 cards already in hand) -> discard 1 card to continue!
     if (state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard) {
       state.turnKnockBlocked = true;
       state.phase = 'PLAYER_DISCARD';
@@ -3389,7 +3423,7 @@
       return;
     }
 
-    // Case 3: Player chooses to Pass on กิน from opponent's drawn card!
+    // Case 2: Player chooses to Pass on กิน from opponent's drawn card!
     if (state.phase !== 'PLAYER_CAN_STEAL_KIN') { return; }
     var drawerIdx = state.drawnBotIdx || 0;
     var flipped = state.drawnCard;

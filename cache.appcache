@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.2.0 - Add Pass option on all win prompts (thok, kin, opening tong) to chase bigger payouts
+# Version 3.2.1 - Make opening tong an instant bonus payout (round continues normally)
 
 CACHE:
 index.html
-style.css?v=320
-game.js?v=320
+style.css?v=321
+game.js?v=321
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg
