@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.2.2 - Court 6-card win is highest payout (5x) above 4x flush, 2x thok, 1x kin
+# Version 3.2.3 - Update opening tong tiebreak (K>Q>J>10>...>2>A) and highest-payout simultaneous winner priority
 
 CACHE:
 index.html
-style.css?v=322
-game.js?v=322
+style.css?v=323
+game.js?v=323
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg

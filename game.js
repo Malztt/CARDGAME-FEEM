@@ -68,6 +68,7 @@
     botDiscard: [],    // Left pile (Last bot's discard; Player can pick up)
     playerDiscardedRanks: {}, // Ranks Player has discarded this round (cannot knock on self-discarded ranks)
     turnKnockBlocked: false,  // True when turn card came from discard pile, self-discarded rank, or player chose to Pass knock
+    drawWinQueue: [],         // Priority-sorted simultaneous win candidates on current drawn card
     drawnCard: null,   // Face-up card currently in center spotlight
     drawnOwner: null,  // 'player' or 'bot'
     lastAcquireSource: null, // 'draw' | 'pick'
@@ -501,8 +502,8 @@
   }
 
   function getRankStrength(rank) {
-    // Thai card strength: A (14) > K (13) > Q (12) > J (11) > 10 > ... > 2
-    return (rank === 1) ? 14 : rank;
+    // Card strength for opening ตอง tiebreak: K (13) > Q (12) > J (11) > 10 > 9 > ... > 2 > A (1)
+    return rank;
   }
 
   function findOpeningTong(hand5) {
@@ -2779,6 +2780,7 @@
     state.playerDiscard = [];
     state.playerDiscardedRanks = {};
     state.turnKnockBlocked = false;
+    state.drawWinQueue = [];
     state.botHand = state.bots[0].hand;
     state.botDiscard = state.bots[bc - 1].discard;
     state.activeBotIdx = 0;
@@ -3016,6 +3018,141 @@
     }
   }
 
+  function getWinPayoutAmount(winInfo, isDrawer) {
+    var rate = getBetRate();
+    var bc = getBotCount();
+    var perPerson = winInfo.isCourtWin
+      ? rate.court
+      : (winInfo.isFlush ? rate.flush : (isDrawer ? rate.thok : rate.kin));
+    return isDrawer ? (perPerson * bc) : perPerson;
+  }
+
+  function buildDrawWinCandidates(drawerKey, flipped) {
+    var bc = getBotCount();
+    var drawnIsJoker = isJoker(flipped);
+    var seats = ['player'];
+    var i;
+    for (i = 0; i < bc; i++) { seats.push('bot_' + i); }
+    var totalSeats = seats.length;
+    var drawerPos = seats.indexOf(drawerKey);
+    if (drawerPos === -1) { drawerPos = 0; }
+
+    var candidates = [];
+    // Walk counter-clockwise starting AFTER drawer (step 1..totalSeats-1), then drawer last (step totalSeats)
+    var step;
+    for (step = 1; step <= totalSeats; step++) {
+      var pos = (drawerPos + step) % totalSeats;
+      var key = seats[pos];
+      var isDrawer = (key === drawerKey);
+
+      // Rule: Nobody else can win from another player's drawn Joker!
+      if (drawnIsJoker && !isDrawer) { continue; }
+
+      // Rule: Self-discarded rank ban!
+      if (isSelfDiscardedRank(key, flipped)) {
+        if (key === 'player') {
+          var rawPl = evaluateWin(state.playerHand.concat([flipped]));
+          if (rawPl) {
+            if (isDrawer) {
+              state.turnKnockBlocked = true;
+            } else {
+              showDragToast('ห้ามกิน ' + cardText(flipped) + ' (คุณเคยทิ้งเลข ' + RANK_LABELS[flipped.rank] + ' ไปแล้ว!)', 'error');
+            }
+          }
+        }
+        continue;
+      }
+
+      var hand = (key === 'player') ? state.playerHand : state.bots[parseBotKeyIndex(key)].hand;
+      var winInfo = evaluateWin(hand.concat([flipped]));
+      if (winInfo) {
+        candidates.push({
+          key: key,
+          isDrawer: isDrawer,
+          botIdx: parseBotKeyIndex(key),
+          winInfo: winInfo,
+          payout: getWinPayoutAmount(winInfo, isDrawer),
+          ccwOrder: step
+        });
+      }
+    }
+
+    // Rule: Multiple winners on same drawn card -> whoever gets MORE MONEY wins priority!
+    // If tied on exact same money -> whoever comes FIRST in counter-clockwise order wins!
+    candidates.sort(function (a, b) {
+      if (b.payout !== a.payout) { return b.payout - a.payout; }
+      return a.ccwOrder - b.ccwOrder;
+    });
+    return candidates;
+  }
+
+  function resolveNextDrawWinCandidate(drawerKey, flipped, fallbackFn) {
+    if (!state.drawWinQueue || state.drawWinQueue.length === 0) {
+      fallbackFn();
+      return;
+    }
+    var cand = state.drawWinQueue.shift();
+    var bc = getBotCount();
+    var drawerIsPlayer = (drawerKey === 'player');
+    var drawerIdx = parseBotKeyIndex(drawerKey);
+
+    if (cand.key === 'player') {
+      if (cand.isDrawer) {
+        var hasWaitingStealer = (state.drawWinQueue.length > 0);
+        schedule(function () {
+          state.busy = false;
+          state.phase = 'PLAYER_CAN_THOK';
+          var warnTail = hasWaitingStealer ? ' (ระวัง! มีคนรอกินถ้าคุณผ่าน)' : '';
+          setStatus('จั่วได้ ' + cardText(flipped) + (isJoker(flipped) ? ' (ไพ่โจ๊ก! คนอื่นกินไม่ได้)' : '') + ' — ' + cand.winInfo.label + '! กด "ถก! (+' + cand.payout + ' ฿)" เลย!' + warnTail, true);
+          sfxAlert();
+          renderAll();
+        }, 650);
+      } else {
+        var openerBot = state.bots[drawerIdx];
+        schedule(function () {
+          state.phase = 'PLAYER_CAN_STEAL_KIN';
+          setStatus('ไพ่ ' + cardText(flipped) + ' ที่ ' + (openerBot ? openerBot.name : 'บอท') + ' เปิดทำให้คุณชนะ (' + cand.winInfo.label + ' +' + cand.payout + ' ฿) กด "กิน" ได้ก่อน!', true);
+          sfxAlert();
+          renderAll();
+        }, 700);
+      }
+      return;
+    }
+
+    // Candidate is a Bot!
+    if (cand.isDrawer) {
+      state.drawWinQueue = [];
+      schedule(function () { continueBotAfterDraw(cand.botIdx); }, bc > 1 ? 1150 : 1300);
+      return;
+    }
+
+    if (drawerIsPlayer) {
+      var kinBot = state.bots[cand.botIdx];
+      state.busy = true;
+      state.drawWinQueue = [];
+      schedule(function () {
+        setSingleBotSpeech(cand.botIdx, kinBot.name + ' กด กิน! จากไพ่ที่คุณเปิด');
+        setStatus(kinBot.name + ' กด "กิน" (' + cand.winInfo.label + ' +' + cand.payout + ' ฿) จากไพ่ ' + cardText(flipped) + ' ที่คุณเปิด!', true);
+        schedule(function () {
+          var fromSpot = getStageRect(dom.drawnCardSlot);
+          var toBot = getBotTargetRect(cand.botIdx);
+          state.drawnCard = null;
+          renderTableCenter();
+          flyCard(flipped, fromSpot, { left: toBot.left + toBot.width / 2 - 39, top: toBot.top + 8, width: 78, height: 110 }, {
+            duration: 540
+          }, function () {
+            state.busy = false;
+            kinBot.hand.push(flipped);
+            endRoundWin('bot_' + cand.botIdx, 'kin', cand.winInfo, kinBot.name + ' กด "กิน" จากไพ่ ' + cardText(flipped) + ' ที่คุณเปิดจั่วกลางโต๊ะ', 'player');
+          });
+        }, 1100);
+      }, 900);
+    } else {
+      state.drawWinQueue = [];
+      scheduleBotStealKin(cand.botIdx, drawerIdx, flipped, cand.winInfo);
+    }
+  }
+
   function enterPlayerChoosePhase(isRoundStart) {
     state.busy = false;
     state.phase = 'PLAYER_CHOOSE';
@@ -3127,81 +3264,32 @@
       state.drawnCardHidden = false;
       renderTableCenter();
 
-      // Priority 1: Any Bot in counter-clockwise order (0..bc-1) gets FIRST right to "กิน"
-      // EXCEPT when drawn card is a Joker OR that bot previously discarded that same rank this round!
-      var bcDraw = getBotCount();
-      var drawnIsJoker = isJoker(flipped);
-      var kinBotIdx = -1;
-      var kinBotWin = null;
-      var bCheck;
-      if (!drawnIsJoker) {
-        for (bCheck = 0; bCheck < bcDraw; bCheck++) {
-          if (isSelfDiscardedRank('bot_' + bCheck, flipped)) { continue; }
-          var bw = evaluateWin(state.bots[bCheck].hand.concat([flipped]));
-          if (bw) {
-            kinBotIdx = bCheck;
-            kinBotWin = bw;
-            break;
-          }
-        }
-      }
-      if (kinBotWin && kinBotIdx !== -1) {
-        var kinBot = state.bots[kinBotIdx];
-        schedule(function () {
-          setSingleBotSpeech(kinBotIdx, kinBot.name + ' กด กิน! จากไพ่ที่คุณเปิด');
-          setStatus(kinBot.name + ' กด "กิน" จากไพ่ ' + cardText(flipped) + ' ที่คุณเปิด!', true);
-          schedule(function () {
-            var fromSpot = getStageRect(dom.drawnCardSlot);
-            var toBot = getBotTargetRect(kinBotIdx);
-            state.drawnCard = null;
-            renderTableCenter();
-            flyCard(flipped, fromSpot, { left: toBot.left + toBot.width / 2 - 39, top: toBot.top + 8, width: 78, height: 110 }, {
-              duration: 540
-            }, function () {
-              state.busy = false;
-              kinBot.hand.push(flipped);
-              endRoundWin('bot_' + kinBotIdx, 'kin', kinBotWin, kinBot.name + ' กด "กิน" จากไพ่ ' + cardText(flipped) + ' ที่คุณเปิดจั่วกลางโต๊ะ', 'player');
-            });
-          }, 1100);
-        }, 900);
-        return;
-      }
-
-      // Priority 2: Player "ถก" check — blocked if Player already discarded this rank in this round!
+      // Evaluate ALL simultaneous win candidates (both Bots' กิน and Player's ถก):
+      // Highest payout wins priority; ties break by counter-clockwise order!
       var playerSelfBanned = isSelfDiscardedRank('player', flipped);
       var rawPlayerWin = evaluateWin(state.playerHand.concat([flipped]));
       if (playerSelfBanned) {
         state.turnKnockBlocked = true;
       }
-      var playerWin = (!playerSelfBanned) ? rawPlayerWin : null;
-      if (playerWin) {
+      state.drawWinQueue = buildDrawWinCandidates('player', flipped);
+      resolveNextDrawWinCandidate('player', flipped, function () {
+        // No winner claimed -> Pop up drawn card and let Player choose "เก็บเข้ามือ" or "ทิ้งใบนี้เลย"!
         schedule(function () {
           state.busy = false;
-          state.phase = 'PLAYER_CAN_THOK';
-          var plWinAmt = (playerWin.isCourtWin ? getBetRate().court : (playerWin.isFlush ? getBetRate().flush : getBetRate().thok)) * bcDraw;
-          setStatus('จั่วได้ ' + cardText(flipped) + (drawnIsJoker ? ' (ไพ่โจ๊ก! คนอื่นกินไม่ได้)' : '') + ' — ' + playerWin.label + '! กด "ถก! (+' + plWinAmt + ' ฿)" เลย!', true);
-          sfxAlert();
+          state.phase = 'PLAYER_DECIDE_DRAWN';
+          if (playerSelfBanned && rawPlayerWin) {
+            setStatus('จั่วได้ ' + cardText(flipped) + ' — ห้ามถกใบนี้ (คุณเคยทิ้งเลข ' + RANK_LABELS[flipped.rank] + ' ไปแล้ว!) เลือก "เก็บเข้ามือ" หรือ "ทิ้งใบนี้เลย"', false);
+            showDragToast('ห้ามน็อคเลข ' + RANK_LABELS[flipped.rank] + ' ที่คุณเคยทิ้งไปแล้ว!', 'error');
+          } else if (state.settings.mode === 'easy' && isDead(flipped)) {
+            setStatus('จั่วได้ ' + cardText(flipped) + ' (ไพ่ขี้!) — แนะนำกด "ทิ้งใบนี้เลย"', false);
+          } else if (state.settings.mode === 'easy' && isJoker(flipped)) {
+            setStatus('จั่วได้ ' + cardText(flipped) + ' (ไพ่โจ๊ก!) — กด "เก็บเข้ามือ" หรือ "ทิ้งใบนี้เลย"', false);
+          } else {
+            setStatus('จั่วได้ ' + cardText(flipped) + ' — เลือกว่าจะ "เก็บเข้ามือ" หรือ "ทิ้งใบนี้เลย"', false);
+          }
           renderAll();
         }, 650);
-        return;
-      }
-
-      // Priority 3: Pop up drawn card and let Player choose "เก็บเข้ามือ" or "ทิ้งใบนี้เลย"!
-      schedule(function () {
-        state.busy = false;
-        state.phase = 'PLAYER_DECIDE_DRAWN';
-        if (playerSelfBanned && rawPlayerWin) {
-          setStatus('จั่วได้ ' + cardText(flipped) + ' — ห้ามถกใบนี้ (คุณเคยทิ้งเลข ' + RANK_LABELS[flipped.rank] + ' ไปแล้ว!) เลือก "เก็บเข้ามือ" หรือ "ทิ้งใบนี้เลย"', false);
-          showDragToast('ห้ามน็อคเลข ' + RANK_LABELS[flipped.rank] + ' ที่คุณเคยทิ้งไปแล้ว!', 'error');
-        } else if (state.settings.mode === 'easy' && isDead(flipped)) {
-          setStatus('จั่วได้ ' + cardText(flipped) + ' (ไพ่ขี้!) — แนะนำกด "ทิ้งใบนี้เลย"', false);
-        } else if (state.settings.mode === 'easy' && isJoker(flipped)) {
-          setStatus('จั่วได้ ' + cardText(flipped) + ' (ไพ่โจ๊ก!) — กด "เก็บเข้ามือ" หรือ "ทิ้งใบนี้เลย"', false);
-        } else {
-          setStatus('จั่วได้ ' + cardText(flipped) + ' — เลือกว่าจะ "เก็บเข้ามือ" หรือ "ทิ้งใบนี้เลย"', false);
-        }
-        renderAll();
-      }, 650);
+      });
     });
   }
 
@@ -3209,6 +3297,15 @@
     if (state.busy || !state.drawnCard) { return; }
     if (state.phase !== 'PLAYER_DECIDE_DRAWN' && state.phase !== 'PLAYER_CAN_THOK') { return; }
     unlockAudio();
+    // If Player passed on ถก while another Bot had a valid กิน waiting on this drawn card, that Bot claims it!
+    if (passKnock && state.phase === 'PLAYER_CAN_THOK' && state.drawWinQueue && state.drawWinQueue.length > 0) {
+      sfxSelect();
+      state.phase = 'RESOLVING_PLAYER_DRAW';
+      renderActionButtons();
+      resolveNextDrawWinCandidate('player', state.drawnCard, function () {});
+      return;
+    }
+    state.drawWinQueue = [];
     sfxCard();
     var wasThok = (state.phase === 'PLAYER_CAN_THOK' && !passKnock);
     if (passKnock) {
@@ -3245,6 +3342,15 @@
     if (state.busy || !state.drawnCard) { return; }
     if (state.phase !== 'PLAYER_DECIDE_DRAWN' && state.phase !== 'PLAYER_CAN_THOK') { return; }
     unlockAudio();
+    // If Player passed on ถก by discarding while another Bot had a valid กิน waiting on this drawn card, that Bot claims it!
+    if (state.phase === 'PLAYER_CAN_THOK' && state.drawWinQueue && state.drawWinQueue.length > 0) {
+      sfxSelect();
+      state.phase = 'RESOLVING_PLAYER_DRAW';
+      renderActionButtons();
+      resolveNextDrawWinCandidate('player', state.drawnCard, function () {});
+      return;
+    }
+    state.drawWinQueue = [];
     sfxCard();
     state.busy = true;
 
@@ -3370,6 +3476,7 @@
   function onPlayerKnockThok() {
     if (state.busy || state.phase !== 'PLAYER_CAN_THOK' || state.turnKnockBlocked) { return; }
     unlockAudio();
+    state.drawWinQueue = [];
     if (state.drawnCard) {
       var winningCard = state.drawnCard;
       if (isSelfDiscardedRank('player', winningCard)) { return; }
@@ -3398,6 +3505,7 @@
       var testHand = state.playerHand.concat([stolen]);
       var winInfo2 = evaluateWin(testHand);
       if (!winInfo2) { return; }
+      state.drawWinQueue = [];
       var openerIdx = state.drawnBotIdx || 0;
       var openerName = state.bots[openerIdx] ? state.bots[openerIdx].name : 'บอท';
       state.busy = true;
@@ -3422,7 +3530,7 @@
       return;
     }
 
-    // Case 2: Player chooses to Pass on กิน from opponent's drawn card!
+    // Case 2: Player chooses to Pass on กิน from opponent's drawn card -> advance to next highest-payout candidate!
     if (state.phase !== 'PLAYER_CAN_STEAL_KIN') { return; }
     var drawerIdx = state.drawnBotIdx || 0;
     var flipped = state.drawnCard;
@@ -3430,19 +3538,9 @@
     setStatus('คุณเลือกผ่าน — ดำเนินการต่อ...', false);
     renderActionButtons();
 
-    // Check any remaining bots sitting counter-clockwise AFTER player (0 .. drawerIdx - 1)
-    if (flipped && drawerIdx > 0) {
-      var k;
-      for (k = 0; k < drawerIdx; k++) {
-        if (isSelfDiscardedRank('bot_' + k, flipped)) { continue; }
-        var bWinAfter = evaluateWin(state.bots[k].hand.concat([flipped]));
-        if (bWinAfter) {
-          scheduleBotStealKin(k, drawerIdx, flipped, bWinAfter);
-          return;
-        }
-      }
-    }
-    schedule(function () { continueBotAfterDraw(drawerIdx); }, 850);
+    resolveNextDrawWinCandidate('bot_' + drawerIdx, flipped, function () {
+      schedule(function () { continueBotAfterDraw(drawerIdx); }, 850);
+    });
   }
 
   function scheduleBotStealKin(stealerIdx, openerIdx, flipped, stealWin) {
@@ -3557,46 +3655,13 @@
         return;
       }
 
-      // Priority 1A: Bots sitting counter-clockwise AFTER idx and BEFORE Player (idx+1 .. bc-1)
-      var oIdx;
-      for (oIdx = idx + 1; oIdx < bc; oIdx++) {
-        if (isSelfDiscardedRank('bot_' + oIdx, flipped)) { continue; }
-        var preWin = evaluateWin(state.bots[oIdx].hand.concat([flipped]));
-        if (preWin) {
-          scheduleBotStealKin(oIdx, idx, flipped, preWin);
-          return;
-        }
-      }
-
-      // Priority 1B: Player "กิน" check (blocked if Player already discarded this rank this round!)
-      var playerSelfBannedSteal = isSelfDiscardedRank('player', flipped);
-      var rawPlayerSteal = evaluateWin(state.playerHand.concat([flipped]));
-      if (playerSelfBannedSteal && rawPlayerSteal) {
-        showDragToast('ห้ามกิน ' + cardText(flipped) + ' (คุณเคยทิ้งเลข ' + RANK_LABELS[flipped.rank] + ' ไปแล้ว!)', 'error');
-      }
-      var playerStealWin = !playerSelfBannedSteal ? rawPlayerSteal : null;
-      if (playerStealWin) {
-        schedule(function () {
-          state.phase = 'PLAYER_CAN_STEAL_KIN';
-          setStatus('ไพ่ ' + cardText(flipped) + ' ที่ ' + bot.name + ' เปิดทำให้คุณชนะ (' + playerStealWin.label + ') กด "กิน" ได้ก่อน!', true);
-          sfxAlert();
-          renderAll();
-        }, 700);
-        return;
-      }
-
-      // Priority 1C: Bots sitting counter-clockwise AFTER Player (0 .. idx-1)
-      for (oIdx = 0; oIdx < idx; oIdx++) {
-        if (isSelfDiscardedRank('bot_' + oIdx, flipped)) { continue; }
-        var postWin = evaluateWin(state.bots[oIdx].hand.concat([flipped]));
-        if (postWin) {
-          scheduleBotStealKin(oIdx, idx, flipped, postWin);
-          return;
-        }
-      }
-
-      // Priority 2: Hold opened card clearly so Player can read it before Bot takes it!
-      schedule(function () { continueBotAfterDraw(idx); }, bc > 1 ? 1350 : 1600);
+      // Evaluate ALL simultaneous win candidates (other bots' กิน, Player's กิน, and Drawer Bot's ถก):
+      // Whoever wins MORE MONEY gets priority; ties break by counter-clockwise order!
+      state.drawWinQueue = buildDrawWinCandidates('bot_' + idx, flipped);
+      resolveNextDrawWinCandidate('bot_' + idx, flipped, function () {
+        // Hold opened card clearly so Player can read it before Bot takes it!
+        schedule(function () { continueBotAfterDraw(idx); }, bc > 1 ? 1350 : 1600);
+      });
     });
   }
 

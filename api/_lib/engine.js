@@ -74,7 +74,8 @@ function isDead(card, deadRank) {
 }
 
 function getRankStrength(rank) {
-  return (rank === 1) ? 14 : rank;
+  // K (13) > Q (12) > J (11) > 10 > 9 > ... > 2 > A (1)
+  return rank;
 }
 
 function findOpeningTong(hand5) {
