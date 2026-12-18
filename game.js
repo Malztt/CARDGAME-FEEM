@@ -1995,18 +1995,23 @@
     var leftIsOtherJoker = (topBot && isJoker(topBot));
     var canPickLeft = (!state.busy && state.phase === 'PLAYER_CHOOSE' && !!topBot && !leftIsOtherJoker);
     if (topBot) {
-      dom.botDiscardSlot.appendChild(createCardElement(topBot, { size: 'md', showTopBadge: true }));
+      var leftEl = createCardElement(topBot, { size: 'md', showTopBadge: true });
+      if (canPickLeft) {
+        leftEl.className += ' draggable';
+        attachLeftDiscardDragStart(leftEl, topBot);
+      }
+      dom.botDiscardSlot.appendChild(leftEl);
     } else {
       dom.botDiscardSlot.innerHTML = '<div class="empty-slot-label">ยังไม่มีไพ่ทิ้ง</div>';
     }
     dom.botDiscardCount.textContent = state.botDiscard.length + ' ใบ';
     dom.leftZone.className = 'table-zone' + (canPickLeft ? ' can-pick' : '');
-    dom.botDiscardSlot.className = 'pile-slot' + (canPickLeft ? ' glow-action' : '');
+    dom.botDiscardSlot.className = 'pile-slot' + (canPickLeft ? ' glow-action drag-source-slot' : '');
     if (leftIsOtherJoker && !state.busy && state.phase === 'PLAYER_CHOOSE') {
       dom.botDiscardHint.textContent = 'โจ๊กคนอื่น ห้ามเก็บ';
       dom.botDiscardHint.className = 'zone-hint';
     } else {
-      dom.botDiscardHint.textContent = 'แตะเก็บเข้ามือ (ห้ามน็อค)';
+      dom.botDiscardHint.textContent = 'ลากเข้ามือ (ห้ามน็อค)';
       dom.botDiscardHint.className = 'zone-hint' + (canPickLeft ? '' : ' hidden');
     }
 
@@ -2281,6 +2286,76 @@
     };
   }
 
+  function attachLeftDiscardDragStart(el, cardObj) {
+    function onStart(e) {
+      if (state.busy || state.phase !== 'PLAYER_CHOOSE' || state.botDiscard.length === 0) { return; }
+      if (isJoker(cardObj)) {
+        unlockAudio();
+        sfxInvalid();
+        showDragToast('ห้ามเก็บหรือชนะด้วยไพ่โจ๊กของคนอื่น!', 'error');
+        return;
+      }
+      if (e.type === 'mousedown') {
+        if (e.button !== 0) { return; }
+        if (Date.now() - lastTouchTime < 500) { return; }
+      }
+      if (e.type === 'touchstart') {
+        lastTouchTime = Date.now();
+        if (e.touches && e.touches.length > 1) { return; }
+      }
+
+      unlockAudio();
+      var pt = getPointerXY(e);
+      drag.tracking = true;
+      drag.active = false;
+      drag.source = 'left_discard';
+      drag.cardId = cardObj.id;
+      drag.cardObj = cardObj;
+      drag.cardIndex = -1;
+      drag.node = el;
+      drag.startX = pt.x;
+      drag.startY = pt.y;
+      drag.lastDx = 0;
+      drag.lastDy = 0;
+      drag.partnerId = null;
+      drag.wasPaired = false;
+      drag.hoverTargetId = null;
+      drag.hoverOverDiscard = false;
+      drag.hoverOverHand = false;
+      drag.rightDiscardRect = null;
+
+      cacheHandRectsForDrag(null);
+      var sr = getStageRect(el);
+      drag.selfRect = {
+        id: cardObj.id,
+        left: sr.left,
+        top: sr.top,
+        right: sr.left + sr.width,
+        bottom: sr.top + sr.height,
+        width: sr.width,
+        height: sr.height,
+        cx: sr.left + sr.width / 2,
+        cy: sr.top + sr.height / 2,
+        node: el
+      };
+
+      var pr = getStageRect(dom.playerArea);
+      drag.playerAreaRect = {
+        left: pr.left,
+        top: pr.top - 32,
+        right: pr.left + pr.width,
+        bottom: pr.top + pr.height
+      };
+
+      if (e.type === 'mousedown') {
+        e.preventDefault();
+      }
+    }
+
+    el.addEventListener('mousedown', onStart, false);
+    el.addEventListener('touchstart', onStart, false);
+  }
+
   function attachDrawnCardDragStart(el, cardObj) {
     function onStart(e) {
       if (state.busy || !state.drawnCard) { return; }
@@ -2433,6 +2508,9 @@
       dom.playerArea.className = '';
       drag.hoverOverHand = false;
     }
+    if (dom.leftZone && dom.leftZone.className.indexOf('is-dragging-source') !== -1) {
+      dom.leftZone.className = dom.leftZone.className.replace(' is-dragging-source', '');
+    }
   }
 
   function onGlobalDragMove(e) {
@@ -2453,6 +2531,9 @@
       }
       if (drag.node.className.indexOf('is-dragging') === -1) {
         drag.node.className = drag.node.className.replace(' selected', '') + ' is-dragging';
+      }
+      if (drag.source === 'left_discard' && dom.leftZone && dom.leftZone.className.indexOf('is-dragging-source') === -1) {
+        dom.leftZone.className += ' is-dragging-source';
       }
       // Immediately highlight Right Discard Zone as a clear drop target if discard is allowed!
       if (drag.rightDiscardRect) {
@@ -2523,8 +2604,8 @@
       }
     }
 
-    // 3. If dragging drawn spotlight card down over Player Hand area -> highlight keep zone!
-    if (drag.source === 'drawn' && drag.playerAreaRect &&
+    // 3. If dragging drawn spotlight card or left discard card down over Player Hand area -> highlight keep zone!
+    if ((drag.source === 'drawn' || drag.source === 'left_discard') && drag.playerAreaRect &&
         curCx >= drag.playerAreaRect.left && curCx <= drag.playerAreaRect.right &&
         curCy >= drag.playerAreaRect.top && curCy <= drag.playerAreaRect.bottom) {
       drag.hoverOverHand = true;
@@ -2556,6 +2637,40 @@
 
     if (e.type === 'touchend' || e.type === 'touchcancel') {
       lastTouchTime = Date.now();
+    }
+
+    // === LEFT DISCARD CARD DROP (DRAG INTO HAND TO PICK UP!) ===
+    if (source === 'left_discard') {
+      if (!wasActive) {
+        if (e.type === 'touchend' && e.cancelable) { e.preventDefault(); }
+        showDragToast('ลากไพ่จากกองซ้ายลงมาในมือเพื่อเก็บ!', 'normal');
+        return;
+      }
+      if (hoverOverHand || hoverTargetId) {
+        var leftPairTarget = null;
+        if (hoverTargetId && cardObj) {
+          var ltCard = getHandCardById(hoverTargetId);
+          if (ltCard && canPairStandard(cardObj, ltCard, state.jokerRank, state.deadRank)) {
+            leftPairTarget = hoverTargetId;
+          }
+        }
+        var leftFromRect = {
+          left: selfRect.left + dx,
+          top: selfRect.top + dy,
+          width: selfRect.width || 100,
+          height: selfRect.height || 140
+        };
+        onPickLeftDiscard(leftFromRect, leftPairTarget);
+        return;
+      }
+      // Dropped outside hand -> snap cleanly back into left discard pile
+      if (dragNode) {
+        dragNode.className = dragNode.className.replace(' is-dragging', '');
+        dragNode.style.webkitTransform = '';
+        dragNode.style.transform = '';
+      }
+      renderTableCenter();
+      return;
     }
 
     // === DRAWN SPOTLIGHT CARD DROP ===
@@ -3281,7 +3396,7 @@
     }
 
     if (topLeft && !isJoker(topLeft)) {
-      setStatus('ตาคุณ: แตะ "กองจั่วกลาง" หรือ "เก็บไพ่ฝั่งซ้าย"', false);
+      setStatus('ตาคุณ: แตะ "กองจั่วกลาง" หรือ "ลากไพ่ฝั่งซ้ายเข้ามือ"', false);
     } else if (topLeft && isJoker(topLeft)) {
       setStatus('ตาคุณ: แตะ "กองจั่วกลาง" เพื่อเปิดไพ่ (ไพ่โจ๊กฝั่งซ้ายห้ามเก็บ)', false);
     } else if (isRoundStart && state.roundNum > 1) {
@@ -3293,7 +3408,7 @@
   }
 
   /* ---------------- PLAYER ACTIONS (WITH SMOOTH FLIGHT & FLIP) ---------------- */
-  function onPickLeftDiscard() {
+  function onPickLeftDiscard(overrideFromRect, pairWithCardId) {
     if (state.busy || state.phase !== 'PLAYER_CHOOSE') { return; }
     if (state.botDiscard.length === 0) { return; }
     var topCard = state.botDiscard[state.botDiscard.length - 1];
@@ -3309,7 +3424,7 @@
     showBotSpeech('');
     state.busy = true;
 
-    var fromRect = getStageRect(dom.botDiscardSlot);
+    var fromRect = overrideFromRect || getStageRect(dom.botDiscardSlot);
     var picked = state.botDiscard.pop();
     state.lastAcquireSource = 'pick';
     state.turnKnockBlocked = true; // Rule: Cannot knock from a discard pile!
@@ -3326,12 +3441,15 @@
     var toRect = getStageRect(targetNode);
 
     flyCard(picked, fromRect, toRect, {
-      duration: 560,
+      duration: overrideFromRect ? 240 : 560,
       startTilt: -6,
       endTilt: 0
     }, function () {
       state.busy = false;
       state.phase = 'PLAYER_DISCARD';
+      if (pairWithCardId) {
+        pairTwoCardsInHand(picked.id, pairWithCardId);
+      }
       if (evaluateWin(state.playerHand)) {
         setStatus('เก็บ ' + cardText(picked) + ' แล้ว (ห้ามน็อคจากกองทิ้ง!) — แตะหรือลากไพ่ 1 ใบไปทิ้งลงกองขวา', false);
         showDragToast('ห้ามน็อคจากไพ่ในกองทิ้ง กรุณาทิ้ง 1 ใบ', 'error');
@@ -4450,8 +4568,16 @@
     }
     dom.btnStartGame.onclick = enterGameFromRules;
 
-    // Table actions
-    dom.botDiscardSlot.onclick = onPickLeftDiscard;
+    // Table actions (Left discard pile is drag-into-hand only to prevent accidental taps!)
+    dom.botDiscardSlot.onclick = function () {
+      if (state.busy || state.phase !== 'PLAYER_CHOOSE' || state.botDiscard.length === 0) { return; }
+      var topLeft = state.botDiscard[state.botDiscard.length - 1];
+      if (topLeft && isJoker(topLeft)) {
+        unlockAudio();
+        sfxInvalid();
+        showDragToast('ห้ามเก็บหรือชนะด้วยไพ่โจ๊กของคนอื่น!', 'error');
+      }
+    };
     dom.drawPileSlot.onclick = onDrawCenterDeck;
     dom.playerDiscardSlot.onclick = onRightDiscardSlotTap;
 
