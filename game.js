@@ -2067,7 +2067,14 @@
     } else {
       dom.playerDiscardSlot.innerHTML = '<div class="empty-slot-label">ลากหรือแตะทิ้งฝั่งนี้</div>';
     }
-    dom.playerDiscardCount.textContent = state.playerDiscard.length + ' ใบ';
+    var bannedList = [];
+    var br;
+    for (br = 1; br <= 13; br++) {
+      if (state.playerDiscardedRanks[br]) {
+        bannedList.push(RANK_LABELS[br]);
+      }
+    }
+    dom.playerDiscardCount.textContent = state.playerDiscard.length + ' ใบ' + (bannedList.length > 0 ? (' • ห้ามน็อค: ' + bannedList.join(',')) : '');
     dom.rightZone.className = 'table-zone' + (canDiscard ? ' can-discard' : (isDiscardPhase ? ' discard-ready' : ''));
     dom.playerDiscardSlot.className = 'pile-slot' + (canDiscard ? ' glow-action' : '');
     dom.playerDiscardHint.className = 'zone-hint' + ((canDiscard || isDiscardPhase) ? '' : ' hidden');
@@ -3142,6 +3149,7 @@
           if (rawPl) {
             if (isDrawer) {
               state.turnKnockBlocked = true;
+              showDragToast('ห้ามถก ' + cardText(flipped) + ' (คุณเคยทิ้งเลข ' + RANK_LABELS[flipped.rank] + ' ไปแล้ว!)', 'error');
             } else {
               showDragToast('ห้ามกิน ' + cardText(flipped) + ' (คุณเคยทิ้งเลข ' + RANK_LABELS[flipped.rank] + ' ไปแล้ว!)', 'error');
             }

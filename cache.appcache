@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.2.5 - Add Fullscreen button to Title and Lobby screens
+# Version 3.2.6 - Show discarded banned ranks under discard pile + toast when self-banned on draw + version badge
 
 CACHE:
 index.html
-style.css?v=325
-game.js?v=325
+style.css?v=326
+game.js?v=326
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg
