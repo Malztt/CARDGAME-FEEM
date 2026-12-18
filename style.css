@@ -2323,8 +2323,13 @@ html, body {
 }
 
 .result-modal {
-  width: 780px;
+  width: 880px;
+  max-width: 94%;
+  max-height: 720px;
+  padding: 16px 22px;
   text-align: center;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .confirm-modal {
@@ -2402,11 +2407,11 @@ html, body {
 /* Result Modal Contents */
 .result-badge {
   display: inline-block;
-  margin: 0 auto 8px auto;
-  padding: 5px 18px;
+  margin: 0 auto 5px auto;
+  padding: 4px 16px;
   border-radius: 20px;
   -webkit-border-radius: 20px;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: bold;
   background-color: #ffd54f;
   color: #241900;
@@ -2414,20 +2419,20 @@ html, body {
 
 .result-badge.badge-lose { background-color: #e53935; color: #ffffff; }
 .result-badge.badge-draw { background-color: #78909c; color: #ffffff; }
-.result-title { margin: 0 0 6px 0; font-size: 28px; color: #ffffff; }
-.result-desc { margin: 0 0 16px 0; font-size: 17px; color: #d0e8da; }
+.result-title { margin: 0 0 4px 0; font-size: 25px; color: #ffffff; }
+.result-desc { margin: 0 0 10px 0; font-size: 15px; color: #d0e8da; }
 
 .result-hands-wrap {
   background-color: rgba(0, 0, 0, 0.25);
   border-radius: 14px;
   -webkit-border-radius: 14px;
-  padding: 14px 16px;
-  margin-bottom: 14px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
 }
 
-.result-hand-block { margin-bottom: 12px; }
+.result-hand-block { margin-bottom: 8px; }
 .result-hand-block:last-child { margin-bottom: 0; }
-.result-hand-label { font-size: 15px; font-weight: bold; color: #ffe066; margin-bottom: 8px; }
+.result-hand-label { font-size: 14px; font-weight: bold; color: #ffe066; margin-bottom: 5px; }
 
 .result-cards-row {
   display: -webkit-flex;
@@ -2438,13 +2443,18 @@ html, body {
   justify-content: center;
 }
 
+.result-modal .card.card-sm {
+  width: 70px;
+  height: 98px;
+}
+
 .pair-group {
   display: -webkit-flex;
   display: flex;
   -webkit-align-items: center;
   align-items: center;
   padding: 4px 6px;
-  margin: 0 6px;
+  margin: 0 5px;
   border-radius: 10px;
   -webkit-border-radius: 10px;
   background-color: rgba(255, 255, 255, 0.09);
@@ -2456,23 +2466,42 @@ html, body {
 .result-scoreboard {
   display: -webkit-flex;
   display: flex;
-  -webkit-align-items: center;
-  align-items: center;
+  -webkit-align-items: stretch;
+  align-items: stretch;
   -webkit-justify-content: center;
   justify-content: center;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .result-score-item {
-  padding: 8px 22px;
+  padding: 8px 16px;
   border-radius: 12px;
   -webkit-border-radius: 12px;
   background-color: rgba(255, 255, 255, 0.1);
-  font-size: 16px;
+  font-size: 15px;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-justify-content: center;
+  justify-content: center;
 }
 
-.result-score-item strong { display: block; font-size: 26px; color: #ffe066; }
-.result-score-vs { margin: 0 18px; font-size: 18px; font-weight: bold; color: #a8c7b6; }
+.result-score-item > strong { display: block; font-size: 24px; color: #ffe066; margin-top: 2px; }
+.result-score-vs {
+  margin: 0 14px;
+  font-size: 17px;
+  font-weight: bold;
+  color: #a8c7b6;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+}
+
+.result-modal .modal-actions {
+  margin-top: 12px;
+}
 
 /* Settings Modal */
 .setting-group { margin-bottom: 16px; }
@@ -3223,11 +3252,47 @@ html, body {
 }
 
 .result-multi-bots-summary {
-  margin-top: 4px;
-  font-size: 13px;
-  line-height: 1.45;
-  color: #e8f5ee;
+  margin-top: 6px;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: stretch;
+  align-items: stretch;
+  -webkit-justify-content: center;
+  justify-content: center;
+  -webkit-flex-wrap: nowrap;
+  flex-wrap: nowrap;
+}
+
+.result-bot-chip {
+  padding: 5px 11px;
+  margin: 0 4px;
+  min-width: 112px;
+  border-radius: 9px;
+  -webkit-border-radius: 9px;
+  background-color: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   text-align: center;
+}
+
+.result-bot-chip.is-winner {
+  border-color: #f4c430;
+  background-color: rgba(244, 196, 48, 0.18);
+}
+
+.result-bot-chip-name {
+  display: block;
+  font-size: 13px;
+  color: #d8ece0;
+  white-space: nowrap;
+}
+
+.result-bot-chip-cash {
+  display: block;
+  font-size: 18px;
+  font-weight: bold;
+  color: #ffe066;
+  margin-top: 1px;
+  white-space: nowrap;
 }
 
 
@@ -3303,4 +3368,13 @@ html, body {
 #stage.widescreen-stage .solo-bot-panel {
   width: 340px;
   margin: 0 16px;
+}
+
+#stage.widescreen-stage .result-modal {
+  width: 980px;
+}
+
+#stage.widescreen-stage .result-bot-chip {
+  min-width: 128px;
+  padding: 6px 14px;
 }

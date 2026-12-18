@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.1.4 - Remove redundant Reset button from top HUD
+# Version 3.1.5 - Fix multi-bot result modal layout overflow
 
 CACHE:
 index.html
-style.css?v=314
-game.js?v=314
+style.css?v=315
+game.js?v=315
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg

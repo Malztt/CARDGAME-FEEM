@@ -3677,7 +3677,7 @@
     return -1;
   }
 
-  function renderMultiBotsResultSummary() {
+  function renderMultiBotsResultSummary(winnerKey) {
     var bc = getBotCount();
     if (bc === 1) {
       var b0Name = (state.bots[0] && state.bots[0].name) ? state.bots[0].name : 'บอท';
@@ -3687,15 +3687,25 @@
       if (dom.resultMultiBotsSummary) { dom.resultMultiBotsSummary.className = 'result-multi-bots-summary hidden'; }
       return;
     }
+    var winIdx = parseBotKeyIndex(winnerKey);
     if (dom.resultBotHeaderText) { dom.resultBotHeaderText.textContent = 'เงินของบอท (' + bc + ' ตัว)'; }
     dom.resultBotScore.className = 'hidden';
     if (dom.resultMultiBotsSummary) {
-      var parts = [];
+      dom.resultMultiBotsSummary.innerHTML = '';
       var i;
       for (i = 0; i < bc; i++) {
-        parts.push(state.bots[i].name + ': <strong>' + state.bots[i].score + ' ฿</strong>');
+        var chip = document.createElement('div');
+        chip.className = 'result-bot-chip' + (i === winIdx ? ' is-winner' : '');
+        var nameEl = document.createElement('span');
+        nameEl.className = 'result-bot-chip-name';
+        nameEl.textContent = state.bots[i].name;
+        var cashEl = document.createElement('span');
+        cashEl.className = 'result-bot-chip-cash';
+        cashEl.textContent = state.bots[i].score + ' ฿';
+        chip.appendChild(nameEl);
+        chip.appendChild(cashEl);
+        dom.resultMultiBotsSummary.appendChild(chip);
       }
-      dom.resultMultiBotsSummary.innerHTML = parts.join('<br>');
       dom.resultMultiBotsSummary.className = 'result-multi-bots-summary';
     }
   }
@@ -3843,7 +3853,7 @@
     dom.resultDesc.textContent = descText + ' • ตาหน้า ' + nextStarterName + ' ได้เริ่มก่อน';
     if (dom.resultPlayerIcon) { dom.resultPlayerIcon.src = getWealthIcon(getNetWorth()); }
     dom.resultPlayerScore.textContent = state.playerScore + ' ฿';
-    renderMultiBotsResultSummary();
+    renderMultiBotsResultSummary(winner);
 
     if (debtNoteText) {
       dom.resultDebtNote.textContent = debtNoteText;
@@ -3914,7 +3924,7 @@
     renderResultCards(dom.resultOtherCards, state.bots[0].hand, null);
     if (dom.resultPlayerIcon) { dom.resultPlayerIcon.src = getWealthIcon(getNetWorth()); }
     dom.resultPlayerScore.textContent = state.playerScore + ' ฿';
-    renderMultiBotsResultSummary();
+    renderMultiBotsResultSummary(null);
     dom.resultBotNote.className = 'result-bot-note hidden';
     dom.btnBorrowInResult.className = 'btn btn-emerald hidden';
     dom.btnNextRound.className = 'btn btn-gold btn-large';
