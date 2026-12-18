@@ -174,6 +174,8 @@
     dom.hudDeck = $('hud-deck');
 
     dom.btnFullscreen = $('btn-fullscreen');
+    dom.btnTitleFullscreen = $('btn-title-fullscreen');
+    dom.btnLobbyFullscreen = $('btn-lobby-fullscreen');
     dom.btnSound = $('btn-sound');
     dom.btnRules = $('btn-rules');
     dom.btnHome = $('btn-home');
@@ -4507,13 +4509,24 @@
     }
 
     function syncFullscreenBtn() {
-      if (!dom.btnFullscreen) { return; }
-      if (isStandaloneApp()) {
-        dom.btnFullscreen.className = 'hud-btn hidden';
-        return;
+      var fsButtons = [
+        { el: dom.btnFullscreen, base: 'hud-btn' },
+        { el: dom.btnTitleFullscreen, base: 'hud-btn title-fs-btn' },
+        { el: dom.btnLobbyFullscreen, base: 'hud-btn lobby-back-btn' }
+      ];
+      var standalone = isStandaloneApp();
+      var label = isFullscreenActive() ? 'ออกเต็มจอ' : 'เต็มจอ';
+      var fi;
+      for (fi = 0; fi < fsButtons.length; fi++) {
+        var bEl = fsButtons[fi].el;
+        if (!bEl) { continue; }
+        if (standalone) {
+          bEl.className = fsButtons[fi].base + ' hidden';
+        } else {
+          bEl.className = fsButtons[fi].base;
+          bEl.textContent = label;
+        }
       }
-      dom.btnFullscreen.className = 'hud-btn';
-      dom.btnFullscreen.textContent = isFullscreenActive() ? 'ออกเต็มจอ' : 'เต็มจอ';
     }
 
     document.addEventListener('fullscreenchange', function () {
@@ -4526,49 +4539,51 @@
     }, false);
     syncFullscreenBtn();
 
-    if (dom.btnFullscreen) {
-      dom.btnFullscreen.onclick = function () {
-        unlockAudio();
-        sfxSelect();
-        if (isStandaloneApp()) {
-          showDragToast('กำลังเล่นแบบเต็มจออยู่แล้วครับ!', 'ok');
-          return;
+    function handleFullscreenToggle() {
+      unlockAudio();
+      sfxSelect();
+      if (isStandaloneApp()) {
+        showDragToast('กำลังเล่นแบบเต็มจออยู่แล้วครับ!', 'ok');
+        return;
+      }
+      var docEl = document.documentElement;
+      if (isFullscreenActive()) {
+        var exitFn = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
+        if (exitFn) {
+          try { exitFn.call(document); } catch (e) { /* ignore */ }
         }
-        var docEl = document.documentElement;
-        if (isFullscreenActive()) {
-          var exitFn = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
-          if (exitFn) {
-            try { exitFn.call(document); } catch (e) { /* ignore */ }
+        return;
+      }
+      var reqFn = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.mozRequestFullScreen || docEl.msRequestFullscreen;
+      if (reqFn) {
+        try {
+          var p = reqFn.call(docEl);
+          if (p && p.catch) {
+            p.catch(function () {
+              if (dom.fullscreenOverlay) { dom.fullscreenOverlay.className = 'overlay'; }
+            });
           }
-          return;
-        }
-        var reqFn = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.mozRequestFullScreen || docEl.msRequestFullscreen;
-        if (reqFn) {
-          try {
-            var p = reqFn.call(docEl);
-            if (p && p.catch) {
-              p.catch(function () {
-                if (dom.fullscreenOverlay) { dom.fullscreenOverlay.className = 'overlay'; }
-              });
-            }
-            if (window.screen && window.screen.orientation && window.screen.orientation.lock) {
-              try {
-                var lp = window.screen.orientation.lock('landscape');
-                if (lp && lp.catch) { lp.catch(function () {}); }
-              } catch (e2) { /* ignore */ }
-            }
-            window.setTimeout(fitStage, 150);
-            return;
-          } catch (e3) {
-            // Fall through to iPhone guide modal
+          if (window.screen && window.screen.orientation && window.screen.orientation.lock) {
+            try {
+              var lp = window.screen.orientation.lock('landscape');
+              if (lp && lp.catch) { lp.catch(function () {}); }
+            } catch (e2) { /* ignore */ }
           }
+          window.setTimeout(fitStage, 150);
+          return;
+        } catch (e3) {
+          // Fall through to iPhone guide modal
         }
-        // iPhone Safari blocks JS requestFullscreen -> show clean 2-step Add to Home Screen fullscreen guide
-        if (dom.fullscreenOverlay) {
-          dom.fullscreenOverlay.className = 'overlay';
-        }
-      };
+      }
+      // iPhone Safari blocks JS requestFullscreen -> show clean 2-step Add to Home Screen fullscreen guide
+      if (dom.fullscreenOverlay) {
+        dom.fullscreenOverlay.className = 'overlay';
+      }
     }
+
+    if (dom.btnFullscreen) { dom.btnFullscreen.onclick = handleFullscreenToggle; }
+    if (dom.btnTitleFullscreen) { dom.btnTitleFullscreen.onclick = handleFullscreenToggle; }
+    if (dom.btnLobbyFullscreen) { dom.btnLobbyFullscreen.onclick = handleFullscreenToggle; }
 
     if (dom.btnCloseFsGuide) {
       dom.btnCloseFsGuide.onclick = function () {

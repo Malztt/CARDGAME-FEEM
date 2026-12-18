@@ -3885,3 +3885,10 @@ html, body {
 #stage.widescreen-stage .rule-ban-card {
   padding: 14px 22px;
 }
+
+.title-fs-btn {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+  z-index: 5;
+}

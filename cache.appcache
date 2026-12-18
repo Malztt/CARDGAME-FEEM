@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.2.4 - Illustrated 4-page visual rules book with live deck card sprites
+# Version 3.2.5 - Add Fullscreen button to Title and Lobby screens
 
 CACHE:
 index.html
-style.css?v=324
-game.js?v=324
+style.css?v=325
+game.js?v=325
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg
