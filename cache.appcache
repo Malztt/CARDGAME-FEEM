@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.3.7 - Smarter Normal Mode bot risk-taking (scaled for 1v1 vs 3-4 player)
+# Version 3.3.8 - Cap random bot starting bankroll strictly to 100-500 Baht
 
 CACHE:
 index.html
-style.css?v=337
-game.js?v=337
+style.css?v=338
+game.js?v=338
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg

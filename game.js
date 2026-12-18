@@ -959,10 +959,9 @@
   }
 
   function randomBotBankroll() {
-    // Random 70% - 100% of player's INITIAL starting bankroll (NOT accumulated cash!)
-    var base = state.startingMoney || 100;
-    var minAmt = Math.round(base * 0.70);
-    var maxAmt = Math.round(base);
+    // Random bot starting bankroll strictly between 100 - 500 Baht
+    var minAmt = 100;
+    var maxAmt = 500;
     var amt = minAmt + Math.floor(Math.random() * (maxAmt - minAmt + 1));
     return Math.max(minAmt, Math.min(maxAmt, amt));
   }
@@ -3144,7 +3143,7 @@
       return;
     }
 
-    // Ensure 1..3 bots exist; if ANY bot ran out of cash (0 ฿), swap in a brand-new bot with a fresh name & random 70-100% starting bankroll!
+    // Ensure 1..3 bots exist; if ANY bot ran out of cash (0 ฿), swap in a brand-new bot with a fresh name & random 100-500 Baht bankroll!
     ensureBotsArray(false);
     var bc = getBotCount();
     var botSwapped = false;
