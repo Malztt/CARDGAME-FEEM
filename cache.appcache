@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.1.0 - Same-suit flush (ดอกเดียวกันทั้งมือ) 4x payout rule
+# Version 3.1.1 - Swap broke bots with new random names & 70-100% starting bankroll
 
 CACHE:
 index.html
-style.css?v=310
-game.js?v=310
+style.css?v=311
+game.js?v=311
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg

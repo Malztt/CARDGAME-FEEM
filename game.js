@@ -149,6 +149,7 @@
     dom.botChipDelta = $('bot-chip-delta');
     dom.playerChipDelta = $('player-chip-delta');
     dom.botMoneyPile = $('bot-money-pile');
+    dom.botMatOwner = $('bot-mat-owner');
     dom.botMatAmount = $('bot-mat-amount');
     dom.botCashVisual = $('bot-cash-visual');
     dom.playerMoneyPile = $('player-money-pile');
@@ -283,6 +284,23 @@
           state.settings.botCount = parsed.settings.botCount;
         }
       }
+      if (parsed.botsMeta && parsed.botsMeta.length > 0) {
+        state.bots = [];
+        var bm;
+        for (bm = 0; bm < parsed.botsMeta.length; bm++) {
+          var meta = parsed.botsMeta[bm];
+          if (meta && meta.name && typeof meta.score === 'number') {
+            state.bots.push({
+              index: bm,
+              name: meta.name,
+              score: Math.max(0, meta.score),
+              hand: [],
+              discard: [],
+              speech: ''
+            });
+          }
+        }
+      }
     } catch (e) {
       state.hasSave = false;
     }
@@ -290,12 +308,18 @@
 
   function saveData() {
     try {
+      var botsMeta = [];
+      var bi;
+      for (bi = 0; bi < state.bots.length; bi++) {
+        botsMeta.push({ name: state.bots[bi].name, score: state.bots[bi].score });
+      }
       var payload = {
         hasSave: state.hasSave,
         startingMoney: state.startingMoney,
         playerScore: state.playerScore,
         playerDebt: state.playerDebt,
         botScore: state.botScore,
+        botsMeta: botsMeta,
         totalWins: state.totalWins,
         bestNetWorth: Math.max(state.bestNetWorth, state.playerScore - state.playerDebt),
         roundNum: state.roundNum,
@@ -846,45 +870,72 @@
     return (scoreFiveCardHand(next5) >= currentScore + 75);
   }
 
-  /* ---------------- MULTI-BOT ROSTER HELPERS (1-3 BOTS) ---------------- */
+  /* ---------------- MULTI-BOT ROSTER HELPERS (1-3 BOTS + RANDOM NAME & 70-100% BANKROLL) ---------------- */
+  var BOT_NAME_POOL = [
+    'บอทคุณยาย', 'บอทคุณตา', 'บอทป้าแจ่ม', 'บอทลุงสมชาย',
+    'บอทป้าศรี', 'บอทลุงเปี๊ยก', 'บอทอาแปะ', 'บอทเจ๊หมวย',
+    'บอทน้าต้อย', 'บอทป้าแมว', 'บอทลุงดำ', 'บอทยายสำรวย',
+    'บอทตาชม', 'บอทพี่อ้วน', 'บอทน้าแดง', 'บอทอาซิ้ม'
+  ];
+
   function getBotCount() {
     var c = state.settings.botCount;
     return (c === 2 || c === 3) ? c : 1;
   }
 
-  function getBotNamesForCount(count) {
-    if (count === 2) { return ['บอทคุณยาย', 'บอทคุณตา']; }
-    if (count === 3) { return ['บอทคุณยาย', 'บอทป้าแจ่ม', 'บอทคุณตา']; }
-    return ['บอท'];
+  function randomBotBankroll() {
+    // Random 70% - 100% of player's INITIAL starting bankroll (NOT accumulated cash!)
+    var base = state.startingMoney || 100;
+    var minAmt = Math.round(base * 0.70);
+    var maxAmt = Math.round(base);
+    var amt = minAmt + Math.floor(Math.random() * (maxAmt - minAmt + 1));
+    return Math.max(minAmt, Math.min(maxAmt, amt));
+  }
+
+  function pickFreshBotName(excludeMap) {
+    var available = [];
+    var i;
+    for (i = 0; i < BOT_NAME_POOL.length; i++) {
+      if (!excludeMap || !excludeMap[BOT_NAME_POOL[i]]) {
+        available.push(BOT_NAME_POOL[i]);
+      }
+    }
+    if (available.length === 0) {
+      return BOT_NAME_POOL[Math.floor(Math.random() * BOT_NAME_POOL.length)];
+    }
+    return available[Math.floor(Math.random() * available.length)];
   }
 
   function ensureBotsArray(resetCash) {
     var count = getBotCount();
-    var names = getBotNamesForCount(count);
-    var startCash = state.startingMoney || 100;
     var i;
+    var usedNames = {};
     if (resetCash || state.bots.length !== count) {
       var prev = state.bots;
       state.bots = [];
       for (i = 0; i < count; i++) {
-        var scoreVal = startCash;
-        if (!resetCash) {
-          if (i === 0) { scoreVal = state.botScore; }
-          else if (prev[i] && typeof prev[i].score === 'number') { scoreVal = prev[i].score; }
+        var keepPrev = (!resetCash && prev[i] && prev[i].name && typeof prev[i].score === 'number');
+        var nameVal;
+        var scoreVal;
+        if (keepPrev && !usedNames[prev[i].name]) {
+          nameVal = prev[i].name;
+          scoreVal = (i === 0 && prev.length === 1) ? state.botScore : prev[i].score;
+        } else {
+          nameVal = pickFreshBotName(usedNames);
+          scoreVal = randomBotBankroll();
         }
+        usedNames[nameVal] = true;
         state.bots.push({
           index: i,
-          name: names[i],
+          name: nameVal,
           score: scoreVal,
           hand: [],
           discard: [],
           speech: ''
         });
       }
+      state.botScore = state.bots[0].score;
     } else {
-      for (i = 0; i < count; i++) {
-        state.bots[i].name = names[i];
-      }
       state.bots[0].score = state.botScore;
     }
     state.botHand = state.bots[0].hand;
@@ -1732,8 +1783,9 @@
   function renderHud() {
     var iconSrc = getWealthIcon(getNetWorth());
     var bc = getBotCount();
+    var bot0Name = (state.bots[0] && state.bots[0].name) ? state.bots[0].name : 'บอท';
     if (bc === 1) {
-      if (dom.hudBotLabel) { dom.hudBotLabel.textContent = 'บอท'; }
+      if (dom.hudBotLabel) { dom.hudBotLabel.textContent = bot0Name; }
       dom.botScore.textContent = String(state.botScore);
       if (dom.hudBotUnit) { dom.hudBotUnit.textContent = '฿'; }
     } else {
@@ -1754,6 +1806,7 @@
       dom.playerDebtBanner.className = 'debt-banner hidden';
     }
 
+    if (dom.botMatOwner) { dom.botMatOwner.textContent = bot0Name; }
     dom.botMatAmount.textContent = state.botScore + ' ฿';
     dom.playerMatAmount.textContent = state.playerScore + ' ฿';
     if (bc === 1) {
@@ -2704,27 +2757,38 @@
       return;
     }
 
-    // Ensure 1..3 bots exist & auto-refill any broke bot so Player can keep accumulating!
+    // Ensure 1..3 bots exist; if ANY bot ran out of cash (0 ฿), swap in a brand-new bot with a fresh name & random 70-100% starting bankroll!
     ensureBotsArray(false);
     var bc = getBotCount();
-    var botRefilled = false;
-    var botRefillAmt = Math.max(state.startingMoney, rate.thok * 5);
+    var botSwapped = false;
+    var swapNotices = [];
+    var activeNames = {};
     var bIdx;
     for (bIdx = 0; bIdx < bc; bIdx++) {
-      if (state.bots[bIdx].score <= 0) {
-        state.bots[bIdx].score = botRefillAmt;
-        botRefilled = true;
-      }
+      activeNames[state.bots[bIdx].name] = true;
+    }
+    for (bIdx = 0; bIdx < bc; bIdx++) {
       state.bots[bIdx].hand = [];
       state.bots[bIdx].discard = [];
       state.bots[bIdx].speech = '';
+      if (state.bots[bIdx].score <= 0) {
+        var oldName = state.bots[bIdx].name;
+        var newName = pickFreshBotName(activeNames);
+        var newBankroll = randomBotBankroll();
+        activeNames[newName] = true;
+        state.bots[bIdx].name = newName;
+        state.bots[bIdx].score = newBankroll;
+        state.bots[bIdx].speech = 'มานั่งแทน ' + oldName + ' (พกมา ' + newBankroll + ' ฿)';
+        swapNotices.push(oldName + ' หมดตัว! ' + newName + ' นั่งแทน (' + newBankroll + ' ฿)');
+        botSwapped = true;
+      }
     }
     state.botScore = state.bots[0].score;
 
     if (incrementRound) {
       state.roundNum += 1;
       saveData();
-    } else if (botRefilled) {
+    } else if (botSwapped) {
       saveData();
     }
 
@@ -2732,7 +2796,10 @@
     dom.borrowOverlay.className = 'overlay hidden';
     dom.playerChipDelta.className = 'chip-delta hidden';
     dom.botChipDelta.className = 'chip-delta hidden';
-    showBotSpeech(botRefilled ? ('บอทเติมทุนใหม่ ' + botRefillAmt + ' ฿ มาสู้ต่อ!') : '');
+    showBotSpeech(botSwapped ? swapNotices[0] : '');
+    if (botSwapped) {
+      showDragToast(swapNotices.join(' • '), 'ok');
+    }
 
     state.deck = shuffleDeck(createDeck());
     state.playerHand = [];
@@ -3622,7 +3689,8 @@
   function renderMultiBotsResultSummary() {
     var bc = getBotCount();
     if (bc === 1) {
-      if (dom.resultBotHeaderText) { dom.resultBotHeaderText.textContent = 'เงินของบอท'; }
+      var b0Name = (state.bots[0] && state.bots[0].name) ? state.bots[0].name : 'บอท';
+      if (dom.resultBotHeaderText) { dom.resultBotHeaderText.textContent = 'เงินของ ' + b0Name; }
       dom.resultBotScore.className = '';
       dom.resultBotScore.textContent = state.botScore + ' ฿';
       if (dom.resultMultiBotsSummary) { dom.resultMultiBotsSummary.className = 'result-multi-bots-summary hidden'; }
@@ -3693,14 +3761,6 @@
         debtNoteText = 'หักใช้หนี้อัตโนมัติ -' + repaid + ' ฿ (เหลือหนี้ ' + state.playerDebt + ' ฿)';
       }
 
-      var brokeNames = [];
-      for (i = 0; i < bc; i++) {
-        if (state.bots[i].score === 0) { brokeNames.push(state.bots[i].name); }
-      }
-      if (brokeNames.length > 0) {
-        botNoteText = brokeNames.join(', ') + ' หมดตัว! ตาหน้าเติมทุน ' + Math.max(state.startingMoney, rate.thok * 5) + ' ฿';
-      }
-
       var playerDeltaText = (repaid > 0)
         ? (cashGain > 0 ? ('+' + cashGain + '฿ / หนี้-' + repaid) : ('คืนหนี้ ' + repaid + '฿'))
         : ('+' + totalWon + ' ฿');
@@ -3711,7 +3771,7 @@
       dom.resultBadge.textContent = plWinPrefix + totalWon + ' ฿' + (repaid > 0 ? ' (หักใช้หนี้)' : '');
       dom.resultTitle.textContent = 'คุณชนะตานี้! (' + winInfo.label + ')';
       dom.resultWinnerLabel.textContent = (winType === 'tong') ? 'ไพ่ตองตอนแจกของคุณ (5 ใบ)' : 'ไพ่ที่น็อคชนะของคุณ (6 ใบ)';
-      dom.resultOtherLabel.textContent = (bc > 1) ? ('ไพ่ในมือ ' + state.bots[0].name) : 'ไพ่ในมือบอท';
+      dom.resultOtherLabel.textContent = 'ไพ่ในมือ ' + state.bots[0].name;
       renderResultCards(dom.resultWinnerCards, state.playerHand, winInfo);
       renderResultCards(dom.resultOtherCards, state.bots[0].hand, null);
       state.nextStarter = 'player';
@@ -3777,6 +3837,15 @@
       renderResultCards(dom.resultWinnerCards, winBot.hand, winInfo);
       renderResultCards(dom.resultOtherCards, state.playerHand, null);
       state.nextStarter = 'bot_' + wIdx;
+    }
+
+    // Notify if ANY bot went broke (0 ฿) -> new bot will replace them next round!
+    var brokeNames = [];
+    for (i = 0; i < bc; i++) {
+      if (state.bots[i].score === 0) { brokeNames.push(state.bots[i].name); }
+    }
+    if (brokeNames.length > 0) {
+      botNoteText = brokeNames.join(', ') + ' หมดตัวลุกหนีแล้ว! ตาหน้าบอทคนใหม่จะมานั่งแทน';
     }
 
     var nextStarterName = (state.nextStarter === 'player') ? 'คุณ' : (state.bots[parseBotKeyIndex(state.nextStarter)] ? state.bots[parseBotKeyIndex(state.nextStarter)].name : 'บอท');
