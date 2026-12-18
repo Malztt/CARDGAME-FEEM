@@ -485,9 +485,9 @@ function advanceTurn(room, discardedCard) {
   var nextSeat = (prevSeat + 1) % n;
 
   if (room.deck.length === 0) {
-    // Only allow next player to play if they can win immediately by picking the top discard
+    // Only allow next player to play if they can win immediately by picking a non-Joker top discard
     var nextPlayer = room.players[nextSeat];
-    if (!discardedCard || !evaluateWin(nextPlayer.hand.concat([discardedCard]), room.jokerRank, room.deadRank, n)) {
+    if (!discardedCard || isJoker(discardedCard, room.jokerRank) || !evaluateWin(nextPlayer.hand.concat([discardedCard]), room.jokerRank, room.deadRank, n)) {
       finishDrawRound(room);
       return;
     }
@@ -550,6 +550,9 @@ function applyAction(room, seat, action, payload) {
     var leftPlayer = room.players[leftSeat];
     if (!leftPlayer || leftPlayer.discard.length === 0) {
       return { error: 'ยังไม่มีไพ่ในกองทิ้งฝั่งซ้าย' };
+    }
+    if (isJoker(leftPlayer.discard[leftPlayer.discard.length - 1], room.jokerRank)) {
+      return { error: 'ห้ามเก็บหรือชนะด้วยไพ่โจ๊กของคนอื่น!' };
     }
     var picked = leftPlayer.discard.pop();
     player.hand.push(picked);

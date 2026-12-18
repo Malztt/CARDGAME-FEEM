@@ -790,7 +790,8 @@
     var r = mp.room;
     if (!r) { return {}; }
     var isMyTurn = (r.turnSeat === r.mySeat);
-    var canPickLeft = (isMyTurn && r.phase === 'CHOOSE' && r.leftDiscardCount > 0);
+    var leftIsOtherJoker = (r.leftDiscardTop && isJoker(r.leftDiscardTop));
+    var canPickLeft = (isMyTurn && r.phase === 'CHOOSE' && r.leftDiscardCount > 0 && !leftIsOtherJoker);
     var canDraw = (isMyTurn && r.phase === 'CHOOSE' && r.deckCount > 0);
     var canThok = (isMyTurn && r.phase === 'CAN_THOK');
     var canKinPick = (isMyTurn && r.phase === 'CAN_KNOCK_PICK');

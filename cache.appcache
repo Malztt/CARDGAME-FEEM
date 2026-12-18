@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.0.8 - 4-player rule: 10 counts as court/border card (ไพ่ขอบ)
+# Version 3.0.9 - Forbid picking up or winning from another player's Joker (drawn or discarded)
 
 CACHE:
 index.html
-style.css?v=308
-game.js?v=308
+style.css?v=309
+game.js?v=309
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg

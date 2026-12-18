@@ -787,13 +787,14 @@
   function shouldBotPickDiscard(topCard, handOverride) {
     if (!topCard) { return false; }
     if (isDead(topCard)) { return false; }
+    // Rule: Nobody can pick up or win from another player's discarded Joker!
+    if (isJoker(topCard)) { return false; }
 
     var hand = handOverride || state.botHand;
     var test6 = hand.concat([topCard]);
     if (evaluateWin(test6)) { return true; }
     // When center deck is empty, only pick up if it wins immediately!
     if (state.deck.length === 0) { return false; }
-    if (isJoker(topCard)) { return true; }
 
     var currentScore = scoreFiveCardHand(hand);
     var bestDiscardIdx = chooseBotDiscardIndex(test6);
@@ -1820,9 +1821,10 @@
         : 'กองทิ้งคู่แข่ง (ซ้าย)';
     }
     dom.botDiscardSlot.innerHTML = '';
-    var canPickLeft = (!state.busy && state.phase === 'PLAYER_CHOOSE' && state.botDiscard.length > 0);
-    if (state.botDiscard.length > 0) {
-      var topBot = state.botDiscard[state.botDiscard.length - 1];
+    var topBot = state.botDiscard.length > 0 ? state.botDiscard[state.botDiscard.length - 1] : null;
+    var leftIsOtherJoker = (topBot && isJoker(topBot));
+    var canPickLeft = (!state.busy && state.phase === 'PLAYER_CHOOSE' && !!topBot && !leftIsOtherJoker);
+    if (topBot) {
       dom.botDiscardSlot.appendChild(createCardElement(topBot, { size: 'md', showTopBadge: true }));
     } else {
       dom.botDiscardSlot.innerHTML = '<div class="empty-slot-label">ยังไม่มีไพ่ทิ้ง</div>';
@@ -1830,7 +1832,13 @@
     dom.botDiscardCount.textContent = state.botDiscard.length + ' ใบ';
     dom.leftZone.className = 'table-zone' + (canPickLeft ? ' can-pick' : '');
     dom.botDiscardSlot.className = 'pile-slot' + (canPickLeft ? ' glow-action' : '');
-    dom.botDiscardHint.className = 'zone-hint' + (canPickLeft ? '' : ' hidden');
+    if (leftIsOtherJoker && !state.busy && state.phase === 'PLAYER_CHOOSE') {
+      dom.botDiscardHint.textContent = 'โจ๊กคนอื่น ห้ามเก็บ';
+      dom.botDiscardHint.className = 'zone-hint';
+    } else {
+      dom.botDiscardHint.textContent = 'แตะเพื่อเก็บไพ่ใบนี้';
+      dom.botDiscardHint.className = 'zone-hint' + (canPickLeft ? '' : ' hidden');
+    }
 
     // 2. Draw pile
     dom.drawPileSlot.innerHTML = '';
@@ -2842,8 +2850,9 @@
     state.selectedIndex = -1;
     state.newlyAddedId = null;
 
-    if (state.deck.length === 0 && state.botDiscard.length > 0) {
-      var testWin = evaluateWin(state.playerHand.concat([state.botDiscard[state.botDiscard.length - 1]]));
+    var topLeft = state.botDiscard.length > 0 ? state.botDiscard[state.botDiscard.length - 1] : null;
+    if (state.deck.length === 0 && topLeft) {
+      var testWin = !isJoker(topLeft) ? evaluateWin(state.playerHand.concat([topLeft])) : null;
       if (testWin) {
         setStatus('กองจั่วหมดแล้ว! แตะไพ่ฝั่งซ้ายเพื่อเก็บและ "กิน" ได้เลย!', true);
         sfxAlert();
@@ -2855,8 +2864,10 @@
       }
     }
 
-    if (state.botDiscard.length > 0) {
+    if (topLeft && !isJoker(topLeft)) {
       setStatus('ตาคุณ: แตะ "กองจั่วกลาง" หรือ "เก็บไพ่ฝั่งซ้าย"', false);
+    } else if (topLeft && isJoker(topLeft)) {
+      setStatus('ตาคุณ: แตะ "กองจั่วกลาง" เพื่อเปิดไพ่ (ไพ่โจ๊กฝั่งซ้ายห้ามเก็บ)', false);
     } else if (isRoundStart && state.roundNum > 1) {
       setStatus('ตาที่ ' + state.roundNum + ': คุณเริ่มก่อน (ชนะตาที่แล้ว!) — แตะ "กองจั่วกลาง" เพื่อเปิดไพ่', false);
     } else {
@@ -2869,6 +2880,13 @@
   function onPickLeftDiscard() {
     if (state.busy || state.phase !== 'PLAYER_CHOOSE') { return; }
     if (state.botDiscard.length === 0) { return; }
+    var topCard = state.botDiscard[state.botDiscard.length - 1];
+    if (isJoker(topCard)) {
+      unlockAudio();
+      sfxInvalid();
+      showDragToast('ห้ามเก็บหรือชนะด้วยไพ่โจ๊กของคนอื่น!', 'error');
+      return;
+    }
 
     unlockAudio();
     sfxCard();
@@ -3484,7 +3502,7 @@
         renderAll();
 
         if (state.deck.length === 0) {
-          var playerLastChance = evaluateWin(state.playerHand.concat([discarded]));
+          var playerLastChance = !isJoker(discarded) ? evaluateWin(state.playerHand.concat([discarded])) : null;
           if (!playerLastChance) {
             schedule(endRoundDraw, 900);
             return;
@@ -3504,7 +3522,7 @@
       renderAll();
 
       if (state.deck.length === 0) {
-        var nextCanWin = evaluateWin(nextBot.hand.concat([discarded]));
+        var nextCanWin = !isJoker(discarded) ? evaluateWin(nextBot.hand.concat([discarded])) : null;
         if (!nextCanWin) {
           schedule(endRoundDraw, 900);
           return;
