@@ -3407,9 +3407,13 @@
       var kinBot = state.bots[cand.botIdx];
       state.busy = true;
       state.drawWinQueue = [];
+      if (dom.drawnSpotlightSub) {
+        dom.drawnSpotlightSub.textContent = kinBot.name + ' กำลังกด "กิน"!';
+      }
       schedule(function () {
         setSingleBotSpeech(cand.botIdx, kinBot.name + ' กด กิน! จากไพ่ที่คุณเปิด');
         setStatus(kinBot.name + ' กด "กิน" (' + cand.winInfo.label + ' +' + cand.payout + ' ฿) จากไพ่ ' + cardText(flipped) + ' ที่คุณเปิด!', true);
+        sfxAlert();
         schedule(function () {
           var fromSpot = getStageRect(dom.drawnCardSlot);
           var toBot = getBotTargetRect(cand.botIdx);
@@ -3422,8 +3426,8 @@
             kinBot.hand.push(flipped);
             endRoundWin('bot_' + cand.botIdx, 'kin', cand.winInfo, kinBot.name + ' กด "กิน" จากไพ่ ' + cardText(flipped) + ' ที่คุณเปิดจั่วกลางโต๊ะ', 'player');
           });
-        }, 1100);
-      }, 900);
+        }, 1050);
+      }, 280);
     } else {
       state.drawWinQueue = [];
       scheduleBotStealKin(cand.botIdx, drawerIdx, flipped, cand.winInfo);
@@ -3690,7 +3694,7 @@
   }
 
   function onRightDiscardSlotTap() {
-    if (state.busy) { return; }
+    if (state.busy || drag.tracking || drag.active) { return; }
     if ((state.phase === 'PLAYER_DECIDE_DRAWN' || state.phase === 'PLAYER_CAN_THOK') && state.drawnCard) {
       onDiscardDrawnCard();
       return;

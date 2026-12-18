@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.2.11 - Fix premature discard/bot pickup during touch drag (touchId tracking, cancel on touchcancel, tighter drop hitbox)
+# Version 3.2.12 - Immediate visual alert when bot steals kin on drawn card + guard right discard tap during drag
 
 CACHE:
 index.html
-style.css?v=3211
-game.js?v=3211
+style.css?v=3212
+game.js?v=3212
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg
