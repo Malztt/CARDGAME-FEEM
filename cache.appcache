@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.1.8 - Remove 3-color-pairs rule completely
+# Version 3.1.9 - Ban knocking from discard pile and self-discarded ranks
 
 CACHE:
 index.html
-style.css?v=318
-game.js?v=318
+style.css?v=319
+game.js?v=319
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg
