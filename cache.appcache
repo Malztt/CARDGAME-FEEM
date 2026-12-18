@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.1.7 - Refine result modal font sizes for compact no-overflow layout
+# Version 3.1.8 - Remove 3-color-pairs rule completely
 
 CACHE:
 index.html
-style.css?v=317
-game.js?v=317
+style.css?v=318
+game.js?v=318
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg

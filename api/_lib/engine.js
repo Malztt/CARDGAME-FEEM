@@ -107,12 +107,6 @@ function canPairStandard(a, b, jokerRank, deadRank) {
   return false;
 }
 
-function canPairSameRankColor(a, b, jokerRank, deadRank) {
-  if (isDead(a, deadRank) || isDead(b, deadRank)) { return false; }
-  if (isJoker(a, jokerRank) || isJoker(b, jokerRank)) { return true; }
-  return a.rank === b.rank && cardColor(a) === cardColor(b);
-}
-
 function findThreePairs(cards, pairFn, jokerRank, deadRank) {
   var used = [false, false, false, false, false, false];
   var result = [];
@@ -192,16 +186,6 @@ function evaluateWin(cards, jokerRank, deadRank, playerCount) {
         ? 'เซ็ตพิเศษ: ถือไพ่ขอบ 10, J, Q, K ครบทั้งมือ'
         : 'เซ็ตพิเศษ: ถือไพ่ขอบ K, Q, J ครบทั้งมือ',
       cards: cards.slice()
-    };
-  }
-
-  // All-6-cards-same-color (mixed suits) is NOT a win — all 6 must share the exact same suit (special_flush above).
-  var colorPairs = findThreePairs(cards, canPairSameRankColor, jokerRank, deadRank);
-  if (colorPairs) {
-    return {
-      type: 'special_color',
-      label: 'เซ็ตพิเศษ: 3 คู่สี (หน้าเดียวกันสีเดียวกัน)',
-      pairs: colorPairs
     };
   }
 
