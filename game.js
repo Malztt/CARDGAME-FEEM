@@ -161,6 +161,7 @@
     dom.hudDead = $('hud-dead');
     dom.hudDeck = $('hud-deck');
 
+    dom.btnFullscreen = $('btn-fullscreen');
     dom.btnSound = $('btn-sound');
     dom.btnRules = $('btn-rules');
     dom.btnHome = $('btn-home');
@@ -242,6 +243,9 @@
     dom.resetModalDesc = $('reset-modal-desc');
     dom.btnCancelReset = $('btn-cancel-reset');
     dom.btnConfirmReset = $('btn-confirm-reset');
+
+    dom.fullscreenOverlay = $('fullscreen-overlay');
+    dom.btnCloseFsGuide = $('btn-close-fs-guide');
   }
 
   /* ---------------- STORAGE (Single Persistent Wallet, Safe for iOS 9) ---------------- */
@@ -3989,14 +3993,25 @@
       document.removeEventListener('mousedown', unlockMouse, false);
     }, false);
 
+    // Detect passive listener support (modern iOS/Chrome default touchmove to passive:true, breaking preventDefault!)
+    var supportsPassive = false;
+    try {
+      var testOpt = Object.defineProperty({}, 'passive', {
+        get: function () { supportsPassive = true; }
+      });
+      window.addEventListener('testPassive', null, testOpt);
+      window.removeEventListener('testPassive', null, testOpt);
+    } catch (e) { /* iOS 9 fallback */ }
+    var nonPassive = supportsPassive ? { passive: false } : false;
+
     // Global drag-to-pair / break-pair / reorder listeners (Touch + Mouse)
     document.addEventListener('mousemove', onGlobalDragMove, false);
     document.addEventListener('mouseup', onGlobalDragEnd, false);
-    document.addEventListener('touchmove', onGlobalDragMove, false);
+    document.addEventListener('touchmove', onGlobalDragMove, nonPassive);
     document.addEventListener('touchend', onGlobalDragEnd, false);
     document.addEventListener('touchcancel', onGlobalDragEnd, false);
 
-    // Prevent bounce scrolling on iPad Safari (but allow inputs & scrollable modals!)
+    // Prevent bounce scrolling / pull-to-refresh / accidental swipe while dragging on iPhone & iPad!
     document.addEventListener('touchmove', function (e) {
       var target = e.target;
       while (target && target !== document.body) {
@@ -4008,8 +4023,10 @@
         }
         target = target.parentNode;
       }
-      e.preventDefault();
-    }, false);
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+    }, nonPassive);
 
     window.addEventListener('resize', fitStage, false);
     window.addEventListener('pageshow', fitStage, false);
@@ -4213,6 +4230,88 @@
     };
 
     // Top bar controls
+    function isStandaloneApp() {
+      if (window.navigator && window.navigator.standalone === true) { return true; }
+      try {
+        if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) { return true; }
+      } catch (e) { /* ignore */ }
+      return false;
+    }
+
+    function isFullscreenActive() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+    }
+
+    function syncFullscreenBtn() {
+      if (!dom.btnFullscreen) { return; }
+      if (isStandaloneApp()) {
+        dom.btnFullscreen.className = 'hud-btn hidden';
+        return;
+      }
+      dom.btnFullscreen.className = 'hud-btn';
+      dom.btnFullscreen.textContent = isFullscreenActive() ? 'ออกเต็มจอ' : 'เต็มจอ';
+    }
+
+    document.addEventListener('fullscreenchange', function () {
+      syncFullscreenBtn();
+      window.setTimeout(fitStage, 100);
+    }, false);
+    document.addEventListener('webkitfullscreenchange', function () {
+      syncFullscreenBtn();
+      window.setTimeout(fitStage, 100);
+    }, false);
+    syncFullscreenBtn();
+
+    if (dom.btnFullscreen) {
+      dom.btnFullscreen.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        if (isStandaloneApp()) {
+          showDragToast('กำลังเล่นแบบเต็มจออยู่แล้วครับ!', 'ok');
+          return;
+        }
+        var docEl = document.documentElement;
+        if (isFullscreenActive()) {
+          var exitFn = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
+          if (exitFn) {
+            try { exitFn.call(document); } catch (e) { /* ignore */ }
+          }
+          return;
+        }
+        var reqFn = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.mozRequestFullScreen || docEl.msRequestFullscreen;
+        if (reqFn) {
+          try {
+            var p = reqFn.call(docEl);
+            if (p && p.catch) {
+              p.catch(function () {
+                if (dom.fullscreenOverlay) { dom.fullscreenOverlay.className = 'overlay'; }
+              });
+            }
+            if (window.screen && window.screen.orientation && window.screen.orientation.lock) {
+              try {
+                var lp = window.screen.orientation.lock('landscape');
+                if (lp && lp.catch) { lp.catch(function () {}); }
+              } catch (e2) { /* ignore */ }
+            }
+            window.setTimeout(fitStage, 150);
+            return;
+          } catch (e3) {
+            // Fall through to iPhone guide modal
+          }
+        }
+        // iPhone Safari blocks JS requestFullscreen -> show clean 2-step Add to Home Screen fullscreen guide
+        if (dom.fullscreenOverlay) {
+          dom.fullscreenOverlay.className = 'overlay';
+        }
+      };
+    }
+
+    if (dom.btnCloseFsGuide) {
+      dom.btnCloseFsGuide.onclick = function () {
+        if (dom.fullscreenOverlay) { dom.fullscreenOverlay.className = 'overlay hidden'; }
+      };
+    }
+
     dom.btnSound.onclick = function () {
       unlockAudio();
       state.settings.sound = !state.settings.sound;

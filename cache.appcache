@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.1.1 - Swap broke bots with new random names & 70-100% starting bankroll
+# Version 3.1.2 - Fullscreen button, iPhone fullscreen guide & non-passive touch drag lock
 
 CACHE:
 index.html
-style.css?v=311
-game.js?v=311
+style.css?v=312
+game.js?v=312
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg
