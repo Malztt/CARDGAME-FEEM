@@ -2884,11 +2884,11 @@
         endTilt: 0
       }, function () {
         state.busy = false;
-        // Rule: Opening 3-of-a-kind (ตอง) on the deal pays an INSTANT BONUS (3x from everyone),
-        // NOT a round-ending knock — the round continues normally right after paying the bonus!
+        // Rule: Opening 3-of-a-kind (ตอง) on the deal pays an IMMEDIATE 3x BONUS from everyone,
+        // and the round CONTINUES normally (NOT a knock win)!
         var tongCheck = checkOpeningTong();
         if (tongCheck) {
-          applyOpeningTongBonus(tongCheck);
+          awardOpeningTongBonus(tongCheck, startRoundFirstTurn);
           return;
         }
         startRoundFirstTurn();
@@ -2896,111 +2896,104 @@
     }, 5 * stepDelay * 2 + 180);
   }
 
-  function applyOpeningTongBonus(tongCheck) {
-    var bc = getBotCount();
-    var rate = getBetRate();
-    var bonusPerPlayer = rate.tong;
+  function awardOpeningTongBonus(tongCheck, onComplete) {
     var tw = tongCheck.winner;
-    var compareNote = '';
-    var i;
+    var rate = getBetRate();
+    var bc = getBotCount();
+    var bonusEach = rate.tong;
+    var compareSuffix = '';
     if (tongCheck.all.length > 1) {
       var others = [];
-      for (i = 1; i < tongCheck.all.length; i++) {
-        others.push(tongCheck.all[i].name + ' (' + tongCheck.all[i].tong.label + ')');
+      var ti;
+      for (ti = 1; ti < tongCheck.all.length; ti++) {
+        others.push(tongCheck.all[ti].name + ' (' + tongCheck.all[ti].tong.label + ')');
       }
-      compareNote = ' (ใหญ่กว่า ' + others.join(', ') + ')';
+      compareSuffix = ' ใหญ่กว่า ' + others.join(', ');
     }
 
-    state.busy = true;
-    var totalBonus = 0;
+    var totalWon = 0;
+    var i;
+    var debtCleared = false;
+    var playerPaid = 0;
+    var bot0Delta = 0;
 
     if (tw.key === 'player') {
       for (i = 0; i < bc; i++) {
-        var bPay = Math.min(state.bots[i].score, bonusPerPlayer);
+        var bPay = Math.min(state.bots[i].score, bonusEach);
         state.bots[i].score -= bPay;
-        totalBonus += bPay;
+        totalWon += bPay;
+        if (i === 0) { bot0Delta = -bPay; }
       }
       state.botScore = state.bots[0].score;
-      var repaid = Math.min(state.playerDebt, totalBonus);
-      var cashGain = totalBonus - repaid;
-      state.playerDebt -= repaid;
-      state.playerScore += cashGain;
+      var cashAfterDebt = totalWon;
+      if (state.playerDebt > 0 && cashAfterDebt > 0) {
+        var repaid = Math.min(state.playerDebt, cashAfterDebt);
+        state.playerDebt -= repaid;
+        cashAfterDebt -= repaid;
+        if (state.playerDebt === 0) { debtCleared = true; }
+      }
+      state.playerScore += cashAfterDebt;
       var curNet = getNetWorth();
-      if (curNet > state.bestNetWorth) {
-        state.bestNetWorth = curNet;
-      }
-      saveData();
+      if (curNet > state.bestNetWorth) { state.bestNetWorth = curNet; }
+
       sfxWin();
-      showChipDelta(totalBonus, -Math.min(bonusPerPlayer, totalBonus), '+' + totalBonus + ' ฿ โบนัสตอง!');
-      var bonusMsg = 'โบนัสตอง! คุณเปิดได้ ' + tw.tong.label + compareNote + ' รับโบนัส +' + totalBonus + ' ฿ จากทุกคน! (เล่นต่อตามปกติ)';
-      setStatus(bonusMsg, true);
-      showDragToast('โบนัส ' + tw.tong.label + '! +' + totalBonus + ' ฿ (เล่นต่อตามปกติ)', 'ok');
-      renderAll();
-
-      if (bc === 1 && totalBonus > 0) {
-        flyMoneyPayment('bot', 'player', totalBonus, function () {
-          schedule(function () {
-            dom.playerChipDelta.className = 'chip-delta hidden';
-            dom.botChipDelta.className = 'chip-delta hidden';
-            startRoundFirstTurn();
-          }, 1250);
-        });
-      } else {
-        if (totalBonus > 0) { bounceCashMat(dom.playerMoneyPile); }
-        schedule(function () {
-          dom.playerChipDelta.className = 'chip-delta hidden';
-          dom.botChipDelta.className = 'chip-delta hidden';
-          startRoundFirstTurn();
-        }, 1900);
+      sfxCoinClink();
+      showChipDelta(totalWon, bot0Delta, 'โบนัสตอง +' + totalWon + ' ฿');
+      setStatus('โบนัสตอง! คุณเปิดได้ ' + tw.tong.label + compareSuffix + ' รับ +' + totalWon + ' ฿ จากทุกคน! (เล่นตานี้ต่อได้เลย)', true);
+      showDragToast('โบนัสตอง! คุณรับ +' + totalWon + ' ฿' + (debtCleared ? ' (ปลดหนี้หมดแล้ว!)' : ''), 'ok');
+    } else {
+      var winBotIdx = parseBotKeyIndex(tw.key);
+      if (winBotIdx < 0 || winBotIdx >= bc) { winBotIdx = 0; }
+      var winBot = state.bots[winBotIdx];
+      playerPaid = Math.min(state.playerScore, bonusEach);
+      state.playerScore -= playerPaid;
+      totalWon += playerPaid;
+      for (i = 0; i < bc; i++) {
+        if (i === winBotIdx) { continue; }
+        var obPay = Math.min(state.bots[i].score, bonusEach);
+        state.bots[i].score -= obPay;
+        totalWon += obPay;
+        if (i === 0) { bot0Delta = -obPay; }
       }
-      return;
+      winBot.score += totalWon;
+      if (winBotIdx === 0) { bot0Delta = totalWon; }
+      state.botScore = state.bots[0].score;
+
+      sfxAlert();
+      sfxCoinClink();
+      showChipDelta(-playerPaid, bot0Delta, 'เสียโบนัสตอง -' + playerPaid + ' ฿');
+      setSingleBotSpeech(winBotIdx, 'โบนัส' + tw.tong.label + '! +' + totalWon + ' ฿');
+      setStatus('โบนัสตอง! ' + winBot.name + ' เปิดได้ ' + tw.tong.label + compareSuffix + ' รับ +' + totalWon + ' ฿ จากทุกคน! (เล่นตานี้ต่อ)', true);
+      showDragToast(winBot.name + ' ได้โบนัส' + tw.tong.label + ' (-' + playerPaid + ' ฿) เล่นต่อ!', 'error');
     }
 
-    // A bot won the opening ตอง bonus!
-    var winBotIdx = parseBotKeyIndex(tw.key);
-    if (winBotIdx < 0 || winBotIdx >= bc) { winBotIdx = 0; }
-    var winBot = state.bots[winBotIdx];
-    var playerLoss = Math.min(state.playerScore, bonusPerPlayer);
-    state.playerScore -= playerLoss;
-    totalBonus += playerLoss;
-    for (i = 0; i < bc; i++) {
-      if (i !== winBotIdx) {
-        var otherPay = Math.min(state.bots[i].score, bonusPerPlayer);
-        state.bots[i].score -= otherPay;
-        totalBonus += otherPay;
-      }
-    }
-    winBot.score += totalBonus;
-    state.botScore = state.bots[0].score;
     saveData();
-    sfxAlert();
-    showChipDelta(-playerLoss, totalBonus, '-' + playerLoss + ' ฿ โบนัสตอง');
-    setSingleBotSpeech(winBotIdx, 'โบนัส ' + tw.tong.label + '! +' + totalBonus + ' ฿');
-    var botBonusMsg = 'โบนัสตอง! ' + winBot.name + ' เปิดได้ ' + tw.tong.label + compareNote + ' เก็บโบนัส ' + bonusPerPlayer + ' ฿ จากทุกคน! (เล่นต่อตามปกติ)';
-    setStatus(botBonusMsg, true);
-    showDragToast(winBot.name + ' ได้โบนัส ' + tw.tong.label + ' (-' + playerLoss + ' ฿) เล่นต่อ!', 'error');
     renderAll();
 
-    if (bc === 1 && playerLoss > 0) {
-      flyMoneyPayment('player', 'bot', playerLoss, function () {
-        schedule(function () {
-          dom.playerChipDelta.className = 'chip-delta hidden';
-          dom.botChipDelta.className = 'chip-delta hidden';
-          startRoundFirstTurn();
-        }, 1250);
+    schedule(function () {
+      dom.playerChipDelta.className = 'chip-delta hidden';
+      dom.botChipDelta.className = 'chip-delta hidden';
+    }, 3400);
+
+    if (bc === 1 && totalWon > 0) {
+      var fromSide = (tw.key === 'player') ? 'bot' : 'player';
+      var toSide = (tw.key === 'player') ? 'player' : 'bot';
+      state.busy = true;
+      flyMoneyPayment(fromSide, toSide, totalWon, function () {
+        state.busy = false;
+        schedule(onComplete, 900);
       });
     } else {
-      if (playerLoss > 0) { bounceCashMat(dom.playerMoneyPile); }
+      bounceCashMat(dom.playerMoneyPile);
+      state.busy = true;
       schedule(function () {
-        dom.playerChipDelta.className = 'chip-delta hidden';
-        dom.botChipDelta.className = 'chip-delta hidden';
-        startRoundFirstTurn();
-      }, 1900);
+        state.busy = false;
+        onComplete();
+      }, 1500);
     }
   }
 
   function startRoundFirstTurn() {
-    state.busy = false;
     var bc = getBotCount();
     if (state.nextStarter === 'player') {
       enterPlayerChoosePhase(true);

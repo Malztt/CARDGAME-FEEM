@@ -344,7 +344,8 @@ function startRound(room, actorSeat) {
   room.turnSeat = room.nextStarterSeat;
   room.phase = 'CHOOSE';
 
-  // Rule: Opening 3-of-a-kind (ตอง) on the deal wins 3x from everyone! (Compare rank strength if multiple)
+  // Rule: Opening 3-of-a-kind (ตอง) on the deal pays an IMMEDIATE 3x BONUS from everyone,
+  // and the round CONTINUES normally (NOT a knock win)!
   var tongCandidates = [];
   for (i = 0; i < n; i++) {
     var tInfo = findOpeningTong(room.players[i].hand);
@@ -352,24 +353,31 @@ function startRound(room, actorSeat) {
       tongCandidates.push({ seat: i, name: room.players[i].name, tong: tInfo });
     }
   }
+  var tongBonusNote = '';
   if (tongCandidates.length > 0) {
     tongCandidates.sort(function (a, b) { return b.tong.strength - a.tong.strength; });
     var best = tongCandidates[0];
-    var tongDesc = best.name + ' เปิดไพ่ตอนแจกได้ ' + best.tong.label + '!';
-    if (tongCandidates.length > 1) {
-      var beaten = [];
-      var ti;
-      for (ti = 1; ti < tongCandidates.length; ti++) {
-        beaten.push(tongCandidates[ti].name + ' (' + tongCandidates[ti].tong.label + ')');
-      }
-      tongDesc += ' ใหญ่กว่า ' + beaten.join(', ');
+    var rateTong = (BET_RATES[room.betRate] || BET_RATES.low).tong;
+    var bonusWinner = room.players[best.seat];
+    var bonusTotal = 0;
+    for (i = 0; i < n; i++) {
+      if (i === best.seat) { continue; }
+      var payAmt = Math.min(room.players[i].money, rateTong);
+      room.players[i].money -= payAmt;
+      bonusTotal += payAmt;
     }
-    finishWinRound(room, best.seat, 'tong', best.tong, null, tongDesc);
-    return { ok: true };
+    var cashRemain = bonusTotal;
+    if (bonusWinner.debt > 0 && cashRemain > 0) {
+      var repaidB = Math.min(bonusWinner.debt, cashRemain);
+      bonusWinner.debt -= repaidB;
+      cashRemain -= repaidB;
+    }
+    bonusWinner.money += cashRemain;
+    tongBonusNote = 'โบนัสตอง! ' + best.name + ' ได้ ' + best.tong.label + ' รับ +' + bonusTotal + ' ฿ จากทุกคน! • ';
   }
 
   var starter = room.players[room.turnSeat];
-  var note = 'เริ่มตาที่ ' + room.roundNum + ' — ' + starter.name + ' เริ่มก่อน';
+  var note = tongBonusNote + 'เริ่มตาที่ ' + room.roundNum + ' — ' + starter.name + ' เริ่มก่อน';
   if (autoBorrowed.length > 0) {
     note += ' (ยืมทุนอัตโนมัติ +100฿: ' + autoBorrowed.join(', ') + ')';
   }
