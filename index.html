@@ -17,7 +17,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23124a32'/%3E%3Crect x='14' y='8' width='36' height='48' rx='6' fill='%23ffffff' stroke='%23d4af37' stroke-width='3'/%3E%3Ctext x='32' y='40' font-size='26' text-anchor='middle' fill='%23d62828'%3E%E2%99%A5%3C/text%3E%3C/svg%3E">
   <title>ไพ่ผสมสิบ (ฉบับคุณยาย)</title>
-  <link rel="stylesheet" href="style.css?v=323">
+  <link rel="stylesheet" href="style.css?v=324">
 </head>
 <body class="deck-1 back-red">
 
@@ -293,73 +293,271 @@
       </div>
 
       <!-- ===================================================
-           STEP 2: PRE-GAME RULES SCREEN (BEFORE ENTERING TABLE)
+           STEP 2: PRE-GAME ILLUSTRATED 4-PAGE RULES BOOK
            =================================================== -->
       <div id="rules-screen" class="hidden">
         <div class="rules-screen-header">
           <div>
             <h1 class="rules-screen-title">กติกาไพ่ผสมสิบ <span class="lobby-sub-badge">ฉบับคุณยาย</span></h1>
-            <p class="rules-screen-sub">อ่านกติกาคร่าวๆ ก่อนเริ่มแจกไพ่</p>
+            <p class="rules-screen-sub">คู่มือภาพประกอบ 4 หน้า เข้าใจง่ายใน 1 นาที</p>
           </div>
           <div id="rules-selection-summary" class="selection-summary-pill">สำรับที่ 1 &bull; โหมดง่าย &bull; กิน 1฿ / ถก 2฿</div>
         </div>
 
-        <div class="rules-grid-two-col">
-          <!-- Left Column -->
-          <div class="rules-col">
-            <div class="rule-panel">
-              <h3>1. ผังโต๊ะและลำดับการเล่น (ทวนเข็มนาฬิกา)</h3>
-              <ul>
-                <li>แจกไพ่คนละ <strong>5 ใบ</strong> และเปิดไพ่ตรงกลาง 1 ใบเป็น <strong>ไพ่โจ๊กประจำตา</strong></li>
-                <li><strong>ซ้ายมือ:</strong> กองทิ้งคู่แข่ง (แตะเก็บได้) &bull; <strong>ขวามือ:</strong> กองทิ้งของเรา (แตะหรือลากไปทิ้งได้)</li>
-                <li>ตาเราเลือก <strong>เก็บไพ่ฝั่งซ้าย</strong> หรือ <strong>จั่วจากกองกลาง</strong> (เปิดโชว์ให้เลือก <strong>เก็บเข้ามือ</strong> หรือ <strong>ทิ้งเลย</strong>) และลากไพ่ในมือทับกันเพื่อจับคู่ตัว V ได้</li>
-                <li><strong>ลำดับเริ่มตาใหม่:</strong> ใครชนะตานี้จะได้สิทธิ์ <strong>เริ่มเล่นก่อนในตาต่อไป</strong> (หากเสมอ คนเริ่มเดิมได้เริ่มต่อ)</li>
-              </ul>
-            </div>
+        <!-- 4 Page Navigation Tabs -->
+        <div class="rules-tabs-bar" id="rules-tabs-bar">
+          <button type="button" class="rules-tab-btn active" data-rules-page="1">1. ผังโต๊ะ &amp; โจ๊ก/ขี้</button>
+          <button type="button" class="rules-tab-btn" data-rules-page="2">2. ท่าชนะ (5×–1×)</button>
+          <button type="button" class="rules-tab-btn" data-rules-page="3">3. ข้อห้าม 4 ข้อ</button>
+          <button type="button" class="rules-tab-btn" data-rules-page="4">4. ลำดับชนะ &amp; เงิน</button>
+        </div>
 
-            <div class="rule-panel">
-              <h3>2. กติกา "ไพ่โจ๊ก" และ "ไพ่ขี้"</h3>
-              <ul>
-                <li><strong>ไพ่โจ๊ก:</strong> ตัวเลขเดียวกับใบเปิดกลาง จับคู่กับใบใดก็ได้ (ยกเว้นไพ่ขี้) — <strong>ห้ามเก็บหรือกินไพ่โจ๊กของคนอื่นเด็ดขาด (ทั้งที่เปิดจั่วและที่ทิ้ง)</strong></li>
-                <li><strong>ไพ่ขี้:</strong> ตัวเลขที่บวกกับโจ๊กได้ 10 (A&#8596;9, 2&#8596;8, 3&#8596;7, 4&#8596;6) <strong>ห้ามจับคู่เด็ดขาด</strong> ต้องทิ้งอย่างเดียว ถ้าถืออยู่จะน็อคไม่ได้</li>
-                <li>หากโจ๊กเป็น <strong>5, 10, J, Q, K</strong> ตานั้นจะ <strong>ไม่มีไพ่ขี้</strong></li>
-              </ul>
+        <!-- Pages Container -->
+        <div class="rules-pages-body">
+
+          <!-- PAGE 1: TABLE DIAGRAM + JOKER & DEAD CARD -->
+          <div id="rules-page-1" class="rules-page">
+            <div class="rules-two-col">
+              <div class="rule-panel rule-panel-flex">
+                <h3>ผังโต๊ะ &amp; การเล่นทวนเข็มนาฬิกา (&#8634;)</h3>
+                <div class="mini-table-diagram">
+                  <div class="mini-tbl-top">บอทคู่แข่ง (1–3 ตัว) &#8634; วนทวนเข็มนาฬิกา</div>
+                  <div class="mini-tbl-mid">
+                    <div class="mini-tbl-box">
+                      <div class="mini-tbl-lbl">กองทิ้งซ้าย</div>
+                      <div class="rule-card-row" data-rule-cards="8D"></div>
+                      <div class="mini-tbl-sub">แตะเก็บได้ (ห้ามน็อค)</div>
+                    </div>
+                    <div class="mini-tbl-center">
+                      <div class="mini-tbl-box">
+                        <div class="mini-tbl-lbl">กองจั่วกลาง</div>
+                        <div class="rule-card-row" data-rule-cards="BACK"></div>
+                        <div class="mini-tbl-sub">เปิดโชว์ทุกคน</div>
+                      </div>
+                      <div class="mini-tbl-box mini-tbl-gold">
+                        <div class="mini-tbl-lbl">ไพ่โจ๊กกลาง</div>
+                        <div class="rule-card-row" data-rule-cards="3C:joker"></div>
+                        <div class="mini-tbl-sub">บอกเลขโจ๊ก/ขี้</div>
+                      </div>
+                    </div>
+                    <div class="mini-tbl-box">
+                      <div class="mini-tbl-lbl">กองทิ้งขวา</div>
+                      <div class="rule-card-row" data-rule-cards="4S"></div>
+                      <div class="mini-tbl-sub">แตะ/ลากทิ้ง</div>
+                    </div>
+                  </div>
+                  <div class="mini-tbl-bot">มือคุณ 5 ใบ — ลากไพ่ทับกันจับคู่ตัว V หรือลากไปทิ้งขวาได้</div>
+                </div>
+                <ul class="rule-compact-list">
+                  <li>แจกคนละ <strong>5 ใบ</strong> และเปิดไพ่กลาง 1 ใบเป็น <strong>ไพ่โจ๊กประจำตา</strong></li>
+                  <li><strong>ผู้ชนะเริ่มก่อน:</strong> ใครชนะน็อคตานี้จะได้เริ่มเล่นก่อนในตาต่อไป (เสมอเริ่มคนเดิม)</li>
+                </ul>
+              </div>
+
+              <div class="rule-panel rule-panel-flex">
+                <h3>ไพ่โจ๊ก (&#9733;) และ ไพ่ขี้ (&#10005;) ดูยังไง?</h3>
+                <div class="rule-visual-box">
+                  <div class="rule-visual-caption">ตัวอย่าง: ถ้าใบเปิดกลางเป็น <strong>เลข 3</strong></div>
+                  <div class="rule-equation-row">
+                    <div class="rule-eq-item">
+                      <div class="rule-card-row" data-rule-cards="3C:joker"></div>
+                      <span>ใบเปิดกลาง (3)</span>
+                    </div>
+                    <div class="rule-eq-op">&rarr;</div>
+                    <div class="rule-eq-item">
+                      <div class="rule-card-row" data-rule-cards="3H:joker"></div>
+                      <span class="txt-gold"><strong>&#9733; ไพ่โจ๊ก (เลข 3)</strong></span>
+                    </div>
+                  </div>
+                  <div class="rule-visual-note"><strong>ไพ่โจ๊ก</strong> แทนได้ทุกใบ (จับคู่ / ไพ่ขอบ / ดอกล้วน) ยกเว้นแทนไพ่ขี้ไม่ได้ และไม่ใช้แทนทำตองตอนแจก</div>
+                </div>
+
+                <div class="rule-visual-box rule-visual-danger">
+                  <div class="rule-equation-row">
+                    <div class="rule-eq-item">
+                      <div class="rule-card-row" data-rule-cards="3C:joker"></div>
+                      <span>โจ๊ก (3)</span>
+                    </div>
+                    <div class="rule-eq-op">+</div>
+                    <div class="rule-eq-item">
+                      <div class="rule-card-row" data-rule-cards="7S:dead"></div>
+                      <span class="txt-red"><strong>&#10005; ไพ่ขี้ (เลข 7)</strong></span>
+                    </div>
+                    <div class="rule-eq-op">= 10</div>
+                  </div>
+                  <div class="rule-visual-note">คู่บวก 10: <strong>A&#8596;9 &bull; 2&#8596;8 &bull; 3&#8596;7 &bull; 4&#8596;6</strong> | ถ้าโจ๊กเป็น <strong>5, 10, J, Q, K = ไม่มีไพ่ขี้!</strong></div>
+                </div>
+              </div>
             </div>
           </div>
 
-          <!-- Right Column -->
-          <div class="rules-col">
-            <div class="rule-panel">
-              <h3>3. เงื่อนไขน็อคชนะ (ถือครบ 6 ใบ ไม่มีไพ่ขี้)</h3>
-              <ul>
-                <li><strong>เลข A–9:</strong> จับคู่ให้แต้มรวมกันได้ 10 พอดี (A+9, 2+8, 3+7, 4+6, 5+5)</li>
-                <li><strong>ไพ่ 10, J, Q, K:</strong> จับคู่เฉพาะตัวที่เหมือนกัน (10+10, J+J, Q+Q, K+K)</li>
-                <li><strong>เซ็ตพิเศษ:</strong> <strong>ไพ่ขอบครบทั้ง 6 ใบ (5 เท่า! ใหญ่สุด — K, Q, J หรือรวม 10 เมื่อเล่น 4 คน)</strong> &bull; <strong>สัญลักษณ์/ดอกเดียวกันทั้ง 6 ใบ (4 เท่า!)</strong> &bull; <strong>โบนัสตองตอนแจก (รับ 3 เท่าทันทีแล้วเล่นต่อ!)</strong></li>
-                <li><strong>ข้อห้ามน็อค:</strong> <strong>ห้ามน็อคจากไพ่ในกองทิ้ง</strong> (เก็บเข้ามือได้อย่างเดียว) และ <strong>ห้ามน็อคด้วยเลขที่ตัวเองเคยทิ้งไปแล้ว</strong> ในตานั้น</li>
-              </ul>
-            </div>
+          <!-- PAGE 2: WIN CONDITIONS (HIGHEST 5x -> LOWEST 1x + 3x BONUS) -->
+          <div id="rules-page-2" class="rules-page hidden">
+            <div class="rules-grid-2x2">
+              <div class="rule-win-card win-card-court">
+                <div class="rule-win-head">
+                  <span class="rule-rank-pill pill-court">อันดับ 1 (ใหญ่สุด!)</span>
+                  <span id="rules-p2-court" class="rule-pay-pill pill-court">5 เท่า (+5 ฿)</span>
+                </div>
+                <div class="rule-win-title">ไพ่ขอบครบทั้ง 6 ใบ</div>
+                <div class="rule-card-row" data-rule-cards="JS,QH,KD,JC,QS,KH"></div>
+                <p class="rule-win-desc">ถือ <strong>K, Q, J</strong> ครบทั้ง 6 ใบ (เล่น <strong>4 คน</strong> นับเลข <strong>10</strong> เป็นไพ่ขอบด้วย!) โจ๊กแทนได้ ไม่มีไพ่ขี้</p>
+              </div>
 
-            <div class="rule-panel rule-panel-score">
-              <h3 id="rules-money-heading">4. การจ่ายเงินเดิมพัน (ทุนเริ่มต้นคนละ 100 ฿)</h3>
-              <div class="score-rule-row">
-                <span id="rules-tag-thok" class="score-tag tag-thok">ถก (+2 / -2 ฿)</span>
-                <span>เปิดไพ่จั่วจากกองกลางเองแล้วน็อคชนะทันที (รับเงินจากกองบอท!)</span>
+              <div class="rule-win-card win-card-flush">
+                <div class="rule-win-head">
+                  <span class="rule-rank-pill pill-flush">อันดับ 2</span>
+                  <span id="rules-p2-flush" class="rule-pay-pill pill-flush">4 เท่า (+4 ฿)</span>
+                </div>
+                <div class="rule-win-title">สัญลักษณ์/ดอกเดียวกันทั้ง 6 ใบ</div>
+                <div class="rule-card-row" data-rule-cards="2H,4H,6H,8H,9H,KH"></div>
+                <p class="rule-win-desc">ต้องเป็น <strong>ดอกเดียวกันเป๊ะ</strong> (&#9824; / &#9829; / &#9830; / &#9827; ล้วน, โจ๊กแทนได้) <strong>ไม่นับแค่สีแดงหรือดำปนดอก!</strong></p>
               </div>
-              <div class="score-rule-row">
-                <span id="rules-tag-kin" class="score-tag tag-kin">กิน (+1 / -1 ฿)</span>
-                <span>น็อคจากไพ่ที่อีกฝ่ายเปิดจั่วกลางโต๊ะ (มีสิทธิ์กดกินก่อนคนจั่ว! ห้ามกินจากกองทิ้งและเลขที่ตัวเองเคยทิ้ง)</span>
+
+              <div class="rule-win-card win-card-pairs">
+                <div class="rule-win-head">
+                  <span class="rule-rank-pill pill-thok">อันดับ 3 &amp; 4</span>
+                  <span id="rules-p2-thokkin" class="rule-pay-pill pill-thok">ถก 2× (+2 ฿) / กิน 1× (+1 ฿)</span>
+                </div>
+                <div class="rule-win-title">จับคู่ครบ 3 คู่ (6 ใบ ไม่มีไพ่ขี้)</div>
+                <div class="rule-pairs-demo">
+                  <div class="rule-pair-box" data-rule-cards="1S,9H"></div>
+                  <div class="rule-pair-box" data-rule-cards="2D,8C"></div>
+                  <div class="rule-pair-box" data-rule-cards="KS,KH"></div>
+                </div>
+                <p class="rule-win-desc">รวมได้ 10 (<strong>A+9, 2+8, 3+7, 4+6, 5+5</strong>) หรือคู่เหมือน (<strong>10, J, Q, K</strong>) &bull; <strong>ถก</strong> รับทุกคน / <strong>กิน</strong> รับคนเปิด</p>
               </div>
-              <div class="score-rule-row">
-                <span class="score-tag tag-draw">เสมอ (0 ฿)</span>
-                <span>ไพ่ในกองจั่วหมดแล้วยังไม่มีใครน็อค ไม่เสียเงิน เริ่มตาใหม่</span>
+
+              <div class="rule-win-card win-card-tong">
+                <div class="rule-win-head">
+                  <span class="rule-rank-pill pill-tong">โบนัสพิเศษ (ไม่จบตา!)</span>
+                  <span id="rules-p2-tong" class="rule-pay-pill pill-tong">โบนัส 3× (+3 ฿/คน)</span>
+                </div>
+                <div class="rule-win-title">ตองตอนแจก 5 ใบแรก</div>
+                <div class="rule-pairs-demo">
+                  <div class="rule-pair-box rule-tong-box" data-rule-cards="KS,KH,KD"></div>
+                  <div class="rule-card-row" data-rule-cards="4C,9S"></div>
+                </div>
+                <p class="rule-win-desc">ได้เลขเดียวกันจริง 3 ใบ <strong>รับเงินโบนัสทันทีแล้วเล่นตานั้นต่อ!</strong> ชนกันเทียบ <strong>K &gt; Q &gt; J &gt; 10 &gt; ... &gt; 2 &gt; A</strong></p>
               </div>
             </div>
           </div>
+
+          <!-- PAGE 3: 4 IMPORTANT EXCEPTIONS & BANS -->
+          <div id="rules-page-3" class="rules-page hidden">
+            <div class="rules-grid-2x2">
+              <div class="rule-ban-card">
+                <div class="rule-ban-title"><span class="ban-x">&#10005;</span> 1. ห้ามเก็บหรือชนะด้วย "โจ๊กคนอื่น"</div>
+                <div class="rule-ban-visual">
+                  <div class="rule-card-row" data-rule-cards="3H:joker"></div>
+                  <div class="rule-ban-tag">คนอื่นเปิดจั่ว / ทิ้ง &rarr; ห้ามกิน ห้ามเก็บ!</div>
+                </div>
+                <p class="rule-win-desc">ถ้าอีกฝ่ายเปิดได้โจ๊กกลางโต๊ะ <strong>คนเปิดมีสิทธิ์ถกหรือเก็บคนเดียว</strong> คนอื่นห้ามกินเด็ดขาด (แม้จะครบ 5× หรือ 4× ก็ตาม)</p>
+              </div>
+
+              <div class="rule-ban-card">
+                <div class="rule-ban-title"><span class="ban-x">&#10005;</span> 2. ห้ามน็อคจาก "ไพ่ในกองทิ้ง"</div>
+                <div class="rule-ban-visual">
+                  <div class="rule-card-row" data-rule-cards="8D"></div>
+                  <div class="rule-ban-tag">&#10003; เก็บเปลี่ยนไพ่ได้ &bull; &#10005; ห้ามน็อคตานั้น</div>
+                </div>
+                <p class="rule-win-desc">เก็บไพ่จากกองทิ้งฝั่งซ้ายเข้ามือได้ แต่ต้องเลือกทิ้ง 1 ใบเสมอ — การ <strong>กิน</strong> ทำได้เฉพาะจาก <strong>ไพ่ที่อีกฝ่ายเปิดจั่วกลางโต๊ะ</strong> เท่านั้น</p>
+              </div>
+
+              <div class="rule-ban-card">
+                <div class="rule-ban-title"><span class="ban-x">&#10005;</span> 3. ห้ามน็อค "เลขที่ตัวเองเคยทิ้งไปแล้ว"</div>
+                <div class="rule-ban-visual">
+                  <div class="rule-card-row" data-rule-cards="4S"></div>
+                  <span class="rule-eq-op">&rarr;</span>
+                  <div class="rule-card-row" data-rule-cards="4H:dead"></div>
+                  <div class="rule-ban-tag">ห้ามถก/กินเลข 4 ตานั้น!</div>
+                </div>
+                <p class="rule-win-desc">เลขไหนที่คุณ (หรือบอท) เคยทิ้งลงกองไปแล้วในตานั้น จะ <strong>ห้ามทั้งถกและกินด้วยเลขนั้นตลอดตานั้น</strong> (รีเซ็ตใหม่ทุกตา)</p>
+              </div>
+
+              <div class="rule-ban-card">
+                <div class="rule-ban-title"><span class="ban-x">&#10005;</span> 4. ห้ามถือ "ไพ่ขี้" ในมือตอนน็อค</div>
+                <div class="rule-ban-visual">
+                  <div class="rule-card-row" data-rule-cards="7S:dead"></div>
+                  <div class="rule-ban-tag">มีไพ่ขี้แม้ 1 ใบ &rarr; น็อคไม่ได้ทุกกรณี!</div>
+                </div>
+                <p class="rule-win-desc">ห้ามจับคู่กับไพ่ขี้เด็ดขาด แม้ 6 ใบจะดอกเดียวกันหรือเป็นไพ่ขอบก็ต้องทิ้งไพ่ขี้ออกก่อนถึงจะน็อคได้</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- PAGE 4: PRIORITY, PASS BUTTON & MONEY SYSTEM -->
+          <div id="rules-page-4" class="rules-page hidden">
+            <div class="rules-two-col">
+              <div class="rule-panel rule-panel-flex">
+                <h3>ชนะพร้อมกันหลายคน &amp; ปุ่ม "ผ่าน (ลุ้นต่อ)"</h3>
+                <div class="rule-priority-box">
+                  <div class="rule-prio-step">
+                    <span class="prio-num">1</span>
+                    <div><strong>ใครได้เงินมากกว่าเป็นผู้ชนะก่อน!</strong><br><span class="prio-sub">เทียบยอดเงินจริงที่จะได้รับ เช่น ไพ่ขอบ 5× &gt; ดอกล้วน 4× &gt; ถก 2× &gt; กิน 1×</span></div>
+                  </div>
+                  <div class="rule-prio-step">
+                    <span class="prio-num">2</span>
+                    <div><strong>ถ้าได้เงินเท่ากัน &rarr; วนทวนเข็มนาฬิกา (&#8634;) ถึงใครก่อนชนะ!</strong><br><span class="prio-sub">เริ่มนับวนจากคนถัดไปทางขวาของคนเปิดจั่ว</span></div>
+                  </div>
+                </div>
+
+                <div class="rule-pass-demo">
+                  <div class="rule-visual-caption">ปุ่ม <strong>ผ่าน (ลุ้นต่อ)</strong> ในจังหวะน็อคชนะ</div>
+                  <div class="demo-btn-row">
+                    <span class="demo-pill demo-gold">ถก! (+10 ฿)</span>
+                    <span class="demo-pill demo-sec">เก็บ (เล่นต่อ)</span>
+                    <span class="demo-pill demo-sec">ผ่าน (ลุ้นต่อ)</span>
+                  </div>
+                  <div class="rule-visual-note">กด <strong>ผ่าน</strong> ได้ทุกจังหวะน็อค (ทั้งถกและกิน) เพื่อเล่นลุ้นไพ่ขอบ 5× หรือดอกล้วน 4× <em>(ระวัง: ถ้ามีคนอื่นรอกินใบนั้นจะได้สิทธิ์แทน!)</em></div>
+                </div>
+              </div>
+
+              <div class="rule-panel rule-panel-flex rule-panel-score">
+                <h3 id="rules-money-heading">ตารางเงินเดิมพัน (เงินของคุณตอนนี้ 100 ฿)</h3>
+                <div class="rules-money-banner">
+                  <img src="assets/money/note_100.png" alt="" class="rules-money-img">
+                  <img src="assets/money/note_500.png" alt="" class="rules-money-img">
+                  <img src="assets/money/sack.png" alt="" class="rules-money-sack">
+                </div>
+                <div class="score-rule-row">
+                  <span id="rules-tag-court" class="score-tag tag-court">ไพ่ขอบ 5× (+5 ฿)</span>
+                  <span>ใหญ่สุด! (ถก รับทุกคน / กิน รับคนเปิด)</span>
+                </div>
+                <div class="score-rule-row">
+                  <span id="rules-tag-flush" class="score-tag tag-flush">ดอกล้วน 4× (+4 ฿)</span>
+                  <span>สัญลักษณ์เดียวกัน 6 ใบ (ถก ทุกคน / กิน คนเปิด)</span>
+                </div>
+                <div class="score-rule-row">
+                  <span id="rules-tag-tong" class="score-tag tag-tong">โบนัสตอง 3× (+3 ฿)</span>
+                  <span>ได้เงินจากทุกคนทันทีตอนแจก แล้วเล่นต่อ!</span>
+                </div>
+                <div class="score-rule-row">
+                  <span id="rules-tag-thok" class="score-tag tag-thok">ถก 2× (+2 ฿)</span>
+                  <span>เปิดจั่วเองน็อค 3 คู่ (รับเงินจากทุกคนในวง)</span>
+                </div>
+                <div class="score-rule-row">
+                  <span id="rules-tag-kin" class="score-tag tag-kin">กิน 1× (+1 ฿)</span>
+                  <span>น็อคจากใบที่อีกฝ่ายเปิดจั่ว (รับจากคนเปิด)</span>
+                </div>
+                <div class="rule-money-footnote">
+                  &bull; บอทสุ่มทุน <strong>70–100%</strong> ของเงินตั้งต้นเรา — บอทหมดตัว (<strong>0 ฿</strong>) สลับคนใหม่แทน<br>
+                  &bull; เงินเราหมด (<strong>0 ฿</strong>) ยืมทุน <strong>+100 ฿</strong> ไม่มีดอกเบี้ย หักคืนอัตโนมัติตอนชนะ
+                </div>
+              </div>
+            </div>
+          </div>
+
         </div>
 
         <div class="rules-screen-footer">
-          <button type="button" id="btn-rules-back" class="btn btn-secondary btn-large">&larr; เปลี่ยนสำรับ / เรทเงิน</button>
-          <button type="button" id="btn-start-game" class="btn btn-gold btn-xl pulse-btn">เข้าใจแล้ว เริ่มเล่นเกม!</button>
+          <button type="button" id="btn-rules-back" class="btn btn-secondary">&larr; เปลี่ยนสำรับ / เรท</button>
+          <div class="rules-pager-controls">
+            <button type="button" id="btn-rules-prev" class="btn btn-secondary">&lsaquo; หน้าก่อน</button>
+            <span id="rules-page-indicator" class="rules-page-indicator">หน้า 1 / 4</span>
+            <button type="button" id="btn-rules-next" class="btn btn-emerald">หน้าถัดไป &rsaquo;</button>
+          </div>
+          <button type="button" id="btn-start-game" class="btn btn-gold btn-large pulse-btn">พร้อมแล้ว เริ่มเล่นเกม! &rarr;</button>
         </div>
       </div>
 
@@ -906,7 +1104,7 @@
     </div>
   </div>
 
-  <script src="game.js?v=323"></script></script></script></script>
+  <script src="game.js?v=324"></script></script></script></script>
   <!-- Online multiplayer paused for now: <script src="multiplayer.js?v=306"></script> -->
 </body>
 </html>

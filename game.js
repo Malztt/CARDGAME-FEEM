@@ -136,8 +136,18 @@
     dom.btnToRules = $('btn-to-rules');
     dom.rulesSelectionSummary = $('rules-selection-summary');
     dom.rulesMoneyHeading = $('rules-money-heading');
+    dom.rulesTagCourt = $('rules-tag-court');
+    dom.rulesTagFlush = $('rules-tag-flush');
+    dom.rulesTagTong = $('rules-tag-tong');
     dom.rulesTagThok = $('rules-tag-thok');
     dom.rulesTagKin = $('rules-tag-kin');
+    dom.rulesP2Court = $('rules-p2-court');
+    dom.rulesP2Flush = $('rules-p2-flush');
+    dom.rulesP2ThokKin = $('rules-p2-thokkin');
+    dom.rulesP2Tong = $('rules-p2-tong');
+    dom.btnRulesPrev = $('btn-rules-prev');
+    dom.btnRulesNext = $('btn-rules-next');
+    dom.rulesPageIndicator = $('rules-page-indicator');
     dom.btnRulesBack = $('btn-rules-back');
     dom.btnStartGame = $('btn-start-game');
 
@@ -1481,9 +1491,82 @@
     dom.rulesSelectionSummary.textContent = deckLabel + ' \u2022 ' + botLabel + ' \u2022 ' + modeLabel + ' \u2022 ' + rate.label;
 
     if (dom.rulesMoneyHeading) {
-      dom.rulesMoneyHeading.textContent = '4. การจ่ายเงินเดิมพัน (เงินของคุณตอนนี้ ' + state.playerScore + ' ฿)';
-      dom.rulesTagThok.textContent = 'ถก (+' + rate.thok + ' / -' + rate.thok + ' ฿)';
-      dom.rulesTagKin.textContent = 'กิน (+' + rate.kin + ' / -' + rate.kin + ' ฿)';
+      dom.rulesMoneyHeading.textContent = 'ตารางเงินเดิมพัน (เงินของคุณตอนนี้ ' + state.playerScore + ' ฿)';
+      if (dom.rulesTagCourt) { dom.rulesTagCourt.textContent = 'ไพ่ขอบ 5× (+' + rate.court + ' ฿)'; }
+      if (dom.rulesTagFlush) { dom.rulesTagFlush.textContent = 'ดอกล้วน 4× (+' + rate.flush + ' ฿)'; }
+      if (dom.rulesTagTong) { dom.rulesTagTong.textContent = 'โบนัสตอง 3× (+' + rate.tong + ' ฿)'; }
+      dom.rulesTagThok.textContent = 'ถก 2× (+' + rate.thok + ' ฿)';
+      dom.rulesTagKin.textContent = 'กิน 1× (+' + rate.kin + ' ฿)';
+    }
+    if (dom.rulesP2Court) { dom.rulesP2Court.textContent = '5 เท่า (+' + rate.court + ' ฿)'; }
+    if (dom.rulesP2Flush) { dom.rulesP2Flush.textContent = '4 เท่า (+' + rate.flush + ' ฿)'; }
+    if (dom.rulesP2ThokKin) { dom.rulesP2ThokKin.textContent = 'ถก 2× (+' + rate.thok + ' ฿) / กิน 1× (+' + rate.kin + ' ฿)'; }
+    if (dom.rulesP2Tong) { dom.rulesP2Tong.textContent = 'โบนัส 3× (+' + rate.tong + ' ฿/คน)'; }
+  }
+
+  var currentRulesPage = 1;
+  var TOTAL_RULES_PAGES = 4;
+
+  function parseRuleCardToken(token) {
+    if (token === 'BACK') { return { back: true }; }
+    var parts = token.split(':');
+    var code = parts[0];
+    var flag = parts[1] || '';
+    var suit = code.charAt(code.length - 1);
+    var rankStr = code.slice(0, code.length - 1);
+    var rankMap = { A: 1, '1': 1, J: 11, Q: 12, K: 13 };
+    var rank = rankMap[rankStr] || parseInt(rankStr, 10) || 1;
+    return { back: false, card: { rank: rank, suit: suit }, flag: flag };
+  }
+
+  function populateRulesVisuals() {
+    var containers = document.querySelectorAll('#rules-screen [data-rule-cards]');
+    var i, j;
+    for (i = 0; i < containers.length; i++) {
+      var box = containers[i];
+      var tokens = (box.getAttribute('data-rule-cards') || '').split(',');
+      box.innerHTML = '';
+      for (j = 0; j < tokens.length; j++) {
+        var tok = tokens[j].replace(/^\s+|\s+$/g, '');
+        if (!tok) { continue; }
+        var info = parseRuleCardToken(tok);
+        if (info.back) {
+          box.appendChild(createSpriteBackDiv(' card-rule'));
+        } else {
+          var extra = (info.flag === 'joker') ? ' is-joker' : ((info.flag === 'dead') ? ' is-dead' : '');
+          box.appendChild(createSpriteFaceDiv(info.card, ' card-rule', extra));
+        }
+      }
+    }
+  }
+
+  function showRulesPage(pageNum) {
+    var p = parseInt(pageNum, 10) || 1;
+    if (p < 1) { p = 1; }
+    if (p > TOTAL_RULES_PAGES) { p = TOTAL_RULES_PAGES; }
+    currentRulesPage = p;
+    var i;
+    for (i = 1; i <= TOTAL_RULES_PAGES; i++) {
+      var pageEl = $('rules-page-' + i);
+      if (pageEl) {
+        pageEl.className = (i === p) ? 'rules-page' : 'rules-page hidden';
+      }
+    }
+    var tabs = document.querySelectorAll('#rules-tabs-bar .rules-tab-btn');
+    for (i = 0; i < tabs.length; i++) {
+      var tp = parseInt(tabs[i].getAttribute('data-rules-page'), 10);
+      tabs[i].className = 'rules-tab-btn' + (tp === p ? ' active' : '');
+    }
+    if (dom.rulesPageIndicator) {
+      dom.rulesPageIndicator.textContent = 'หน้า ' + p + ' / ' + TOTAL_RULES_PAGES;
+    }
+    if (dom.btnRulesPrev) {
+      dom.btnRulesPrev.disabled = (p <= 1);
+      dom.btnRulesPrev.style.opacity = (p <= 1) ? '0.45' : '1';
+    }
+    if (dom.btnRulesNext) {
+      dom.btnRulesNext.disabled = (p >= TOTAL_RULES_PAGES);
+      dom.btnRulesNext.style.opacity = (p >= TOTAL_RULES_PAGES) ? '0.45' : '1';
     }
   }
 
@@ -1506,6 +1589,8 @@
     sfxSelect();
     state.screen = 'rules';
     syncLobbyUI();
+    populateRulesVisuals();
+    showRulesPage(1);
     dom.titleScreen.className = 'hidden';
     dom.lobbyScreen.className = 'hidden';
     dom.gameScreen.className = 'hidden';
@@ -4327,6 +4412,30 @@
       sfxSelect();
       showLobby();
     };
+    if (dom.btnRulesPrev) {
+      dom.btnRulesPrev.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        showRulesPage(currentRulesPage - 1);
+      };
+    }
+    if (dom.btnRulesNext) {
+      dom.btnRulesNext.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        showRulesPage(currentRulesPage + 1);
+      };
+    }
+    var rulesTabs = document.querySelectorAll('#rules-tabs-bar .rules-tab-btn');
+    for (i = 0; i < rulesTabs.length; i++) {
+      (function (tabBtn) {
+        tabBtn.onclick = function () {
+          unlockAudio();
+          sfxSelect();
+          showRulesPage(parseInt(tabBtn.getAttribute('data-rules-page'), 10) || 1);
+        };
+      })(rulesTabs[i]);
+    }
     dom.btnStartGame.onclick = enterGameFromRules;
 
     // Table actions

@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.2.3 - Update opening tong tiebreak (K>Q>J>10>...>2>A) and highest-payout simultaneous winner priority
+# Version 3.2.4 - Illustrated 4-page visual rules book with live deck card sprites
 
 CACHE:
 index.html
-style.css?v=323
-game.js?v=323
+style.css?v=324
+game.js?v=324
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg
