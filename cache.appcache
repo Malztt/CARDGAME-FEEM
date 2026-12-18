@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.1.6 - Require exact same suit/symbol for 6-card flush (remove same-color-only 6-card win)
+# Version 3.1.7 - Refine result modal font sizes for compact no-overflow layout
 
 CACHE:
 index.html
-style.css?v=316
-game.js?v=316
+style.css?v=317
+game.js?v=317
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg
