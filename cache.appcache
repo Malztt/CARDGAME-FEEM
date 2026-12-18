@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.0.9 - Forbid picking up or winning from another player's Joker (drawn or discarded)
+# Version 3.1.0 - Same-suit flush (ดอกเดียวกันทั้งมือ) 4x payout rule
 
 CACHE:
 index.html
-style.css?v=309
-game.js?v=309
+style.css?v=310
+game.js?v=310
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg

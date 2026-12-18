@@ -4,15 +4,16 @@ var crypto = require('crypto');
 
 var SUITS = ['S', 'H', 'D', 'C'];
 var SUIT_SYMBOL = { S: '\u2660', H: '\u2665', D: '\u2666', C: '\u2663' };
+var SUIT_NAMES_TH = { S: 'โพดำ \u2660', H: 'โพแดง \u2665', D: 'ข้าวหลามตัด \u2666', C: 'ดอกจิก \u2663' };
 var RANK_LABELS = {
   1: 'A', 2: '2', 3: '3', 4: '4', 5: '5',
   6: '6', 7: '7', 8: '8', 9: '9', 10: '10',
   11: 'J', 12: 'Q', 13: 'K'
 };
 var BET_RATES = {
-  low:  { key: 'low',  label: 'กิน 1฿ / ถก 2฿',   kin: 1,  thok: 2,  tong: 3 },
-  mid:  { key: 'mid',  label: 'กิน 5฿ / ถก 10฿',  kin: 5,  thok: 10, tong: 15 },
-  high: { key: 'high', label: 'กิน 20฿ / ถก 40฿', kin: 20, thok: 40, tong: 60 }
+  low:  { key: 'low',  label: 'กิน 1฿ / ถก 2฿',   kin: 1,  thok: 2,  tong: 3,  flush: 4 },
+  mid:  { key: 'mid',  label: 'กิน 5฿ / ถก 10฿',  kin: 5,  thok: 10, tong: 15, flush: 20 },
+  high: { key: 'high', label: 'กิน 20฿ / ถก 40฿', kin: 20, thok: 40, tong: 60, flush: 80 }
 };
 
 function getBetRate(key) {
@@ -141,6 +142,18 @@ function findThreePairs(cards, pairFn, jokerRank, deadRank) {
   return backtrack(0) ? result : null;
 }
 
+function getFlushSuit(cards, jokerRank) {
+  if (!cards || cards.length !== 6) { return null; }
+  var targetSuit = null;
+  var i;
+  for (i = 0; i < 6; i++) {
+    if (isJoker(cards[i], jokerRank)) { continue; }
+    if (targetSuit === null) { targetSuit = cards[i].suit; }
+    else if (cards[i].suit !== targetSuit) { return null; }
+  }
+  return targetSuit || cards[0].suit;
+}
+
 function evaluateWin(cards, jokerRank, deadRank, playerCount) {
   if (!cards || cards.length !== 6) { return null; }
   var i;
@@ -149,6 +162,17 @@ function evaluateWin(cards, jokerRank, deadRank, playerCount) {
   }
 
   var stdPairs = findThreePairs(cards, canPairStandard, jokerRank, deadRank);
+  var flushSuit = getFlushSuit(cards, jokerRank);
+  if (flushSuit) {
+    return {
+      type: 'special_flush',
+      isFlush: true,
+      suit: flushSuit,
+      label: 'ดอกเดียวกันทั้งมือ (' + (SUIT_NAMES_TH[flushSuit] || flushSuit) + ') 4 เท่า!',
+      pairs: stdPairs || null,
+      cards: cards.slice()
+    };
+  }
   if (stdPairs) {
     return { type: 'pairs', label: 'จับคู่ครบ 3 คู่', pairs: stdPairs };
   }
@@ -393,8 +417,9 @@ function finishWinRound(room, winnerSeat, winType, winInfo, feederSeat, descText
   var totalWon = 0;
   var i;
 
+  var isFlushWin = !!(winInfo && winInfo.isFlush);
   if (winType === 'thok' || winType === 'tong') {
-    var perPerson = (winType === 'tong') ? rate.tong : rate.thok;
+    var perPerson = isFlushWin ? rate.flush : ((winType === 'tong') ? rate.tong : rate.thok);
     for (i = 0; i < n; i++) {
       if (i === winnerSeat) { continue; }
       var loser = room.players[i];
@@ -406,14 +431,15 @@ function finishWinRound(room, winnerSeat, winType, winInfo, feederSeat, descText
       payments.push({ seat: i, name: loser.name, delta: -perPerson, paidFromCash: paid, shortfall: shortfall });
     }
   } else {
+    var kinAmt = isFlushWin ? rate.flush : rate.kin;
     var feeder = room.players[feederSeat];
     if (feeder) {
-      var paidKin = Math.min(feeder.cash, rate.kin);
-      var shortKin = rate.kin - paidKin;
+      var paidKin = Math.min(feeder.cash, kinAmt);
+      var shortKin = kinAmt - paidKin;
       feeder.cash -= paidKin;
       feeder.debt += shortKin;
-      totalWon = rate.kin;
-      payments.push({ seat: feederSeat, name: feeder.name, delta: -rate.kin, paidFromCash: paidKin, shortfall: shortKin });
+      totalWon = kinAmt;
+      payments.push({ seat: feederSeat, name: feeder.name, delta: -kinAmt, paidFromCash: paidKin, shortfall: shortKin });
     }
   }
 
