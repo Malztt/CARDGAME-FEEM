@@ -66,8 +66,8 @@
     botHand: [],
     playerDiscard: [], // Right pile (Player discards here)
     botDiscard: [],    // Left pile (Last bot's discard; Player can pick up)
-    playerDiscardedRanks: {}, // Ranks Player has discarded this round (cannot knock on self-discarded ranks)
-    turnKnockBlocked: false,  // True when turn card came from discard pile, self-discarded rank, or player chose to Pass knock
+    playerOrbitBannedRank: null, // Rank Player discarded in the current orbit (cleared when Player's next turn starts!)
+    turnKnockBlocked: false,  // True when turn card came from discard pile or player chose to Pass knock
     drawWinQueue: [],         // Priority-sorted simultaneous win candidates on current drawn card
     drawnCard: null,   // Face-up card currently in center spotlight
     drawnOwner: null,  // 'player' or 'bot'
@@ -837,25 +837,36 @@
 
   function recordDiscardedRank(ownerKey, card) {
     if (!card) { return; }
+    // Rule: Only the rank discarded in THIS orbit (รอบนั้น) is banned until the turn rotates back to this player!
     if (ownerKey === 'player') {
-      state.playerDiscardedRanks[card.rank] = true;
+      state.playerOrbitBannedRank = card.rank;
       return;
     }
     var bIdx = parseBotKeyIndex(ownerKey);
     if (bIdx >= 0 && state.bots[bIdx]) {
-      if (!state.bots[bIdx].discardedRanks) { state.bots[bIdx].discardedRanks = {}; }
-      state.bots[bIdx].discardedRanks[card.rank] = true;
+      state.bots[bIdx].orbitBannedRank = card.rank;
+    }
+  }
+
+  function clearDiscardedRankForTurn(ownerKey) {
+    if (ownerKey === 'player') {
+      state.playerOrbitBannedRank = null;
+      return;
+    }
+    var bIdx = parseBotKeyIndex(ownerKey);
+    if (bIdx >= 0 && state.bots[bIdx]) {
+      state.bots[bIdx].orbitBannedRank = null;
     }
   }
 
   function isSelfDiscardedRank(ownerKey, card) {
     if (!card) { return false; }
     if (ownerKey === 'player') {
-      return !!state.playerDiscardedRanks[card.rank];
+      return state.playerOrbitBannedRank !== null && state.playerOrbitBannedRank === card.rank;
     }
     var bIdx = parseBotKeyIndex(ownerKey);
-    if (bIdx >= 0 && state.bots[bIdx] && state.bots[bIdx].discardedRanks) {
-      return !!state.bots[bIdx].discardedRanks[card.rank];
+    if (bIdx >= 0 && state.bots[bIdx]) {
+      return state.bots[bIdx].orbitBannedRank !== null && state.bots[bIdx].orbitBannedRank === card.rank;
     }
     return false;
   }
@@ -2067,14 +2078,8 @@
     } else {
       dom.playerDiscardSlot.innerHTML = '<div class="empty-slot-label">ลากหรือแตะทิ้งฝั่งนี้</div>';
     }
-    var bannedList = [];
-    var br;
-    for (br = 1; br <= 13; br++) {
-      if (state.playerDiscardedRanks[br]) {
-        bannedList.push(RANK_LABELS[br]);
-      }
-    }
-    dom.playerDiscardCount.textContent = state.playerDiscard.length + ' ใบ' + (bannedList.length > 0 ? (' • ห้ามน็อค: ' + bannedList.join(',')) : '');
+    dom.playerDiscardCount.textContent = state.playerDiscard.length + ' ใบ' +
+      (state.playerOrbitBannedRank !== null ? (' • รอบนี้ห้ามกินเลข ' + RANK_LABELS[state.playerOrbitBannedRank]) : '');
     dom.rightZone.className = 'table-zone' + (canDiscard ? ' can-discard' : (isDiscardPhase ? ' discard-ready' : ''));
     dom.playerDiscardSlot.className = 'pile-slot' + (canDiscard ? ' glow-action' : '');
     dom.playerDiscardHint.className = 'zone-hint' + ((canDiscard || isDiscardPhase) ? '' : ' hidden');
@@ -2836,7 +2841,7 @@
     for (bIdx = 0; bIdx < bc; bIdx++) {
       state.bots[bIdx].hand = [];
       state.bots[bIdx].discard = [];
-      state.bots[bIdx].discardedRanks = {};
+      state.bots[bIdx].orbitBannedRank = null;
       state.bots[bIdx].speech = '';
       if (state.bots[bIdx].score <= 0) {
         var oldName = state.bots[bIdx].name;
@@ -2872,7 +2877,7 @@
     state.playerHand = [];
     state.manualPairs = [];
     state.playerDiscard = [];
-    state.playerDiscardedRanks = {};
+    state.playerOrbitBannedRank = null;
     state.turnKnockBlocked = false;
     state.drawWinQueue = [];
     state.botHand = state.bots[0].hand;
@@ -3149,9 +3154,9 @@
           if (rawPl) {
             if (isDrawer) {
               state.turnKnockBlocked = true;
-              showDragToast('ห้ามถก ' + cardText(flipped) + ' (คุณเคยทิ้งเลข ' + RANK_LABELS[flipped.rank] + ' ไปแล้ว!)', 'error');
+              showDragToast('ห้ามถก ' + cardText(flipped) + ' (เพิ่งทิ้งเลข ' + RANK_LABELS[flipped.rank] + ' ในรอบนี้!)', 'error');
             } else {
-              showDragToast('ห้ามกิน ' + cardText(flipped) + ' (คุณเคยทิ้งเลข ' + RANK_LABELS[flipped.rank] + ' ไปแล้ว!)', 'error');
+              showDragToast('ห้ามกิน ' + cardText(flipped) + ' (คุณเพิ่งทิ้งเลข ' + RANK_LABELS[flipped.rank] + ' ในรอบนี้!)', 'error');
             }
           }
         }
@@ -3255,6 +3260,7 @@
     state.drawnOwner = null;
     state.lastAcquireSource = null;
     state.turnKnockBlocked = false;
+    clearDiscardedRankForTurn('player'); // New orbit starts -> previous orbit's discarded rank is now allowed again!
     state.drawnCardHidden = false;
     state.selectedIndex = -1;
     state.newlyAddedId = null;
@@ -3670,6 +3676,7 @@
     state.activeBotIdx = idx;
     var bot = state.bots[idx];
     if (!bot) { return; }
+    clearDiscardedRankForTurn('bot_' + idx); // New orbit starts for this bot -> clear previous orbit's discarded rank!
 
     var leftPile = (idx === 0) ? state.playerDiscard : state.bots[idx - 1].discard;
     var feederKey = (idx === 0) ? 'player' : ('bot_' + (idx - 1));
