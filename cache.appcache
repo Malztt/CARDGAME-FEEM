@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.3.6 - Show Joker/Dead top badges and round Joker label on Result Modal cards
+# Version 3.3.7 - Smarter Normal Mode bot risk-taking (scaled for 1v1 vs 3-4 player)
 
 CACHE:
 index.html
-style.css?v=336
-game.js?v=336
+style.css?v=337
+game.js?v=337
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg

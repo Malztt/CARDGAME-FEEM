@@ -803,10 +803,14 @@
         }
       }
       var isNormalMode = (state.settings.mode === 'normal');
-      if (courtReady >= 5) { score += isNormalMode ? 240 : 120; }
-      else if (courtReady >= 4) { score += isNormalMode ? 85 : 55; }
-      if (maxSuitReady >= 5) { score += isNormalMode ? 200 : 100; }
-      else if (maxSuitReady >= 4) { score += isNormalMode ? 70 : 45; }
+      var earlyDeck = (state.deck.length >= 12);
+      if (courtReady >= 5) { score += isNormalMode ? 260 : 120; }
+      else if (courtReady >= 4) { score += isNormalMode ? 100 : 55; }
+      else if (isNormalMode && earlyDeck && courtReady === 3 && bestPairs.length < 2) { score += 26; }
+
+      if (maxSuitReady >= 5) { score += isNormalMode ? 220 : 100; }
+      else if (maxSuitReady >= 4) { score += isNormalMode ? 85 : 45; }
+      else if (isNormalMode && earlyDeck && maxSuitReady === 3 && bestPairs.length < 2) { score += 22; }
     }
 
     score += outs * 5;
@@ -814,14 +818,19 @@
   }
 
   function shouldBotPassForJackpot(bot, flipped, winInfo, isDrawer) {
-    // Only in Normal Mode: Bots sometimes Pass on ordinary 1x/2x wins to chase 5x Court or 4x Flush!
+    // Only in Normal Mode: Bots sometimes Pass on ordinary 1x/2x wins to chase 5x Court, 4x Flush, or 2x Thok!
     if (state.settings.mode !== 'normal') { return null; }
     if (!bot || !winInfo || winInfo.isCourtWin || winInfo.isFlush) { return null; }
-    if (state.deck.length < 6) { return null; }
+
+    var bc = getBotCount();
+    var isMulti = (bc >= 2);
+    var deckLeft = state.deck.length;
+    var minDeckCutoff = isMulti ? 8 : 10;
+    if (deckLeft < minDeckCutoff) { return null; }
 
     var jr = state.jokerRank;
     var dr = state.deadRank;
-    var minCourtRank = (getBotCount() >= 3) ? 10 : 11;
+    var minCourtRank = (bc >= 3) ? 10 : 11;
     var checkCards = isDrawer ? bot.hand.concat([flipped]) : bot.hand;
     var deadCnt = 0;
     var jokerCnt = 0;
@@ -842,19 +851,45 @@
     var maxSuitReady = Math.max(suitCnt.S, suitCnt.H, suitCnt.D, suitCnt.C) + jokerCnt;
 
     // 1. Chase 5x Court (ไพ่ขอบ 5 เท่า)
-    if (!isDrawer && courtReady >= 4 && Math.random() < 0.55) {
-      return { pass: true, reason: 'ไพ่ขอบ 5 เท่า' };
-    }
-    if (isDrawer && courtReady >= 5 && Math.random() < 0.45) {
-      return { pass: true, reason: 'ไพ่ขอบ 5 เท่า' };
+    if (!isDrawer) {
+      if (courtReady >= 5 && Math.random() < (isMulti ? 0.85 : 0.80)) {
+        return { pass: true, reason: 'ไพ่ขอบ 5 เท่า' };
+      }
+      if (courtReady === 4 && deckLeft >= (isMulti ? 12 : 16) && Math.random() < (isMulti ? 0.70 : 0.60)) {
+        return { pass: true, reason: 'ไพ่ขอบ 5 เท่า' };
+      }
+    } else {
+      if (courtReady >= 5 && Math.random() < (isMulti ? 0.40 : 0.45)) {
+        return { pass: true, reason: 'ไพ่ขอบ 5 เท่า' };
+      }
     }
 
     // 2. Chase 4x Flush (ดอกล้วน 4 เท่า)
-    if (!isDrawer && maxSuitReady >= 4 && Math.random() < 0.45) {
-      return { pass: true, reason: 'ดอกล้วน 4 เท่า' };
+    if (!isDrawer) {
+      if (maxSuitReady >= 5 && Math.random() < (isMulti ? 0.80 : 0.75)) {
+        return { pass: true, reason: 'ดอกล้วน 4 เท่า' };
+      }
+      if (maxSuitReady === 4 && deckLeft >= (isMulti ? 12 : 16) && Math.random() < (isMulti ? 0.62 : 0.52)) {
+        return { pass: true, reason: 'ดอกล้วน 4 เท่า' };
+      }
+    } else {
+      if (maxSuitReady >= 5 && Math.random() < (isMulti ? 0.32 : 0.38)) {
+        return { pass: true, reason: 'ดอกล้วน 4 เท่า' };
+      }
     }
-    if (isDrawer && maxSuitReady >= 5 && Math.random() < 0.35) {
-      return { pass: true, reason: 'ดอกล้วน 4 เท่า' };
+
+    // 3. Pass ordinary 1x Kin early in the round to chase 2x Thok (especially lucrative in 3-4 player!)
+    if (!isDrawer) {
+      if (isMulti && deckLeft >= 14) {
+        var thokPassChance = (jokerCnt > 0) ? 0.55 : 0.40;
+        if (Math.random() < thokPassChance) {
+          return { pass: true, reason: 'ถก 2 เท่า' };
+        }
+      } else if (!isMulti && deckLeft >= 24 && jokerCnt > 0) {
+        if (Math.random() < 0.25) {
+          return { pass: true, reason: 'ถก 2 เท่า' };
+        }
+      }
     }
 
     return null;
