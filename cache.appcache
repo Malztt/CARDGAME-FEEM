@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.1.9 - Ban knocking from discard pile and self-discarded ranks
+# Version 3.2.0 - Add Pass option on all win prompts (thok, kin, opening tong) to chase bigger payouts
 
 CACHE:
 index.html
-style.css?v=319
-game.js?v=319
+style.css?v=320
+game.js?v=320
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg

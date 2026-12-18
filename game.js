@@ -67,7 +67,8 @@
     playerDiscard: [], // Right pile (Player discards here)
     botDiscard: [],    // Left pile (Last bot's discard; Player can pick up)
     playerDiscardedRanks: {}, // Ranks Player has discarded this round (cannot knock on self-discarded ranks)
-    turnKnockBlocked: false,  // True when turn card came from discard pile or self-discarded rank
+    turnKnockBlocked: false,  // True when turn card came from discard pile, self-discarded rank, or player chose to Pass knock
+    pendingTong: null,        // Holds opening ตอง check when Player has option to claim ตอง or Pass
     drawnCard: null,   // Face-up card currently in center spotlight
     drawnOwner: null,  // 'player' or 'bot'
     lastAcquireSource: null, // 'draw' | 'pick'
@@ -1689,27 +1690,17 @@
 
   function checkAutoKnockAfterPair() {
     if (state.busy || state.playerHand.length !== 6) { return; }
-    // Rule: Cannot knock if card came from a discard pile OR is a self-discarded rank!
+    // Rule: Cannot knock if card came from a discard pile, self-discarded rank, or player chose to Pass!
     if (state.turnKnockBlocked || state.lastAcquireSource === 'pick') { return; }
     sanitizeManualPairs();
     var winInfo = evaluateWin(state.playerHand);
     if (!winInfo) { return; }
 
-    // Safety net: never leave a legal winning 6-card hand stuck in PLAYER_DISCARD!
-    if (state.phase === 'PLAYER_DISCARD') {
-      if (state.lastAcquireSource !== 'draw') { return; }
+    // Offer knock button (never force-knock so player can always choose "ผ่าน" to chase bigger payouts!)
+    if (state.phase === 'PLAYER_DISCARD' && state.lastAcquireSource === 'draw') {
       state.phase = 'PLAYER_CAN_THOK';
+      setStatus('ไพ่ครบ ' + winInfo.label + '! กด "ถก!" หรือ "ผ่าน (เล่นต่อ)" เพื่อลุ้นเงินที่มากกว่า', true);
       renderActionButtons();
-    }
-
-    // If the player manually paired ALL 6 cards (3 complete V-pairs), finish the round smoothly!
-    if (state.manualPairs.length === 3 && state.phase === 'PLAYER_CAN_THOK') {
-      setStatus('จับคู่ครบ 3 คู่แล้ว! ถก! น็อคชนะ!', true);
-      schedule(function () {
-        if (state.phase === 'PLAYER_CAN_THOK') {
-          onPlayerKnockThok();
-        }
-      }, 420);
     }
   }
 
@@ -2598,36 +2589,51 @@
 
   function renderActionButtons() {
     var rate = getBetRate();
+    var showTong = (!state.busy && state.phase === 'PLAYER_CAN_TONG' && !!state.pendingTong);
     var showThok = (!state.busy && state.phase === 'PLAYER_CAN_THOK');
-    var showKin = (!state.busy && (state.phase === 'PLAYER_CAN_KNOCK_PICK' || state.phase === 'PLAYER_CAN_STEAL_KIN'));
-    var showPassKin = (!state.busy && state.phase === 'PLAYER_CAN_STEAL_KIN');
-    var isWinPrompt = (showThok || showKin);
-    var showKeepDiscardDrawn = (!state.busy && !!state.drawnCard && state.phase === 'PLAYER_DECIDE_DRAWN');
+    var showKin = (!state.busy && state.phase === 'PLAYER_CAN_STEAL_KIN');
+    var showThokDrawnPass = (showThok && !!state.drawnCard);
+    var showPassBtn = (!state.busy && (state.phase === 'PLAYER_CAN_STEAL_KIN' || state.phase === 'PLAYER_CAN_TONG' || (state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard)));
+    var isWinPrompt = (showTong || showThok || showKin);
+    var showKeepDiscardDrawn = (!state.busy && !!state.drawnCard && (state.phase === 'PLAYER_DECIDE_DRAWN' || showThokDrawnPass));
 
     var bcThok = getBotCount();
     var previewWin = null;
     if (showThok) {
       previewWin = evaluateWin(state.drawnCard ? state.playerHand.concat([state.drawnCard]) : state.playerHand);
     } else if (showKin) {
-      previewWin = evaluateWin((state.phase === 'PLAYER_CAN_STEAL_KIN' && state.drawnCard) ? state.playerHand.concat([state.drawnCard]) : state.playerHand);
+      previewWin = evaluateWin(state.drawnCard ? state.playerHand.concat([state.drawnCard]) : state.playerHand);
     }
     var isPreviewFlush = !!(previewWin && previewWin.isFlush);
     var thokPayout = (isPreviewFlush ? rate.flush : rate.thok) * bcThok;
     var kinPayout = isPreviewFlush ? rate.flush : rate.kin;
-    dom.btnKnockThok.textContent = (isPreviewFlush ? 'ถก! ดอกล้วน (+' : 'ถก! น็อคชนะ (+') + thokPayout + ' ฿)';
-    dom.btnKnockKin.textContent = (isPreviewFlush ? 'กิน! ดอกล้วน (+' : 'กิน! น็อคชนะ (+') + kinPayout + ' ฿)';
-    dom.btnKnockThok.className = 'btn btn-gold pulse-btn' + (showThok ? '' : ' hidden');
+    var tongPayout = rate.tong * bcThok;
+
+    if (showTong) {
+      dom.btnKnockThok.textContent = 'น็อคตอง! (+' + tongPayout + ' ฿)';
+    } else {
+      dom.btnKnockThok.textContent = (isPreviewFlush ? 'ถก! ดอกล้วน (+' : 'ถก! (+') + thokPayout + ' ฿)';
+    }
+    dom.btnKnockKin.textContent = (isPreviewFlush ? 'กิน! ดอกล้วน (+' : 'กิน! (+') + kinPayout + ' ฿)';
+    dom.btnPassKin.textContent = (state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard) ? 'ผ่าน (ทิ้งเล่นต่อ)' : 'ผ่าน (ลุ้นต่อ)';
+
+    dom.btnKnockThok.className = 'btn btn-gold pulse-btn' + ((showThok || showTong) ? '' : ' hidden');
     dom.btnKnockKin.className = 'btn btn-emerald pulse-btn' + (showKin ? '' : ' hidden');
-    dom.btnPassKin.className = 'btn btn-secondary' + (showPassKin ? '' : ' hidden');
-    dom.btnKeepDrawn.className = 'btn btn-emerald' + (showKeepDiscardDrawn ? '' : ' hidden');
+    dom.btnPassKin.className = 'btn btn-secondary' + (showPassBtn ? '' : ' hidden');
+    dom.btnKeepDrawn.className = 'btn ' + (showThokDrawnPass ? 'btn-secondary' : 'btn-emerald') + (showKeepDiscardDrawn ? '' : ' hidden');
     dom.btnDiscardDrawn.className = 'btn btn-danger' + (showKeepDiscardDrawn ? '' : ' hidden');
 
     if (showKeepDiscardDrawn && state.drawnCard) {
-      dom.btnKeepDrawn.textContent = 'เก็บ ' + cardText(state.drawnCard) + ' เข้ามือ';
-      dom.btnDiscardDrawn.textContent = 'ทิ้ง ' + cardText(state.drawnCard) + ' เลย';
+      if (showThokDrawnPass) {
+        dom.btnKeepDrawn.textContent = 'เก็บ (เล่นต่อ)';
+        dom.btnDiscardDrawn.textContent = 'ผ่าน / ทิ้งเลย';
+      } else {
+        dom.btnKeepDrawn.textContent = 'เก็บ ' + cardText(state.drawnCard) + ' เข้ามือ';
+        dom.btnDiscardDrawn.textContent = 'ทิ้ง ' + cardText(state.drawnCard) + ' เลย';
+      }
     }
 
-    var showDiscardBtn = (!state.busy && state.selectedIndex !== -1 && (state.phase === 'PLAYER_DISCARD' || state.phase === 'PLAYER_CAN_KNOCK_PICK' || (state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard)));
+    var showDiscardBtn = (!state.busy && state.selectedIndex !== -1 && (state.phase === 'PLAYER_DISCARD' || (state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard)));
     dom.btnDiscardSelected.className = 'btn btn-danger' + (showDiscardBtn ? '' : ' hidden');
     if (showDiscardBtn && state.playerHand[state.selectedIndex]) {
       dom.btnDiscardSelected.textContent = 'ทิ้ง ' + cardText(state.playerHand[state.selectedIndex]) + ' ลงกองขวา';
@@ -2775,6 +2781,7 @@
     state.playerDiscard = [];
     state.playerDiscardedRanks = {};
     state.turnKnockBlocked = false;
+    state.pendingTong = null;
     state.botHand = state.bots[0].hand;
     state.botDiscard = state.bots[bc - 1].discard;
     state.activeBotIdx = 0;
@@ -2886,9 +2893,18 @@
       }, function () {
         state.busy = false;
         // Rule: Opening 3-of-a-kind (ตอง) on the deal wins 3x from everyone! (Compare rank strength if multiple)
+        // If Player holds the strongest ตอง, let Player choose to claim ตอง OR Pass to chase bigger payouts!
         var tongCheck = checkOpeningTong();
         if (tongCheck) {
           var tw = tongCheck.winner;
+          if (tw.key === 'player') {
+            state.pendingTong = tongCheck;
+            state.phase = 'PLAYER_CAN_TONG';
+            setStatus('คุณเปิดไพ่ตอนแจกได้ ' + tw.tong.label + '! กด "น็อคตอง!" (+' + (getBetRate().tong * bc) + ' ฿) หรือ "ผ่าน (ลุ้นต่อ)"', true);
+            sfxAlert();
+            renderAll();
+            return;
+          }
           var descTong = tw.name + ' เปิดไพ่ตอนแจกได้ ' + tw.tong.label + '!';
           if (tongCheck.all.length > 1) {
             var others = [];
@@ -2906,22 +2922,27 @@
           }, 950);
           return;
         }
-        if (state.nextStarter === 'player') {
-          enterPlayerChoosePhase(true);
-        } else {
-          var starterIdx = 0;
-          if (state.nextStarter === 'bot_1' && bc >= 2) { starterIdx = 1; }
-          else if (state.nextStarter === 'bot_2' && bc >= 3) { starterIdx = 2; }
-          state.phase = 'BOT_TURN';
-          state.activeBotIdx = starterIdx;
-          var starterBot = state.bots[starterIdx];
-          setSingleBotSpeech(starterIdx, starterBot.name + ' ชนะตาที่แล้ว ขอเริ่มก่อน!');
-          setStatus('ตาที่ ' + state.roundNum + ': ' + starterBot.name + ' เริ่มเล่นก่อน (ผู้ชนะตาที่แล้ว)...', false);
-          renderAll();
-          schedule(function () { runBotTurn(starterIdx); }, 1050);
-        }
+        startRoundFirstTurn();
       });
     }, 5 * stepDelay * 2 + 180);
+  }
+
+  function startRoundFirstTurn() {
+    var bc = getBotCount();
+    if (state.nextStarter === 'player') {
+      enterPlayerChoosePhase(true);
+    } else {
+      var starterIdx = 0;
+      if (state.nextStarter === 'bot_1' && bc >= 2) { starterIdx = 1; }
+      else if (state.nextStarter === 'bot_2' && bc >= 3) { starterIdx = 2; }
+      state.phase = 'BOT_TURN';
+      state.activeBotIdx = starterIdx;
+      var starterBot = state.bots[starterIdx];
+      setSingleBotSpeech(starterIdx, starterBot.name + ' ชนะตาที่แล้ว ขอเริ่มก่อน!');
+      setStatus('ตาที่ ' + state.roundNum + ': ' + starterBot.name + ' เริ่มเล่นก่อน (ผู้ชนะตาที่แล้ว)...', false);
+      renderAll();
+      schedule(function () { runBotTurn(starterIdx); }, 1050);
+    }
   }
 
   function enterPlayerChoosePhase(isRoundStart) {
@@ -3112,41 +3133,38 @@
     });
   }
 
-  function onKeepDrawnCard(overrideFromRect, pairWithCardId) {
+  function onKeepDrawnCard(overrideFromRect, pairWithCardId, passKnock) {
     if (state.busy || !state.drawnCard) { return; }
     if (state.phase !== 'PLAYER_DECIDE_DRAWN' && state.phase !== 'PLAYER_CAN_THOK') { return; }
     unlockAudio();
     sfxCard();
-    var wasThok = (state.phase === 'PLAYER_CAN_THOK');
+    var wasThok = (state.phase === 'PLAYER_CAN_THOK' && !passKnock);
+    if (passKnock) {
+      state.turnKnockBlocked = true;
+    }
     state.busy = true;
     var kept = state.drawnCard;
     flySpotlightToPlayerHand(kept, function () {
       state.busy = false;
-      var thokWin = wasThok ? evaluateWin(state.playerHand) : null;
+      var thokWin = (wasThok && !state.turnKnockBlocked) ? evaluateWin(state.playerHand) : null;
       if (thokWin) {
         state.phase = 'PLAYER_CAN_THOK';
         if (pairWithCardId) {
           pairTwoCardsInHand(kept.id, pairWithCardId);
-          // If dragging the winning card onto a partner completed 3 pairs, checkAutoKnockAfterPair already scheduled knock!
-          if (state.manualPairs.length === 3) {
-            return;
-          }
         }
-        setStatus('เก็บ ' + cardText(kept) + ' เข้ามือแล้ว (' + thokWin.label + ') — กด "ถก! (+' + getBetRate().thok + ' ฿)" เพื่อน็อคชนะ!', true);
+        setStatus('เก็บ ' + cardText(kept) + ' เข้ามือแล้ว (' + thokWin.label + ') — กด "ถก!" เพื่อน็อค หรือ "ผ่าน (ทิ้งเล่นต่อ)" เพื่อลุ้นเพิ่ม', true);
         renderAll();
-        // If player dragged a winning card directly into hand, auto-knock smoothly after showing it in hand
-        if (overrideFromRect) {
-          schedule(function () {
-            if (state.phase === 'PLAYER_CAN_THOK') { onPlayerKnockThok(); }
-          }, 420);
-        }
         return;
       }
       state.phase = 'PLAYER_DISCARD';
       if (pairWithCardId) {
         pairTwoCardsInHand(kept.id, pairWithCardId);
       }
-      setStatus('เก็บ ' + cardText(kept) + ' เข้ามือแล้ว — แตะหรือลากไพ่ 1 ใบไปทิ้งลงกองขวา', false);
+      if (passKnock) {
+        setStatus('ผ่านการน็อคแล้ว — เก็บ ' + cardText(kept) + ' เข้ามือ แตะหรือลากไพ่ 1 ใบไปทิ้งเพื่อเล่นต่อ', false);
+      } else {
+        setStatus('เก็บ ' + cardText(kept) + ' เข้ามือแล้ว — แตะหรือลากไพ่ 1 ใบไปทิ้งลงกองขวา', false);
+      }
       renderAll();
     }, overrideFromRect);
   }
@@ -3278,8 +3296,26 @@
   }
 
   function onPlayerKnockThok() {
-    if (state.busy || state.phase !== 'PLAYER_CAN_THOK' || state.turnKnockBlocked) { return; }
+    if (state.busy) { return; }
     unlockAudio();
+    // Claim opening ตอง!
+    if (state.phase === 'PLAYER_CAN_TONG' && state.pendingTong) {
+      var tc = state.pendingTong;
+      state.pendingTong = null;
+      var tw = tc.winner;
+      var descTong = tw.name + ' เปิดไพ่ตอนแจกได้ ' + tw.tong.label + '!';
+      if (tc.all.length > 1) {
+        var others = [];
+        var ti;
+        for (ti = 1; ti < tc.all.length; ti++) {
+          others.push(tc.all[ti].name + ' (' + tc.all[ti].tong.label + ')');
+        }
+        descTong += ' ใหญ่กว่า ' + others.join(', ');
+      }
+      endRoundWin('player', 'tong', tw.tong, descTong, null);
+      return;
+    }
+    if (state.phase !== 'PLAYER_CAN_THOK' || state.turnKnockBlocked) { return; }
     if (state.drawnCard) {
       var winningCard = state.drawnCard;
       if (isSelfDiscardedRank('player', winningCard)) { return; }
@@ -3319,9 +3355,42 @@
   }
 
   function onPlayerPassKin() {
-    if (state.busy || state.phase !== 'PLAYER_CAN_STEAL_KIN') { return; }
+    if (state.busy) { return; }
     unlockAudio();
     sfxSelect();
+
+    // Case 1: Player chooses to Pass on opening ตอง (3x) to keep playing for bigger payouts!
+    if (state.phase === 'PLAYER_CAN_TONG' && state.pendingTong) {
+      var tc = state.pendingTong;
+      state.pendingTong = null;
+      if (tc.all.length > 1) {
+        // Another bot also had opening ตอง — that bot claims it!
+        var nextBotTong = tc.all[1];
+        var descOther = nextBotTong.name + ' เปิดไพ่ตอนแจกได้ ' + nextBotTong.tong.label + '! (คุณผ่านตอง)';
+        setStatus(descOther + ' รับ ' + getBetRate().tong + ' ฿ จากทุกคน!', true);
+        sfxAlert();
+        renderAll();
+        schedule(function () {
+          endRoundWin(nextBotTong.key, 'tong', nextBotTong.tong, descOther, null);
+        }, 900);
+        return;
+      }
+      showDragToast('ผ่านตองแล้ว! ลุยต่อลุ้นเงินที่มากกว่า!', 'ok');
+      startRoundFirstTurn();
+      return;
+    }
+
+    // Case 2: Player chooses to Pass on in-hand ถก (6 cards already in hand) -> discard 1 card to continue!
+    if (state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard) {
+      state.turnKnockBlocked = true;
+      state.phase = 'PLAYER_DISCARD';
+      setStatus('ผ่านการน็อคแล้ว — แตะหรือลากไพ่ 1 ใบไปทิ้งลงกองขวาเพื่อเล่นต่อ', false);
+      renderAll();
+      return;
+    }
+
+    // Case 3: Player chooses to Pass on กิน from opponent's drawn card!
+    if (state.phase !== 'PLAYER_CAN_STEAL_KIN') { return; }
     var drawerIdx = state.drawnBotIdx || 0;
     var flipped = state.drawnCard;
     state.phase = 'BOT_TURN';
@@ -4169,7 +4238,8 @@
     dom.btnKnockKin.onclick = onPlayerKnockKin;
     dom.btnPassKin.onclick = onPlayerPassKin;
     dom.btnKeepDrawn.onclick = function () {
-      onKeepDrawnCard(null, null);
+      var passKnock = (state.phase === 'PLAYER_CAN_THOK');
+      onKeepDrawnCard(null, null, passKnock);
     };
     dom.btnDiscardDrawn.onclick = function () {
       onDiscardDrawnCard(null);
