@@ -3944,7 +3944,7 @@
     }, 650);
   }
 
-  /* ---------------- RESPONSIVE 1024x768 STAGE SCALER (iPAD + iPHONE SAFE-AREA) ---------------- */
+  /* ---------------- RESPONSIVE STAGE SCALER (iPAD 1024x768 + FULL-WIDTH WIDESCREEN MOBILE) ---------------- */
   function fitStage() {
     var vv = window.visualViewport;
     var vw = (vv && vv.width) ? vv.width : (window.innerWidth || document.documentElement.clientWidth || 1024);
@@ -3963,14 +3963,27 @@
     var safeW = Math.max(240, vw - padLeft - padRight);
     var safeH = Math.max(200, vh - padTop - padBottom);
 
-    var scale = Math.min(safeW / 1024, safeH / 768);
-    var offsetX = Math.floor(padLeft + (safeW - 1024 * scale) / 2);
-    var offsetY = Math.floor(padTop + (safeH - 768 * scale) / 2);
+    // On widescreen phones/screens (wider than 4:3), expand logical stage width so UI fills 100% width!
+    var stageW = 1024;
+    var stageH = 768;
+    var scale;
+    if (safeW / safeH > 1024 / 768) {
+      scale = safeH / stageH;
+      stageW = Math.min(1760, Math.max(1024, Math.round(safeW / scale)));
+    } else {
+      scale = Math.min(safeW / stageW, safeH / stageH);
+    }
 
+    var offsetX = Math.floor(padLeft + (safeW - stageW * scale) / 2);
+    var offsetY = Math.floor(padTop + (safeH - stageH * scale) / 2);
+
+    state.stageWidth = stageW;
     state.stageScale = scale;
     state.stageOffsetX = offsetX;
     state.stageOffsetY = offsetY;
 
+    dom.stage.style.width = stageW + 'px';
+    dom.stage.className = (stageW >= 1180) ? 'widescreen-stage' : '';
     var transformVal = 'translate3d(' + offsetX + 'px, ' + offsetY + 'px, 0) scale(' + scale + ')';
     dom.stage.style.webkitTransform = transformVal;
     dom.stage.style.transform = transformVal;

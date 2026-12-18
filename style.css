@@ -2205,7 +2205,7 @@ html, body {
   position: absolute;
   top: 0;
   left: 0;
-  width: 1024px;
+  width: 100%;
   height: 768px;
   pointer-events: none;
   z-index: 80;
@@ -2518,7 +2518,7 @@ html, body {
   position: absolute;
   top: 0;
   left: 0;
-  width: 1024px;
+  width: 100%;
   height: 768px;
   padding: 20px 30px;
   display: -webkit-flex;
@@ -2857,7 +2857,7 @@ html, body {
   position: absolute;
   top: 0;
   left: 0;
-  width: 1024px;
+  width: 100%;
   height: 768px;
 }
 
@@ -3228,4 +3228,79 @@ html, body {
   line-height: 1.45;
   color: #e8f5ee;
   text-align: center;
+}
+
+
+/* =========================================================
+   FULL-WIDTH WIDESCREEN MOBILE LAYOUT (iPhone / Android 16:9 - 21:9)
+   Applied automatically when logical stage width expands beyond 1180px
+   (iPad Gen 2 stays 1024x768 without this class — 100% unchanged!)
+   ========================================================= */
+#stage.widescreen-stage #lobby-screen,
+#stage.widescreen-stage #rules-screen {
+  padding-left: 52px;
+  padding-right: 52px;
+}
+
+#stage.widescreen-stage .deck-card {
+  width: 31.8%;
+}
+
+#stage.widescreen-stage .back-choice {
+  width: 15.5%;
+}
+
+#stage.widescreen-stage .mode-picker-wrap {
+  width: 44%;
+}
+
+#stage.widescreen-stage .mode-card {
+  width: 48.5%;
+}
+
+#stage.widescreen-stage .bet-picker-wrap {
+  width: 34%;
+}
+
+#stage.widescreen-stage .bet-card {
+  width: 31.5%;
+}
+
+#stage.widescreen-stage #top-bar {
+  padding: 0 28px;
+}
+
+#stage.widescreen-stage #table-center {
+  padding: 4px 52px;
+}
+
+#stage.widescreen-stage #left-zone,
+#stage.widescreen-stage #right-zone {
+  width: 220px;
+}
+
+#stage.widescreen-stage #center-zone {
+  padding: 6px 28px;
+}
+
+#stage.widescreen-stage #action-bar {
+  padding: 0 42px;
+}
+
+#stage.widescreen-stage .status-banner {
+  max-width: 880px;
+}
+
+#stage.widescreen-stage #player-area {
+  padding: 20px 224px 10px 224px;
+}
+
+#stage.widescreen-stage .bot-cash-mat,
+#stage.widescreen-stage .player-cash-mat {
+  left: 24px;
+}
+
+#stage.widescreen-stage .solo-bot-panel {
+  width: 340px;
+  margin: 0 16px;
 }
