@@ -2215,7 +2215,8 @@
   var drag = {
     tracking: false,
     active: false,
-    source: 'hand', // 'hand' | 'drawn'
+    touchId: null,
+    source: 'hand', // 'hand' | 'drawn' | 'left_discard'
     cardId: null,
     cardObj: null,
     cardIndex: -1,
@@ -2236,7 +2237,25 @@
     hoverOverHand: false
   };
 
-  function getPointerXY(e) {
+  function getPointerXY(e, targetTouchId) {
+    var i;
+    if (typeof targetTouchId === 'number') {
+      if (e.touches && e.touches.length > 0) {
+        for (i = 0; i < e.touches.length; i++) {
+          if (e.touches[i].identifier === targetTouchId) {
+            return { x: e.touches[i].clientX, y: e.touches[i].clientY };
+          }
+        }
+      }
+      if (e.changedTouches && e.changedTouches.length > 0) {
+        for (i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === targetTouchId) {
+            return { x: e.changedTouches[i].clientX, y: e.changedTouches[i].clientY };
+          }
+        }
+      }
+      return null;
+    }
     if (e.touches && e.touches.length > 0) {
       return { x: e.touches[0].clientX, y: e.touches[0].clientY };
     }
@@ -2244,6 +2263,15 @@
       return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
     }
     return { x: e.clientX, y: e.clientY };
+  }
+
+  function hasTouchWithId(touchList, targetTouchId) {
+    if (!touchList) { return false; }
+    var i;
+    for (i = 0; i < touchList.length; i++) {
+      if (touchList[i].identifier === targetTouchId) { return true; }
+    }
+    return false;
   }
 
   var lastTouchTime = 0;
@@ -2277,12 +2305,13 @@
   }
 
   function cacheRightDiscardRect() {
-    var rr = getStageRect(dom.rightZone);
+    // Tightly match the actual right discard slot so dragging nearby never accidentally discards!
+    var rr = getStageRect(dom.playerDiscardSlot);
     drag.rightDiscardRect = {
-      left: rr.left - 36,
-      top: rr.top - 30,
-      right: rr.left + rr.width + 36,
-      bottom: rr.top + rr.height + 36
+      left: rr.left - 8,
+      top: rr.top - 8,
+      right: rr.left + rr.width + 8,
+      bottom: rr.top + rr.height + 8
     };
   }
 
@@ -2301,13 +2330,16 @@
       }
       if (e.type === 'touchstart') {
         lastTouchTime = Date.now();
-        if (e.touches && e.touches.length > 1) { return; }
+        if (drag.tracking || (e.touches && e.touches.length > 1)) { return; }
       }
 
       unlockAudio();
-      var pt = getPointerXY(e);
+      var tId = (e.changedTouches && e.changedTouches.length > 0) ? e.changedTouches[0].identifier : null;
+      var pt = getPointerXY(e, tId);
+      if (!pt) { return; }
       drag.tracking = true;
       drag.active = false;
+      drag.touchId = tId;
       drag.source = 'left_discard';
       drag.cardId = cardObj.id;
       drag.cardObj = cardObj;
@@ -2365,13 +2397,16 @@
       }
       if (e.type === 'touchstart') {
         lastTouchTime = Date.now();
-        if (e.touches && e.touches.length > 1) { return; }
+        if (drag.tracking || (e.touches && e.touches.length > 1)) { return; }
       }
 
       unlockAudio();
-      var pt = getPointerXY(e);
+      var tId = (e.changedTouches && e.changedTouches.length > 0) ? e.changedTouches[0].identifier : null;
+      var pt = getPointerXY(e, tId);
+      if (!pt) { return; }
       drag.tracking = true;
       drag.active = false;
+      drag.touchId = tId;
       drag.source = 'drawn';
       drag.cardId = cardObj.id;
       drag.cardObj = cardObj;
@@ -2420,20 +2455,23 @@
 
   function attachCardDragStart(el, cardIndex, cardId) {
     function onStart(e) {
-      if (state.busy) { return; }
+      if (state.busy || state.phase === 'BOT_TURN' || state.phase === 'RESOLVING_PLAYER_DRAW' || state.phase === 'DEALING' || state.phase === 'ROUND_END') { return; }
       if (e.type === 'mousedown') {
         if (e.button !== 0) { return; }
         if (Date.now() - lastTouchTime < 500) { return; }
       }
       if (e.type === 'touchstart') {
         lastTouchTime = Date.now();
-        if (e.touches && e.touches.length > 1) { return; }
+        if (drag.tracking || (e.touches && e.touches.length > 1)) { return; }
       }
 
       unlockAudio();
-      var pt = getPointerXY(e);
+      var tId = (e.changedTouches && e.changedTouches.length > 0) ? e.changedTouches[0].identifier : null;
+      var pt = getPointerXY(e, tId);
+      if (!pt) { return; }
       drag.tracking = true;
       drag.active = false;
+      drag.touchId = tId;
       drag.source = 'hand';
       drag.cardId = cardId;
       drag.cardObj = getHandCardById(cardId);
@@ -2478,6 +2516,7 @@
     }
     drag.tracking = false;
     drag.active = false;
+    drag.touchId = null;
     drag.node = null;
     drag.cardId = null;
     drag.cardObj = null;
@@ -2515,7 +2554,8 @@
 
   function onGlobalDragMove(e) {
     if (!drag.tracking || !drag.selfRect) { return; }
-    var pt = getPointerXY(e);
+    var pt = (typeof drag.touchId === 'number') ? getPointerXY(e, drag.touchId) : getPointerXY(e);
+    if (!pt) { return; }
     var sc = state.stageScale || 1;
     var dx = (pt.x - drag.startX) / sc;
     var dy = (pt.y - drag.startY) / sc;
@@ -2615,6 +2655,18 @@
 
   function onGlobalDragEnd(e) {
     if (!drag.tracking) { return; }
+    // Never commit a drop/discard if the OS interrupted the touch (touchcancel)!
+    if (e.type === 'touchcancel') {
+      lastTouchTime = Date.now();
+      cancelActiveDrag();
+      return;
+    }
+    // Ignore touchend from any secondary/palm finger while primary finger is still dragging!
+    if (e.type === 'touchend' && typeof drag.touchId === 'number') {
+      if (!hasTouchWithId(e.changedTouches, drag.touchId)) {
+        return;
+      }
+    }
     var wasActive = drag.active;
     var source = drag.source;
     var cardId = drag.cardId;
@@ -2633,6 +2685,7 @@
     clearDragHighlights();
     drag.tracking = false;
     drag.active = false;
+    drag.touchId = null;
     drag.node = null;
 
     if (e.type === 'touchend' || e.type === 'touchcancel') {
@@ -3595,7 +3648,7 @@
       var firstBotName = state.bots[0] ? state.bots[0].name : 'บอท';
       setStatus('คุณทิ้ง ' + cardText(cardObj) + ' ลงกองขวา — ตา ' + firstBotName + '...', false);
       renderAll();
-      schedule(function () { runBotTurn(0); }, 1050);
+      schedule(function () { runBotTurn(0); }, 1250);
     });
   }
 
@@ -3686,7 +3739,7 @@
       var nextBName = state.bots[0] ? state.bots[0].name : 'บอท';
       setStatus('คุณทิ้ง ' + cardText(cardObj) + ' ลงกองขวา — ตา ' + nextBName + '...', false);
       renderAll();
-      schedule(function () { runBotTurn(0); }, 1050);
+      schedule(function () { runBotTurn(0); }, 1250);
     });
   }
 
@@ -3784,6 +3837,7 @@
   /* ---------------- BOT TURN FLOW (1-3 BOTS COUNTER-CLOCKWISE) ---------------- */
   function runBotTurn(botIdx) {
     if (state.phase !== 'BOT_TURN') { return; }
+    cancelActiveDrag();
     var bc = getBotCount();
     var idx = (typeof botIdx === 'number') ? botIdx : (state.activeBotIdx || 0);
     if (idx < 0 || idx >= bc) { idx = 0; }
@@ -4378,7 +4432,7 @@
     document.addEventListener('mouseup', onGlobalDragEnd, false);
     document.addEventListener('touchmove', onGlobalDragMove, nonPassive);
     document.addEventListener('touchend', onGlobalDragEnd, false);
-    document.addEventListener('touchcancel', onGlobalDragEnd, false);
+    document.addEventListener('touchcancel', cancelActiveDrag, false);
 
     // Prevent bounce scrolling / pull-to-refresh / accidental swipe while dragging on iPhone & iPad!
     document.addEventListener('touchmove', function (e) {
