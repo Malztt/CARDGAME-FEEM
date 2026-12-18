@@ -31,9 +31,9 @@
     deck3: 'สำรับที่ 3: ดำทองออบซิเดียน'
   };
   var BET_RATES = {
-    low:  { key: 'low',  label: 'กิน 1฿ / ถก 2฿',   kin: 1,  thok: 2,  tong: 3,  flush: 4 },
-    mid:  { key: 'mid',  label: 'กิน 5฿ / ถก 10฿',  kin: 5,  thok: 10, tong: 15, flush: 20 },
-    high: { key: 'high', label: 'กิน 20฿ / ถก 40฿', kin: 20, thok: 40, tong: 60, flush: 80 }
+    low:  { key: 'low',  label: 'กิน 1฿ / ถก 2฿',   kin: 1,  thok: 2,  tong: 3,  flush: 4,  court: 5 },
+    mid:  { key: 'mid',  label: 'กิน 5฿ / ถก 10฿',  kin: 5,  thok: 10, tong: 15, flush: 20, court: 25 },
+    high: { key: 'high', label: 'กิน 20฿ / ถก 40฿', kin: 20, thok: 40, tong: 60, flush: 80, court: 100 }
   };
   var STORAGE_KEY = 'phasomsip_grandma_v6';
 
@@ -638,7 +638,28 @@
 
     var stdPairs = findThreePairs(cards, canPairStandard, jr, dr);
 
-    // Special 4x Jackpot: All 6 cards of the SAME SUIT (ดอกเดียวกันทั้งมือ = 4 เท่า!)
+    // #1 Highest Jackpot (5x): All 6 cards are Court cards (ไพ่ขอบ: K, Q, J — or 10, J, Q, K in 4-player!)
+    var minCourtRank = (getBotCount() >= 3) ? 10 : 11;
+    var allCourt = true;
+    for (i = 0; i < 6; i++) {
+      if (!isJoker(cards[i], jr) && cards[i].rank < minCourtRank) {
+        allCourt = false;
+        break;
+      }
+    }
+    if (allCourt) {
+      return {
+        type: 'special_kqj',
+        isCourtWin: true,
+        label: (minCourtRank === 10)
+          ? 'ไพ่ขอบ 10, J, Q, K ครบทั้งมือ (5 เท่า!)'
+          : 'ไพ่ขอบ K, Q, J ครบทั้งมือ (5 เท่า!)',
+        pairs: stdPairs || null,
+        cards: cards.slice()
+      };
+    }
+
+    // #2 Second Jackpot (4x): All 6 cards of the SAME SUIT/SYMBOL (สัญลักษณ์/ดอกเดียวกันทั้งมือ = 4 เท่า!)
     var flushSuit = getFlushSuit(cards, jr);
     if (flushSuit) {
       return {
@@ -651,29 +672,12 @@
       };
     }
 
+    // #3 Standard Win (ถก 2x / กิน 1x): 3 standard pairs
     if (stdPairs) {
       return {
         type: 'pairs',
         label: 'จับคู่ครบ 3 คู่',
         pairs: stdPairs
-      };
-    }
-
-    var minCourtRank = (getBotCount() >= 3) ? 10 : 11; // 4 players: 10 becomes ไพ่ขอบ (10, J, Q, K)!
-    var allCourt = true;
-    for (i = 0; i < 6; i++) {
-      if (!isJoker(cards[i], jr) && cards[i].rank < minCourtRank) {
-        allCourt = false;
-        break;
-      }
-    }
-    if (allCourt) {
-      return {
-        type: 'special_kqj',
-        label: (minCourtRank === 10)
-          ? 'เซ็ตพิเศษ: ถือไพ่ขอบ 10, J, Q, K ครบทั้งมือ'
-          : 'เซ็ตพิเศษ: ถือไพ่ขอบ K, Q, J ครบทั้งมือ',
-        cards: cards.slice()
       };
     }
 
@@ -764,7 +768,7 @@
           }
         }
       }
-      if (courtCount >= 4) { score += 35; }
+      if (courtCount >= 4) { score += 55; }
       if (suitCounts.S >= 4 || suitCounts.H >= 4 || suitCounts.D >= 4 || suitCounts.C >= 4) { score += 45; }
     }
 
@@ -2602,12 +2606,13 @@
     } else if (showKin) {
       previewWin = evaluateWin(state.drawnCard ? state.playerHand.concat([state.drawnCard]) : state.playerHand);
     }
+    var isPreviewCourt = !!(previewWin && previewWin.isCourtWin);
     var isPreviewFlush = !!(previewWin && previewWin.isFlush);
-    var thokPayout = (isPreviewFlush ? rate.flush : rate.thok) * bcThok;
-    var kinPayout = isPreviewFlush ? rate.flush : rate.kin;
+    var thokPayout = (isPreviewCourt ? rate.court : (isPreviewFlush ? rate.flush : rate.thok)) * bcThok;
+    var kinPayout = isPreviewCourt ? rate.court : (isPreviewFlush ? rate.flush : rate.kin);
 
-    dom.btnKnockThok.textContent = (isPreviewFlush ? 'ถก! ดอกล้วน (+' : 'ถก! (+') + thokPayout + ' ฿)';
-    dom.btnKnockKin.textContent = (isPreviewFlush ? 'กิน! ดอกล้วน (+' : 'กิน! (+') + kinPayout + ' ฿)';
+    dom.btnKnockThok.textContent = (isPreviewCourt ? 'ถก! ไพ่ขอบ (+' : (isPreviewFlush ? 'ถก! ดอกล้วน (+' : 'ถก! (+')) + thokPayout + ' ฿)';
+    dom.btnKnockKin.textContent = (isPreviewCourt ? 'กิน! ไพ่ขอบ (+' : (isPreviewFlush ? 'กิน! ดอกล้วน (+' : 'กิน! (+')) + kinPayout + ' ฿)';
     dom.btnPassKin.textContent = (state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard) ? 'ผ่าน (ทิ้งเล่นต่อ)' : 'ผ่าน (ลุ้นต่อ)';
 
     dom.btnKnockThok.className = 'btn btn-gold pulse-btn' + (showThok ? '' : ' hidden');
@@ -3173,7 +3178,8 @@
         schedule(function () {
           state.busy = false;
           state.phase = 'PLAYER_CAN_THOK';
-          setStatus('จั่วได้ ' + cardText(flipped) + (drawnIsJoker ? ' (ไพ่โจ๊ก! คนอื่นกินไม่ได้)' : '') + ' — ' + playerWin.label + '! กด "ถก! (+' + (getBetRate().thok * bcDraw) + ' ฿)" เลย!', true);
+          var plWinAmt = (playerWin.isCourtWin ? getBetRate().court : (playerWin.isFlush ? getBetRate().flush : getBetRate().thok)) * bcDraw;
+          setStatus('จั่วได้ ' + cardText(flipped) + (drawnIsJoker ? ' (ไพ่โจ๊ก! คนอื่นกินไม่ได้)' : '') + ' — ' + playerWin.label + '! กด "ถก! (+' + plWinAmt + ' ฿)" เลย!', true);
           sfxAlert();
           renderAll();
         }, 650);
@@ -3632,7 +3638,8 @@
       // Rule: Bot cannot ถก if it already discarded this rank earlier in the round!
       var botWinDraw = !isSelfDiscardedRank('bot_' + idx, flipped) ? evaluateWin(bot.hand) : null;
       if (botWinDraw) {
-        setSingleBotSpeech(idx, 'ถก! น็อคชนะ (+' + (getBetRate().thok * bc) + ' ฿)');
+        var botWinEach = botWinDraw.isCourtWin ? getBetRate().court : (botWinDraw.isFlush ? getBetRate().flush : getBetRate().thok);
+        setSingleBotSpeech(idx, (botWinDraw.isCourtWin ? 'ไพ่ขอบ 5 เท่า!' : (botWinDraw.isFlush ? 'ดอกล้วน 4 เท่า!' : 'ถก! น็อคชนะ')) + ' (+' + (botWinEach * bc) + ' ฿)');
         schedule(function () {
           endRoundWin('bot_' + idx, 'thok', botWinDraw, bot.name + ' เปิดไพ่จั่ว ' + cardText(flipped) + ' เองแล้วน็อคชนะทันที (ถก)', null);
         }, 680);
@@ -3787,8 +3794,9 @@
     state.phase = 'ROUND_END';
     var rate = getBetRate();
     var bc = getBotCount();
+    var isCourtWin = !!(winInfo && winInfo.isCourtWin);
     var isFlushWin = !!(winInfo && winInfo.isFlush);
-    var baseBaht = isFlushWin ? rate.flush : ((winType === 'tong') ? rate.tong : ((winType === 'thok') ? rate.thok : rate.kin));
+    var baseBaht = isCourtWin ? rate.court : (isFlushWin ? rate.flush : ((winType === 'tong') ? rate.tong : ((winType === 'thok') ? rate.thok : rate.kin)));
     var isAllPayWin = (winType === 'thok' || winType === 'tong');
     var debtNoteText = '';
     var debtCleared = false;
@@ -3839,7 +3847,7 @@
       showChipDelta(totalWon, -totalWon, playerDeltaText);
       sfxWin();
       dom.resultBadge.className = 'result-badge';
-      var plWinPrefix = isFlushWin ? 'ดอกล้วน 4 เท่า +' : ((winType === 'tong') ? 'ตอง +' : ((winType === 'thok') ? 'ถก +' : 'กิน +'));
+      var plWinPrefix = isCourtWin ? 'ไพ่ขอบ 5 เท่า +' : (isFlushWin ? 'ดอกล้วน 4 เท่า +' : ((winType === 'tong') ? 'ตอง +' : ((winType === 'thok') ? 'ถก +' : 'กิน +')));
       dom.resultBadge.textContent = plWinPrefix + totalWon + ' ฿' + (repaid > 0 ? ' (หักใช้หนี้)' : '');
       dom.resultTitle.textContent = 'คุณชนะตานี้! (' + winInfo.label + ')';
       dom.resultWinnerLabel.textContent = (winType === 'tong') ? 'ไพ่ตองตอนแจกของคุณ (5 ใบ)' : 'ไพ่ที่น็อคชนะของคุณ (6 ใบ)';
@@ -3901,7 +3909,7 @@
 
       sfxLose();
       dom.resultBadge.className = 'result-badge badge-lose';
-      var botWinWord = isFlushWin ? 'ดอกล้วน 4 เท่า' : ((winType === 'tong') ? 'ตอง' : ((winType === 'thok') ? 'ถก' : 'กิน'));
+      var botWinWord = isCourtWin ? 'ไพ่ขอบ 5 เท่า' : (isFlushWin ? 'ดอกล้วน 4 เท่า' : ((winType === 'tong') ? 'ตอง' : ((winType === 'thok') ? 'ถก' : 'กิน')));
       dom.resultBadge.textContent = winBot.name + ' ' + botWinWord + (playerOwes > 0 ? (' (-' + playerOwes + ' ฿)') : ' (คุณไม่เสียเงิน)');
       dom.resultTitle.textContent = winBot.name + ' ชนะตานี้ (' + winInfo.label + ')';
       dom.resultWinnerLabel.textContent = ((winType === 'tong') ? 'ไพ่ตองตอนแจกของ ' : 'ไพ่ที่น็อคชนะของ ') + winBot.name + (winType === 'tong' ? ' (5 ใบ)' : ' (6 ใบ)');

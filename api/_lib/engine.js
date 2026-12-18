@@ -11,9 +11,9 @@ var RANK_LABELS = {
   11: 'J', 12: 'Q', 13: 'K'
 };
 var BET_RATES = {
-  low:  { key: 'low',  label: 'กิน 1฿ / ถก 2฿',   kin: 1,  thok: 2,  tong: 3,  flush: 4 },
-  mid:  { key: 'mid',  label: 'กิน 5฿ / ถก 10฿',  kin: 5,  thok: 10, tong: 15, flush: 20 },
-  high: { key: 'high', label: 'กิน 20฿ / ถก 40฿', kin: 20, thok: 40, tong: 60, flush: 80 }
+  low:  { key: 'low',  label: 'กิน 1฿ / ถก 2฿',   kin: 1,  thok: 2,  tong: 3,  flush: 4,  court: 5 },
+  mid:  { key: 'mid',  label: 'กิน 5฿ / ถก 10฿',  kin: 5,  thok: 10, tong: 15, flush: 20, court: 25 },
+  high: { key: 'high', label: 'กิน 20฿ / ถก 40฿', kin: 20, thok: 40, tong: 60, flush: 80, court: 100 }
 };
 
 function getBetRate(key) {
@@ -156,6 +156,29 @@ function evaluateWin(cards, jokerRank, deadRank, playerCount) {
   }
 
   var stdPairs = findThreePairs(cards, canPairStandard, jokerRank, deadRank);
+
+  // #1 Highest Jackpot (5x): All 6 Court cards (K, Q, J — or 10, J, Q, K when 4 players)
+  var minCourtRank = (playerCount >= 4) ? 10 : 11;
+  var allCourt = true;
+  for (i = 0; i < 6; i++) {
+    if (!isJoker(cards[i], jokerRank) && cards[i].rank < minCourtRank) {
+      allCourt = false;
+      break;
+    }
+  }
+  if (allCourt) {
+    return {
+      type: 'special_kqj',
+      isCourtWin: true,
+      label: (minCourtRank === 10)
+        ? 'ไพ่ขอบ 10, J, Q, K ครบทั้งมือ (5 เท่า!)'
+        : 'ไพ่ขอบ K, Q, J ครบทั้งมือ (5 เท่า!)',
+      pairs: stdPairs || null,
+      cards: cards.slice()
+    };
+  }
+
+  // #2 Second Jackpot (4x): All 6 same suit/symbol
   var flushSuit = getFlushSuit(cards, jokerRank);
   if (flushSuit) {
     return {
@@ -167,26 +190,9 @@ function evaluateWin(cards, jokerRank, deadRank, playerCount) {
       cards: cards.slice()
     };
   }
+
   if (stdPairs) {
     return { type: 'pairs', label: 'จับคู่ครบ 3 คู่', pairs: stdPairs };
-  }
-
-  var minCourtRank = (playerCount >= 4) ? 10 : 11; // 4 players: 10 becomes ไพ่ขอบ (10, J, Q, K)!
-  var allCourt = true;
-  for (i = 0; i < 6; i++) {
-    if (!isJoker(cards[i], jokerRank) && cards[i].rank < minCourtRank) {
-      allCourt = false;
-      break;
-    }
-  }
-  if (allCourt) {
-    return {
-      type: 'special_kqj',
-      label: (minCourtRank === 10)
-        ? 'เซ็ตพิเศษ: ถือไพ่ขอบ 10, J, Q, K ครบทั้งมือ'
-        : 'เซ็ตพิเศษ: ถือไพ่ขอบ K, Q, J ครบทั้งมือ',
-      cards: cards.slice()
-    };
   }
 
   return null;
@@ -357,13 +363,13 @@ function startRound(room, actorSeat) {
   if (tongCandidates.length > 0) {
     tongCandidates.sort(function (a, b) { return b.tong.strength - a.tong.strength; });
     var best = tongCandidates[0];
-    var rateTong = (BET_RATES[room.betRate] || BET_RATES.low).tong;
+    var rateTong = getBetRate(room.settings.bet).tong;
     var bonusWinner = room.players[best.seat];
     var bonusTotal = 0;
     for (i = 0; i < n; i++) {
       if (i === best.seat) { continue; }
-      var payAmt = Math.min(room.players[i].money, rateTong);
-      room.players[i].money -= payAmt;
+      var payAmt = Math.min(room.players[i].cash, rateTong);
+      room.players[i].cash -= payAmt;
       bonusTotal += payAmt;
     }
     var cashRemain = bonusTotal;
@@ -372,7 +378,7 @@ function startRound(room, actorSeat) {
       bonusWinner.debt -= repaidB;
       cashRemain -= repaidB;
     }
-    bonusWinner.money += cashRemain;
+    bonusWinner.cash += cashRemain;
     tongBonusNote = 'โบนัสตอง! ' + best.name + ' ได้ ' + best.tong.label + ' รับ +' + bonusTotal + ' ฿ จากทุกคน! • ';
   }
 
@@ -394,9 +400,10 @@ function finishWinRound(room, winnerSeat, winType, winInfo, feederSeat, descText
   var totalWon = 0;
   var i;
 
+  var isCourtWin = !!(winInfo && winInfo.isCourtWin);
   var isFlushWin = !!(winInfo && winInfo.isFlush);
   if (winType === 'thok' || winType === 'tong') {
-    var perPerson = isFlushWin ? rate.flush : ((winType === 'tong') ? rate.tong : rate.thok);
+    var perPerson = isCourtWin ? rate.court : (isFlushWin ? rate.flush : ((winType === 'tong') ? rate.tong : rate.thok));
     for (i = 0; i < n; i++) {
       if (i === winnerSeat) { continue; }
       var loser = room.players[i];
@@ -408,7 +415,7 @@ function finishWinRound(room, winnerSeat, winType, winInfo, feederSeat, descText
       payments.push({ seat: i, name: loser.name, delta: -perPerson, paidFromCash: paid, shortfall: shortfall });
     }
   } else {
-    var kinAmt = isFlushWin ? rate.flush : rate.kin;
+    var kinAmt = isCourtWin ? rate.court : (isFlushWin ? rate.flush : rate.kin);
     var feeder = room.players[feederSeat];
     if (feeder) {
       var paidKin = Math.min(feeder.cash, kinAmt);
