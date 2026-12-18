@@ -4247,14 +4247,14 @@
       for (p = 0; p < winInfo.pairs.length; p++) {
         var grp = document.createElement('div');
         grp.className = 'pair-group';
-        grp.appendChild(createCardElement(winInfo.pairs[p][0], { size: 'sm', showTopBadge: false }));
-        grp.appendChild(createCardElement(winInfo.pairs[p][1], { size: 'sm', showTopBadge: false }));
+        grp.appendChild(createCardElement(winInfo.pairs[p][0], { size: 'sm', showTopBadge: true }));
+        grp.appendChild(createCardElement(winInfo.pairs[p][1], { size: 'sm', showTopBadge: true }));
         container.appendChild(grp);
       }
       return;
     }
     for (i = 0; i < cards.length; i++) {
-      container.appendChild(createCardElement(cards[i], { size: 'sm', showTopBadge: false }));
+      container.appendChild(createCardElement(cards[i], { size: 'sm', showTopBadge: true }));
     }
   }
 
@@ -4439,7 +4439,8 @@
     }
 
     var nextStarterName = (state.nextStarter === 'player') ? 'คุณ' : (state.bots[parseBotKeyIndex(state.nextStarter)] ? state.bots[parseBotKeyIndex(state.nextStarter)].name : 'บอท');
-    dom.resultDesc.textContent = descText + ' • ตาหน้า ' + nextStarterName + ' ได้เริ่มก่อน';
+    var jokerNote = (state.jokerRank !== null && RANK_LABELS[state.jokerRank]) ? (' • โจ๊กตานี้: ' + RANK_LABELS[state.jokerRank]) : '';
+    dom.resultDesc.textContent = descText + jokerNote + ' • ตาหน้า ' + nextStarterName + ' ได้เริ่มก่อน';
     if (dom.resultPlayerIcon) { dom.resultPlayerIcon.src = getWealthIcon(getNetWorth()); }
     dom.resultPlayerScore.textContent = state.playerScore + ' ฿';
     renderMultiBotsResultSummary(winner);

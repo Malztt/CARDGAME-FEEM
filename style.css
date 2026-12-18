@@ -3461,11 +3461,21 @@ body {
   align-items: center;
   -webkit-justify-content: center;
   justify-content: center;
+  padding-top: 8px;
+}
+
+.result-cards-row .card-badge {
+  top: -10px;
+  width: 62px;
+  margin-left: -31px;
+  padding: 1px 3px;
+  font-size: 11px;
+  line-height: 1.2;
 }
 
 .result-modal .card.card-sm {
-  width: 70px;
-  height: 98px;
+  width: 67px;
+  height: 94px;
 }
 
 .pair-group {
