@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="th" manifest="cache.appcache">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ไพ่ผสมสิบ">
+  <meta name="theme-color" content="#0b3d24">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="assets/icon-152.png">
+  <link rel="apple-touch-icon" sizes="76x76" href="assets/icon-152.png">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23124a32'/%3E%3Crect x='14' y='8' width='36' height='48' rx='6' fill='%23ffffff' stroke='%23d4af37' stroke-width='3'/%3E%3Ctext x='32' y='40' font-size='26' text-anchor='middle' fill='%23d62828'%3E%E2%99%A5%3C/text%3E%3C/svg%3E">
+  <title>ไพ่ผสมสิบ (ฉบับคุณยาย)</title>
+  <link rel="stylesheet" href="style.css?v=308">
+</head>
+<body class="deck-1 back-red">
+
+  <!-- Portrait Orientation Hint -->
+  <div id="rotate-overlay" class="overlay hidden">
+    <div class="rotate-box">
+      <div class="rotate-icon">&#8635;</div>
+      <h2>กรุณาหมุนหน้าจอเป็นแนวนอน</h2>
+      <p>เกมไพ่ผสมสิบออกแบบมาให้เล่นสะดวกและเห็นไพ่ชัดที่สุดในแนวนอน</p>
+      <button type="button" id="btn-dismiss-rotate" class="btn btn-secondary">เล่นแนวตั้งต่อไป</button>
+    </div>
+  </div>
+
+  <!-- Main Fixed 1024x768 Stage -->
+  <div id="viewport-wrap">
+    <div id="stage">
+
+      <!-- ===================================================
+           STEP 0: TITLE SCREEN (CONTINUE / NEW GAME)
+           =================================================== -->
+      <div id="title-screen">
+        <div class="title-hero">
+          <div class="title-fan-art">
+            <div class="title-fan-card tf-left">
+              <div class="card card-preview sprite-face sprite-deck1" style="background-position: 0% 0%;"></div>
+            </div>
+            <div class="title-fan-card tf-mid">
+              <div class="card card-preview sprite-face sprite-deck2" style="background-position: 75% 33.3333%;"></div>
+            </div>
+            <div class="title-fan-card tf-right">
+              <div class="card card-preview sprite-face sprite-deck3" style="background-position: 100% 66.6667%;"></div>
+            </div>
+          </div>
+
+          <h1 class="title-main-heading">ไพ่ผสมสิบ</h1>
+          <div class="title-edition-pill">ฉบับคุณยาย &bull; สู้บอท 1&ndash;3 ตัว (ออฟไลน์)</div>
+        </div>
+
+        <!-- Existing Save View (Continue vs New Game) -->
+        <div id="title-continue-panel" class="title-panel hidden">
+          <div class="save-summary-box">
+            <img id="title-wealth-icon" src="assets/money/pouch.png" alt="" class="save-summary-icon">
+            <div class="save-summary-grid">
+              <div class="save-stat">
+                <span class="save-stat-label">เงินในกระเป๋า</span>
+                <strong id="title-cash-val" class="save-stat-gold">100 ฿</strong>
+              </div>
+              <div class="save-stat" id="title-debt-wrap">
+                <span class="save-stat-label">หนี้ค้าง</span>
+                <strong id="title-debt-val" class="save-stat-red">0 ฿</strong>
+              </div>
+              <div class="save-stat">
+                <span class="save-stat-label">ชนะสะสม</span>
+                <strong id="title-wins-val" class="save-stat-white">0 ตา</strong>
+              </div>
+              <div class="save-stat">
+                <span class="save-stat-label">สถิติสูงสุด</span>
+                <strong id="title-best-val" class="save-stat-mint">100 ฿</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="title-btn-row">
+            <button type="button" id="btn-continue-game" class="btn btn-gold btn-xl pulse-btn">เล่นต่อ (Continue)</button>
+            <button type="button" id="btn-open-newgame" class="btn btn-secondary btn-large">เริ่มเกมใหม่ (New Game)</button>
+          </div>
+        </div>
+
+        <!-- First-Time View (Pick Starting Money directly -> New Game) -->
+        <div id="title-first-panel" class="title-panel">
+          <div class="start-money-heading">เลือกเงินตั้งต้นสำหรับเริ่มเกมใหม่ (ไม่เปลี่ยนจนกว่าจะรีเซ็ต)</div>
+          <div class="start-money-choices" id="first-bankroll-choices">
+            <div class="bankroll-card active" data-startcash="100" role="button" tabindex="0">
+              <img src="assets/money/note_100.png" alt="" class="bankroll-img">
+              <div class="bankroll-val">100 ฿</div>
+              <div class="bankroll-sub">มาตรฐานฉบับคุณยาย</div>
+            </div>
+            <div class="bankroll-card" data-startcash="200" role="button" tabindex="0">
+              <img src="assets/money/nstack_100.png" alt="" class="bankroll-img">
+              <div class="bankroll-val">200 ฿</div>
+              <div class="bankroll-sub">ทุนกำลังดี เล่นเพลิน</div>
+            </div>
+            <div class="bankroll-card" data-startcash="500" role="button" tabindex="0">
+              <img src="assets/money/note_500.png" alt="" class="bankroll-img">
+              <div class="bankroll-val">500 ฿</div>
+              <div class="bankroll-sub">ทุนเจ้าสัว พร้อมลุย</div>
+            </div>
+          </div>
+          <div class="title-btn-row">
+            <button type="button" id="btn-first-start" class="btn btn-gold btn-xl pulse-btn">เริ่มเกมใหม่!</button>
+          </div>
+        </div>
+
+        <!-- Online Multiplayer Entry (paused for now — remove hidden & uncomment multiplayer.js to re-enable) -->
+        <div class="title-mp-row hidden">
+          <button type="button" id="btn-open-mp" class="btn btn-emerald btn-large">เล่นกับเพื่อน (2&ndash;4 คน ออนไลน์)</button>
+        </div>
+      </div>
+
+      <!-- ===================================================
+           STEP 1: PRE-GAME LOBBY (3 DECKS + 6 BACKS + MODE + BET RATE)
+           =================================================== -->
+      <div id="lobby-screen" class="hidden">
+        <div class="lobby-header">
+          <div class="lobby-title-wrap">
+            <h1 class="lobby-title">ไพ่ผสมสิบ <span class="lobby-sub-badge">ฉบับคุณยาย</span></h1>
+            <p class="lobby-subtitle">เลือกสำรับไพ่ ลายหลังไพ่ โหมดการเล่น และเรทเงินเดิมพัน</p>
+          </div>
+          <div class="lobby-header-actions">
+            <div id="lobby-score-pill" class="lobby-wallet-card">
+              <div class="wallet-main">
+                <img id="lobby-wealth-icon" src="assets/money/pouch.png" alt="" class="wallet-tier-icon">
+                <div class="wallet-cash-col">
+                  <div class="wallet-label">เงินในกระเป๋า</div>
+                  <div class="wallet-amount-row">
+                    <span id="lobby-cash-val" class="wallet-val-gold">100 ฿</span>
+                    <span id="lobby-debt-pill" class="wallet-debt-pill hidden">หนี้ 0฿</span>
+                  </div>
+                </div>
+              </div>
+              <div class="wallet-divider"></div>
+              <div class="wallet-stat">
+                <div class="wallet-label">ชนะสะสม</div>
+                <div id="lobby-wins-val" class="wallet-val">0 ตา</div>
+              </div>
+              <div class="wallet-divider"></div>
+              <div class="wallet-stat">
+                <div class="wallet-label">สถิติสูงสุด</div>
+                <div id="lobby-best-val" class="wallet-val wallet-val-mint">100 ฿</div>
+              </div>
+            </div>
+            <button type="button" id="btn-lobby-title" class="hud-btn lobby-back-btn">หน้าหลัก</button>
+          </div>
+        </div>
+
+        <!-- 1. 3 Deck Choices -->
+        <div class="lobby-section-label">1. เลือกสำรับไพ่ (3 สำรับ)</div>
+        <div class="deck-choices" id="lobby-deck-choices">
+
+          <div class="deck-card active" data-deck="deck1" role="button" tabindex="0">
+            <div class="deck-check-badge">&#10003; เลือกแล้ว</div>
+            <div class="deck-fan">
+              <div class="fan-item fan-left">
+                <div class="card card-preview sprite-face sprite-deck1" style="background-position: 0% 0%;"></div>
+              </div>
+              <div class="fan-item fan-mid">
+                <div class="card card-preview sprite-face sprite-deck1" style="background-position: 50% 33.3333%;"></div>
+              </div>
+              <div class="fan-item fan-right">
+                <div class="card card-preview sprite-face sprite-deck1" style="background-position: 100% 66.6667%;"></div>
+              </div>
+            </div>
+            <div class="deck-name">สำรับที่ 1: คลาสสิกมินิมอล</div>
+            <div class="deck-desc">ไพ่ขาวลายเส้นคลาสสิก เรียบหรู คมชัด</div>
+          </div>
+
+          <div class="deck-card" data-deck="deck2" role="button" tabindex="0">
+            <div class="deck-check-badge">&#10003; เลือกแล้ว</div>
+            <div class="deck-fan">
+              <div class="fan-item fan-left">
+                <div class="card card-preview sprite-face sprite-deck2" style="background-position: 0% 0%;"></div>
+              </div>
+              <div class="fan-item fan-mid">
+                <div class="card card-preview sprite-face sprite-deck2" style="background-position: 50% 33.3333%;"></div>
+              </div>
+              <div class="fan-item fan-right">
+                <div class="card card-preview sprite-face sprite-deck2" style="background-position: 100% 66.6667%;"></div>
+              </div>
+            </div>
+            <div class="deck-name">สำรับที่ 2: การ์ตูนอ่านง่าย</div>
+            <div class="deck-desc">หน้าคนน่ารัก ตัวเลขใหญ่ มองง่ายสบายตา</div>
+          </div>
+
+          <div class="deck-card" data-deck="deck3" role="button" tabindex="0">
+            <div class="deck-check-badge">&#10003; เลือกแล้ว</div>
+            <div class="deck-fan">
+              <div class="fan-item fan-left">
+                <div class="card card-preview sprite-face sprite-deck3" style="background-position: 0% 0%;"></div>
+              </div>
+              <div class="fan-item fan-mid">
+                <div class="card card-preview sprite-face sprite-deck3" style="background-position: 50% 33.3333%;"></div>
+              </div>
+              <div class="fan-item fan-right">
+                <div class="card card-preview sprite-face sprite-deck3" style="background-position: 100% 66.6667%;"></div>
+              </div>
+            </div>
+            <div class="deck-name">สำรับที่ 3: ดำทองออบซิเดียน</div>
+            <div class="deck-desc">พื้นดำลายเส้นทองหรูหรา ถนอมสายตา</div>
+          </div>
+
+        </div>
+
+        <!-- 2. 6 Card Back Choices + Bot Count Picker -->
+        <div class="lobby-sec-row">
+          <div class="lobby-section-label lobby-sec-inline">2. เลือกลายหลังไพ่ (6 ลาย)</div>
+          <div class="lobby-botcount-wrap">
+            <span class="lobby-botcount-label">จำนวนคู่แข่ง:</span>
+            <div class="mp-pill-group" id="lobby-botcount-choices">
+              <button type="button" class="mp-pill active" data-botcount="1">1 บอท (2 คน)</button>
+              <button type="button" class="mp-pill" data-botcount="2">2 บอท (3 คน)</button>
+              <button type="button" class="mp-pill" data-botcount="3">3 บอท (4 คน)</button>
+            </div>
+          </div>
+        </div>
+        <div class="back-choices" id="lobby-back-choices">
+          <div class="back-choice active" data-back="red" role="button" tabindex="0">
+            <div class="card card-mini sprite-back back-pos-red"></div>
+            <span>แดงคลาสสิก</span>
+          </div>
+          <div class="back-choice" data-back="blue" role="button" tabindex="0">
+            <div class="card card-mini sprite-back back-pos-blue"></div>
+            <span>น้ำเงินดาว</span>
+          </div>
+          <div class="back-choice" data-back="green" role="button" tabindex="0">
+            <div class="card card-mini sprite-back back-pos-green"></div>
+            <span>เขียวมรกต</span>
+          </div>
+          <div class="back-choice" data-back="gold" role="button" tabindex="0">
+            <div class="card card-mini sprite-back back-pos-gold"></div>
+            <span>ดำทองมงกุฎ</span>
+          </div>
+          <div class="back-choice" data-back="sun" role="button" tabindex="0">
+            <div class="card card-mini sprite-back back-pos-sun"></div>
+            <span>เหลืองสุริยัน</span>
+          </div>
+          <div class="back-choice" data-back="purple" role="button" tabindex="0">
+            <div class="card card-mini sprite-back back-pos-purple"></div>
+            <span>ม่วงมันดาลา</span>
+          </div>
+        </div>
+
+        <!-- 3. Mode + Bet Rate + Next Button Row -->
+        <div class="lobby-bottom-row">
+          <div class="mode-picker-wrap">
+            <div class="lobby-section-label mode-label">3. โหมดการเล่น</div>
+            <div class="mode-choices" id="lobby-mode-choices">
+              <div class="mode-card active" data-mode="easy" role="button" tabindex="0">
+                <div class="mode-title">โหมดง่าย (มีตัวช่วย)</div>
+                <div class="mode-sub">ช่วยจัดคู่ตัว V + ป้ายโจ๊ก/ไพ่ขี้</div>
+              </div>
+              <div class="mode-card" data-mode="normal" role="button" tabindex="0">
+                <div class="mode-title">โหมดปกติ</div>
+                <div class="mode-sub">ลากจับคู่/แตกคู่เองเหมือนไพ่จริง</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bet-picker-wrap">
+            <div class="lobby-section-label mode-label">4. เรทเดิมพันต่อตา</div>
+            <div class="bet-choices" id="lobby-bet-choices">
+              <div class="bet-card active" data-bet="low" role="button" tabindex="0">
+                <img src="assets/money/coin_2.png" alt="" class="bet-icon">
+                <div class="bet-title">1 / 2 ฿</div>
+                <div class="bet-sub">กิน 1 / ถก 2</div>
+              </div>
+              <div class="bet-card" data-bet="mid" role="button" tabindex="0">
+                <img src="assets/money/coin_10.png" alt="" class="bet-icon">
+                <div class="bet-title">5 / 10 ฿</div>
+                <div class="bet-sub">กิน 5 / ถก 10</div>
+              </div>
+              <div class="bet-card" data-bet="high" role="button" tabindex="0">
+                <img src="assets/money/note_20.png" alt="" class="bet-icon bet-icon-note">
+                <div class="bet-title">20 / 40 ฿</div>
+                <div class="bet-sub">กิน 20 / ถก 40</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="lobby-cta-wrap">
+            <button type="button" id="btn-to-rules" class="btn btn-gold btn-next pulse-btn">ดูกติกา &rarr;</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================
+           STEP 2: PRE-GAME RULES SCREEN (BEFORE ENTERING TABLE)
+           =================================================== -->
+      <div id="rules-screen" class="hidden">
+        <div class="rules-screen-header">
+          <div>
+            <h1 class="rules-screen-title">กติกาไพ่ผสมสิบ <span class="lobby-sub-badge">ฉบับคุณยาย</span></h1>
+            <p class="rules-screen-sub">อ่านกติกาคร่าวๆ ก่อนเริ่มแจกไพ่</p>
+          </div>
+          <div id="rules-selection-summary" class="selection-summary-pill">สำรับที่ 1 &bull; โหมดง่าย &bull; กิน 1฿ / ถก 2฿</div>
+        </div>
+
+        <div class="rules-grid-two-col">
+          <!-- Left Column -->
+          <div class="rules-col">
+            <div class="rule-panel">
+              <h3>1. ผังโต๊ะและลำดับการเล่น (ทวนเข็มนาฬิกา)</h3>
+              <ul>
+                <li>แจกไพ่คนละ <strong>5 ใบ</strong> และเปิดไพ่ตรงกลาง 1 ใบเป็น <strong>ไพ่โจ๊กประจำตา</strong></li>
+                <li><strong>ซ้ายมือ:</strong> กองทิ้งคู่แข่ง (แตะเก็บได้) &bull; <strong>ขวามือ:</strong> กองทิ้งของเรา (แตะหรือลากไปทิ้งได้)</li>
+                <li>ตาเราเลือก <strong>เก็บไพ่ฝั่งซ้าย</strong> หรือ <strong>จั่วจากกองกลาง</strong> (เปิดโชว์ให้เลือก <strong>เก็บเข้ามือ</strong> หรือ <strong>ทิ้งเลย</strong>) และลากไพ่ในมือทับกันเพื่อจับคู่ตัว V ได้</li>
+                <li><strong>ลำดับเริ่มตาใหม่:</strong> ใครชนะตานี้จะได้สิทธิ์ <strong>เริ่มเล่นก่อนในตาต่อไป</strong> (หากเสมอ คนเริ่มเดิมได้เริ่มต่อ)</li>
+              </ul>
+            </div>
+
+            <div class="rule-panel">
+              <h3>2. กติกา "ไพ่โจ๊ก" และ "ไพ่ขี้"</h3>
+              <ul>
+                <li><strong>ไพ่โจ๊ก:</strong> ตัวเลขเดียวกับใบเปิดกลาง จับคู่กับใบใดก็ได้ (ยกเว้นไพ่ขี้) — <strong>คนเปิดได้โจ๊กจากกองมีสิทธิ์ถกหรือเก็บคนเดียว คนอื่นกินไม่ได้!</strong></li>
+                <li><strong>ไพ่ขี้:</strong> ตัวเลขที่บวกกับโจ๊กได้ 10 (A&#8596;9, 2&#8596;8, 3&#8596;7, 4&#8596;6) <strong>ห้ามจับคู่เด็ดขาด</strong> ต้องทิ้งอย่างเดียว ถ้าถืออยู่จะน็อคไม่ได้</li>
+                <li>หากโจ๊กเป็น <strong>5, 10, J, Q, K</strong> ตานั้นจะ <strong>ไม่มีไพ่ขี้</strong></li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Right Column -->
+          <div class="rules-col">
+            <div class="rule-panel">
+              <h3>3. เงื่อนไขน็อคชนะ (ถือครบ 6 ใบ ไม่มีไพ่ขี้)</h3>
+              <ul>
+                <li><strong>เลข A–9:</strong> จับคู่ให้แต้มรวมกันได้ 10 พอดี (A+9, 2+8, 3+7, 4+6, 5+5)</li>
+                <li><strong>ไพ่ 10, J, Q, K:</strong> จับคู่เฉพาะตัวที่เหมือนกัน (10+10, J+J, Q+Q, K+K)</li>
+                <li><strong>เซ็ตพิเศษ:</strong> ถือ <strong>ไพ่ขอบ (K, Q, J — หรือรวม 10 ด้วยเมื่อเล่น 4 คน)</strong> ครบทั้ง 6 ใบ หรือ <strong>คู่สี</strong> &bull; <strong>ตองตอนแจก (3 เท่า):</strong> เปิดไพ่แจกมาได้ 3 ใบเหมือนกัน รับ <strong>3 เท่าจากทุกคน</strong> (ตองชนตองเทียบความใหญ่ A&gt;K&gt;...&gt;2)</li>
+              </ul>
+            </div>
+
+            <div class="rule-panel rule-panel-score">
+              <h3 id="rules-money-heading">4. การจ่ายเงินเดิมพัน (ทุนเริ่มต้นคนละ 100 ฿)</h3>
+              <div class="score-rule-row">
+                <span id="rules-tag-thok" class="score-tag tag-thok">ถก (+2 / -2 ฿)</span>
+                <span>เปิดไพ่จั่วจากกองกลางเองแล้วน็อคชนะทันที (รับเงินจากกองบอท!)</span>
+              </div>
+              <div class="score-rule-row">
+                <span id="rules-tag-kin" class="score-tag tag-kin">กิน (+1 / -1 ฿)</span>
+                <span>น็อคจากไพ่ที่อีกฝ่ายเปิดจั่ว (มีสิทธิ์กดกินก่อนคนจั่ว!) หรือเก็บจากกองทิ้งฝั่งซ้าย</span>
+              </div>
+              <div class="score-rule-row">
+                <span class="score-tag tag-draw">เสมอ (0 ฿)</span>
+                <span>ไพ่ในกองจั่วหมดแล้วยังไม่มีใครน็อค ไม่เสียเงิน เริ่มตาใหม่</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rules-screen-footer">
+          <button type="button" id="btn-rules-back" class="btn btn-secondary btn-large">&larr; เปลี่ยนสำรับ / เรทเงิน</button>
+          <button type="button" id="btn-start-game" class="btn btn-gold btn-xl pulse-btn">เข้าใจแล้ว เริ่มเล่นเกม!</button>
+        </div>
+      </div>
+
+      <!-- ===================================================
+           STEP 3: GAME TABLE SCREEN
+           =================================================== -->
+      <div id="game-screen" class="hidden">
+
+        <!-- Top Header / HUD Bar with Thai Baht Purse Pills -->
+        <div id="top-bar">
+          <div class="hud-left">
+            <div class="money-pill bot-money-pill">
+              <img src="assets/money/sack.png" alt="" class="ui-money-icon">
+              <span id="hud-bot-label" class="score-label">บอท</span>
+              <span id="bot-score" class="score-value">100</span>
+              <span id="hud-bot-unit" class="score-unit">฿</span>
+              <span id="bot-chip-delta" class="chip-delta hidden"></span>
+            </div>
+            <div class="money-pill player-money-pill">
+              <img id="hud-player-wealth-icon" src="assets/money/pouch.png" alt="" class="ui-money-icon">
+              <span class="score-label">คุณ</span>
+              <span id="player-score" class="score-value">100</span>
+              <span class="score-unit">฿</span>
+              <span id="hud-debt-tag" class="hud-debt-tag hidden">หนี้ 0฿</span>
+              <span id="player-chip-delta" class="chip-delta hidden"></span>
+            </div>
+          </div>
+
+          <div class="hud-center">
+            <div class="round-pill">
+              <span class="round-item">ตาที่ <strong id="round-num">1</strong></span>
+              <span class="round-sep">|</span>
+              <span class="round-item joker-tag">โจ๊ก: <strong id="hud-joker">-</strong></span>
+              <span class="round-sep">|</span>
+              <span class="round-item dead-tag">ไพ่ขี้: <strong id="hud-dead">-</strong></span>
+              <span class="round-sep">|</span>
+              <span class="round-item">เหลือ: <strong id="hud-deck">41</strong> ใบ</span>
+            </div>
+          </div>
+
+          <div class="hud-right">
+            <button type="button" id="btn-sound" class="hud-btn" title="เปิด/ปิดเสียง">เสียง: เปิด</button>
+            <button type="button" id="btn-rules" class="hud-btn" title="กติกา">กติกา</button>
+            <button type="button" id="btn-home" class="hud-btn" title="กลับหน้าแรก">หน้าแรก</button>
+            <button type="button" id="btn-reset" class="hud-btn hud-btn-warn" title="รีเซ็ตเงิน">รีเซ็ต</button>
+          </div>
+        </div>
+
+        <!-- Bot Area: Top-Left Bot Cash Pile + Bot 5 Cards + Speech -->
+        <div id="bot-area">
+          <div id="bot-money-pile" class="cash-mat bot-cash-mat" title="กองเงินของบอท">
+            <div class="cash-mat-header">
+              <span class="cash-owner">เงินบอท</span>
+              <span id="bot-mat-amount" class="cash-amount">100 ฿</span>
+            </div>
+            <div id="bot-cash-visual" class="cash-visual bot-cash-visual"></div>
+          </div>
+
+          <div id="bot-hand" class="hand-row bot-hand-row"></div>
+          <div id="bot-speech" class="speech-bubble hidden"></div>
+          <div id="multi-bots-row" class="multi-bots-row hidden"></div>
+        </div>
+
+        <!-- Center Table Area (Counter-clockwise layout) -->
+        <div id="table-center">
+
+          <!-- Left Zone: Opponent's (Bot's) Discard Pile (Player can pick up) -->
+          <div id="left-zone" class="table-zone">
+            <div id="left-zone-title" class="zone-title">กองทิ้งคู่แข่ง (ซ้าย)</div>
+            <div id="bot-discard-slot" class="pile-slot" role="button" aria-label="เก็บไพ่จากกองทิ้งคู่แข่ง">
+              <div class="empty-slot-label">ยังไม่มีไพ่ทิ้ง</div>
+            </div>
+            <div id="bot-discard-hint" class="zone-hint hidden">แตะเพื่อเก็บไพ่ใบนี้</div>
+            <div id="bot-discard-count" class="pile-count">0 ใบ</div>
+          </div>
+
+          <!-- Center Zone: Draw Pile + Face-up Joker Card + Drawn Spotlight -->
+          <div id="center-zone" class="table-zone">
+            <div class="center-piles">
+              <!-- Draw Pile -->
+              <div class="center-pile-col">
+                <div class="zone-title">กองจั่วกลาง</div>
+                <div id="draw-pile-slot" class="pile-slot" role="button" aria-label="จั่วไพ่จากกองจั่วกลาง">
+                  <div class="empty-slot-label">หมดกอง</div>
+                </div>
+                <div id="draw-pile-hint" class="zone-hint hidden">แตะเพื่อจั่ว</div>
+                <div id="draw-pile-count" class="pile-count">41 ใบ</div>
+              </div>
+
+              <!-- Face-up Joker Indicator -->
+              <div class="center-pile-col">
+                <div class="zone-title joker-title">ไพ่โจ๊กประจำตา</div>
+                <div id="joker-card-slot" class="pile-slot joker-slot"></div>
+                <div id="dead-card-note" class="dead-note">ไม่มีไพ่ขี้</div>
+              </div>
+
+              <!-- Drawn Card Face-Up Spotlight (pops up big when opened!) -->
+              <div id="drawn-spotlight" class="center-pile-col hidden">
+                <div id="drawn-spotlight-title" class="zone-title spotlight-title">ไพ่ที่เปิดจั่ว</div>
+                <div id="drawn-card-slot" class="pile-slot spotlight-slot"></div>
+                <div id="drawn-spotlight-sub" class="spotlight-sub">เปิดให้เห็นทุกคน</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Zone: Player's Discard Pile (Always discard here) -->
+          <div id="right-zone" class="table-zone">
+            <div class="zone-title">กองทิ้งของเรา (ขวา)</div>
+            <div id="player-discard-slot" class="pile-slot" role="button" aria-label="ทิ้งไพ่ลงกองทิ้งของเรา">
+              <div class="empty-slot-label">ลากหรือแตะทิ้งฝั่งนี้</div>
+            </div>
+            <div id="player-discard-hint" class="zone-hint hidden">แตะเพื่อทิ้งไพ่ลงกองนี้</div>
+            <div id="player-discard-count" class="pile-count">0 ใบ</div>
+          </div>
+
+        </div>
+
+        <!-- Status & Action Bar above Player Hand -->
+        <div id="action-bar">
+          <div id="status-banner" class="status-banner">กำลังแจกไพ่...</div>
+          <div id="action-buttons" class="action-buttons">
+            <button type="button" id="btn-knock-thok" class="btn btn-gold pulse-btn hidden">ถก! น็อคชนะ (+2 ฿)</button>
+            <button type="button" id="btn-knock-kin" class="btn btn-emerald pulse-btn hidden">กิน! น็อคชนะ (+1 ฿)</button>
+            <button type="button" id="btn-pass-kin" class="btn btn-secondary hidden">ผ่าน</button>
+            <button type="button" id="btn-keep-drawn" class="btn btn-emerald hidden">เก็บเข้ามือ</button>
+            <button type="button" id="btn-discard-drawn" class="btn btn-danger hidden">ทิ้งใบนี้เลย</button>
+            <button type="button" id="btn-discard-selected" class="btn btn-danger hidden">ทิ้งไพ่ที่เลือก</button>
+            <button type="button" id="btn-sort-hand" class="btn btn-subtle">จัดเรียงคู่</button>
+          </div>
+        </div>
+
+        <!-- Player Area: Left-Side Player Cash Pile + Player Hand -->
+        <div id="player-area">
+          <div id="player-money-pile" class="cash-mat player-cash-mat">
+            <div class="cash-mat-header">
+              <span class="cash-owner">กองเงินคุณ</span>
+              <span id="player-mat-amount" class="cash-amount">100 ฿</span>
+            </div>
+            <div id="player-debt-banner" class="debt-banner hidden">ติดหนี้: 0 ฿ (หักตอนชนะ)</div>
+            <div id="player-cash-visual" class="cash-visual player-cash-visual"></div>
+          </div>
+
+          <div id="player-hand" class="hand-row player-hand-row"></div>
+          <div id="drag-toast" class="hidden"></div>
+        </div>
+
+      </div>
+
+      <!-- GPU Card & Money Flight Animation Layer -->
+      <div id="fx-layer"></div>
+
+      <!-- Round Result Overlay -->
+      <div id="result-overlay" class="overlay hidden">
+        <div class="modal-card result-modal">
+          <div id="result-badge" class="result-badge">ถก +2 ฿</div>
+          <h2 id="result-title" class="result-title">คุณชนะตานี้!</h2>
+          <p id="result-desc" class="result-desc"></p>
+
+          <div class="result-hands-wrap">
+            <div class="result-hand-block">
+              <div id="result-winner-label" class="result-hand-label">ไพ่ที่น็อคชนะ</div>
+              <div id="result-winner-cards" class="result-cards-row"></div>
+            </div>
+            <div class="result-hand-block">
+              <div id="result-other-label" class="result-hand-label">ไพ่ของอีกฝ่าย</div>
+              <div id="result-other-cards" class="result-cards-row"></div>
+            </div>
+          </div>
+
+          <div class="result-scoreboard">
+            <div class="result-score-item">
+              <span class="result-chip-header"><img id="result-player-icon" src="assets/money/cashstack.png" alt="" class="ui-money-icon-lg"> เงินของคุณ</span>
+              <strong id="result-player-score">100 ฿</strong>
+              <div id="result-debt-note" class="result-debt-note hidden"></div>
+            </div>
+            <div class="result-score-vs">VS</div>
+            <div class="result-score-item">
+              <span class="result-chip-header"><img src="assets/money/sack.png" alt="" class="ui-money-icon-lg"> <span id="result-bot-header-text">เงินของบอท</span></span>
+              <strong id="result-bot-score">100 ฿</strong>
+              <div id="result-multi-bots-summary" class="result-multi-bots-summary hidden"></div>
+              <div id="result-bot-note" class="result-bot-note hidden"></div>
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" id="btn-result-lobby" class="btn btn-secondary">กลับหน้าแรก</button>
+            <button type="button" id="btn-borrow-in-result" class="btn btn-emerald hidden">ยืมเงินทุน (+100 ฿)</button>
+            <button type="button" id="btn-next-round" class="btn btn-gold btn-large">เริ่มตาต่อไป</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- In-Game Quick Rules Modal -->
+      <div id="rules-overlay" class="overlay hidden">
+        <div class="modal-card rules-modal">
+          <div class="modal-header">
+            <h2>กติกาไพ่ผสมสิบ (ฉบับคุณยาย)</h2>
+            <button type="button" id="btn-close-rules" class="btn-close">&times;</button>
+          </div>
+          <div class="modal-body rules-body">
+            <h3>1. การจัดวางโต๊ะ &amp; การเล่น</h3>
+            <ul>
+              <li>แจกไพ่คนละ <strong>5 ใบ</strong> และเปิดไพ่ตรงกลาง 1 ใบเป็น <strong>ไพ่โจ๊ก</strong> ประจำตา</li>
+              <li>ตาเราให้เลือก <strong>เก็บไพ่จากกองทิ้งฝั่งซ้าย</strong> หรือ <strong>จั่วไพ่จากกองกลาง</strong> (เปิดโชว์ให้เลือก <strong>เก็บเข้ามือ</strong> หรือ <strong>ทิ้งเลย</strong>)</li>
+              <li>สามารถ <strong>ลากไพ่ในมือทับกัน</strong> เพื่อจับคู่ตัว V, ลากออกเพื่อแตกคู่ และลากไปวางทิ้งที่กองขวาได้</li>
+              <li><strong>ผู้ชนะเริ่มก่อน:</strong> ใครชนะตานี้จะได้สิทธิ์ <strong>เริ่มเล่นก่อนในตาต่อไป</strong> (หากเสมอ คนเริ่มเดิมได้เริ่มต่อ)</li>
+            </ul>
+
+            <h3>2. ไพ่โจ๊ก และ ไพ่ขี้</h3>
+            <ul>
+              <li><strong>ไพ่โจ๊ก:</strong> ตัวเลขเดียวกับใบเปิดกลาง จับคู่กับใบใดก็ได้ (ยกเว้นไพ่ขี้) — <strong>หากเปิดได้โจ๊กจากกองกลาง มีสิทธิ์ถกหรือเก็บคนเดียว คนอื่นไม่มีสิทธิ์กินใบนี้</strong></li>
+              <li><strong>ไพ่ขี้:</strong> ตัวเลขที่บวกกับโจ๊กแล้วได้ 10 (เช่น โจ๊ก 3 &rarr; ขี้ 7) <strong>ห้ามจับคู่เด็ดขาด</strong> ต้องทิ้งเท่านั้น ถ้าถืออยู่จะน็อคไม่ได้</li>
+              <li>หากโจ๊กเป็น <strong>5, 10, J, Q, K</strong> ตานั้นจะ <strong>ไม่มีไพ่ขี้</strong></li>
+            </ul>
+
+            <h3>3. เงื่อนไขน็อคชนะ (6 ใบ ไม่มีไพ่ขี้)</h3>
+            <ul>
+              <li>จับคู่ครบ <strong>3 คู่</strong>: เลข <strong>A+9, 2+8, 3+7, 4+6, 5+5</strong> และ <strong>10+10, J+J, Q+Q, K+K</strong></li>
+              <li><strong>เซ็ตพิเศษ:</strong> ถือ <strong>ไพ่ขอบ (K, Q, J — หรือ 10, J, Q, K เมื่อเล่น 4 คน)</strong> ครบทั้ง 6 ใบ หรือ <strong>คู่สี (สีเดียวกันทั้ง 6 ใบ / 3 คู่สี)</strong></li>
+            </ul>
+
+            <h3>4. การจ่ายเงิน (กิน และ ถก)</h3>
+            <ul>
+              <li><strong>ตองตอนแจก (3 เท่า):</strong> เปิดไพ่ 5 ใบแรกแล้วได้ตอง (3 ใบเลขเดียวกัน) รับเงิน <strong>3 เท่าจากทุกคน</strong> (เรท 1/2 ฿ = 3 ฿ จากทุกคน) หากได้ตองพร้อมกันเทียบความใหญ่ไพ่ (<strong>A &gt; K &gt; Q &gt; J &gt; 10 &gt; ... &gt; 2</strong>)</li>
+              <li><strong>ถก (2 เท่า):</strong> เปิดจั่วจากกองกลางเองแล้วน็อคชนะทันที (รับจากทุกคนในวง)</li>
+              <li><strong>กิน (1 เท่า):</strong> น็อคจากไพ่ที่อีกฝ่ายเปิดจั่วกลางโต๊ะ (มีสิทธิ์กดกินก่อนคนจั่ว!) หรือเก็บจากกองทิ้งฝั่งซ้าย</li>
+              <li><strong>เสมอ (0 ฿):</strong> ไพ่ในกองจั่วหมดแล้วยังไม่มีใครน็อค</li>
+            </ul>
+          </div>
+          <div class="modal-actions">
+            <button type="button" id="btn-ok-rules" class="btn btn-emerald">เข้าใจแล้ว</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- New Game Modal (Pick Starting Bankroll when overwriting existing save) -->
+      <div id="newgame-overlay" class="overlay hidden">
+        <div class="modal-card newgame-modal">
+          <h2>เริ่มเกมใหม่ — เลือกเงินตั้งต้น</h2>
+          <p class="newgame-warn">การเริ่มเกมใหม่จะล้างยอดเงินสะสม หนี้ค้าง และสถิติเดิมทั้งหมด</p>
+          <div class="start-money-choices" id="modal-bankroll-choices">
+            <div class="bankroll-card active" data-startcash="100" role="button" tabindex="0">
+              <img src="assets/money/note_100.png" alt="" class="bankroll-img">
+              <div class="bankroll-val">100 ฿</div>
+              <div class="bankroll-sub">มาตรฐานฉบับคุณยาย</div>
+            </div>
+            <div class="bankroll-card" data-startcash="200" role="button" tabindex="0">
+              <img src="assets/money/nstack_100.png" alt="" class="bankroll-img">
+              <div class="bankroll-val">200 ฿</div>
+              <div class="bankroll-sub">ทุนกำลังดี เล่นเพลิน</div>
+            </div>
+            <div class="bankroll-card" data-startcash="500" role="button" tabindex="0">
+              <img src="assets/money/note_500.png" alt="" class="bankroll-img">
+              <div class="bankroll-val">500 ฿</div>
+              <div class="bankroll-sub">ทุนเจ้าสัว พร้อมลุย</div>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button type="button" id="btn-cancel-newgame" class="btn btn-secondary">ยกเลิก</button>
+            <button type="button" id="btn-confirm-newgame" class="btn btn-gold btn-large">ยืนยันเริ่มเกมใหม่</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Borrow Loan Modal (shown when Player has 0 Baht and starts next round) -->
+      <div id="borrow-overlay" class="overlay hidden">
+        <div class="modal-card confirm-modal">
+          <img src="assets/money/note_100.png" alt="" class="borrow-note-img">
+          <h2>เงินหน้าตักหมดแล้ว (0 ฿)</h2>
+          <p id="borrow-modal-desc">ขอยืมเงินทุนเพิ่ม <strong>+100 ฿</strong> เพื่อเล่นต่อไหมครับ?<br>ยอดที่ยืมจะลงบัญชีหนี้ไว้และ <strong>หักคืนอัตโนมัติตอนชนะ</strong> (ไม่มีดอกเบี้ย)</p>
+          <div class="modal-actions">
+            <button type="button" id="btn-borrow-home" class="btn btn-secondary">กลับหน้าแรก</button>
+            <button type="button" id="btn-confirm-borrow" class="btn btn-gold btn-large">ยืมเงิน +100 ฿ เล่นต่อ</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reset Confirmation Modal -->
+      <div id="reset-overlay" class="overlay hidden">
+        <div class="modal-card confirm-modal">
+          <h2 id="reset-modal-title">รีเซ็ตเงินเป็น 100 ฿ ทั้งคู่?</h2>
+          <p id="reset-modal-desc">เงินของคุณและบอทจะกลับไปเริ่มต้นที่คนละ 100 ฿ และเริ่มแจกไพ่ตาใหม่</p>
+          <div class="modal-actions">
+            <button type="button" id="btn-cancel-reset" class="btn btn-secondary">ยกเลิก</button>
+            <button type="button" id="btn-confirm-reset" class="btn btn-danger">ยืนยันรีเซ็ต</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================
+           MULTIPLAYER LOBBY SCREEN (2-4 PLAYERS ONLINE)
+           =================================================== -->
+      <div id="mp-lobby-screen" class="hidden">
+        <div class="mp-lobby-header">
+          <div>
+            <h1 class="lobby-title">เล่นกับเพื่อน <span class="lobby-sub-badge">2&ndash;4 คน ออนไลน์</span></h1>
+            <p class="lobby-subtitle">สร้างห้องรับรหัส 4 หลัก หรือกรอกรหัสเข้าวงไพ่เพื่อน (ไม่ต้องเปิดคอม)</p>
+          </div>
+          <button type="button" id="mp-btn-back-title" class="hud-btn lobby-back-btn">&larr; กลับหน้าหลัก</button>
+        </div>
+
+        <div id="mp-error-banner" class="mp-error-banner hidden"></div>
+
+        <!-- Setup View: Create or Join -->
+        <div id="mp-setup-view">
+          <div class="mp-profile-bar">
+            <div class="mp-field-inline">
+              <label for="mp-name-input" class="mp-label">ชื่อของคุณ:</label>
+              <input type="text" id="mp-name-input" class="mp-input" maxlength="14" placeholder="เช่น บาส, ฟ้า">
+            </div>
+            <div class="mp-field-inline">
+              <span class="mp-label">สำรับ:</span>
+              <div id="mp-deck-pills" class="mp-pill-group">
+                <button type="button" class="mp-pill active" data-mp-deck="deck1">สำรับ 1</button>
+                <button type="button" class="mp-pill" data-mp-deck="deck2">สำรับ 2</button>
+                <button type="button" class="mp-pill" data-mp-deck="deck3">สำรับ 3</button>
+              </div>
+            </div>
+            <div class="mp-field-inline">
+              <span class="mp-label">หลังไพ่:</span>
+              <div id="mp-back-pills" class="mp-pill-group">
+                <button type="button" class="mp-pill active" data-mp-back="red">แดง</button>
+                <button type="button" class="mp-pill" data-mp-back="blue">น้ำเงิน</button>
+                <button type="button" class="mp-pill" data-mp-back="green">เขียว</button>
+                <button type="button" class="mp-pill" data-mp-back="gold">ทอง</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mp-two-col">
+            <!-- Left: Create Room -->
+            <div class="mp-card">
+              <h2 class="mp-card-title">สร้างห้องใหม่ (เป็นเจ้ามือ)</h2>
+              <div class="mp-opt-row">
+                <span class="mp-opt-label">จำนวนผู้เล่นสูงสุด</span>
+                <div class="mp-pill-group" id="mp-maxplayers-group">
+                  <button type="button" class="mp-pill" data-val="2">2 คน</button>
+                  <button type="button" class="mp-pill" data-val="3">3 คน</button>
+                  <button type="button" class="mp-pill active" data-val="4">4 คน</button>
+                </div>
+              </div>
+              <div class="mp-opt-row">
+                <span class="mp-opt-label">เงินตั้งต้นคนละ</span>
+                <div class="mp-pill-group" id="mp-cash-group">
+                  <button type="button" class="mp-pill active" data-val="100">100 ฿</button>
+                  <button type="button" class="mp-pill" data-val="200">200 ฿</button>
+                  <button type="button" class="mp-pill" data-val="500">500 ฿</button>
+                </div>
+              </div>
+              <div class="mp-opt-row">
+                <span class="mp-opt-label">เรทเดิมพันต่อตา</span>
+                <div class="mp-pill-group" id="mp-bet-group">
+                  <button type="button" class="mp-pill active" data-val="low">1 / 2 ฿</button>
+                  <button type="button" class="mp-pill" data-val="mid">5 / 10 ฿</button>
+                  <button type="button" class="mp-pill" data-val="high">20 / 40 ฿</button>
+                </div>
+              </div>
+              <div class="mp-opt-row">
+                <span class="mp-opt-label">โหมดตัวช่วย</span>
+                <div class="mp-pill-group" id="mp-mode-group">
+                  <button type="button" class="mp-pill active" data-val="easy">โหมดง่าย</button>
+                  <button type="button" class="mp-pill" data-val="normal">โหมดปกติ</button>
+                </div>
+              </div>
+              <div class="mp-card-cta">
+                <button type="button" id="mp-btn-create" class="btn btn-gold btn-large">สร้างห้องเลย!</button>
+              </div>
+            </div>
+
+            <!-- Right: Join Room -->
+            <div class="mp-card mp-card-join">
+              <h2 class="mp-card-title">เข้าห้องเพื่อน</h2>
+              <p class="mp-join-desc">ขอเลขห้อง 4 หลักจากเพื่อนที่กดสร้างห้อง แล้วกรอกด้านล่างได้เลยครับ</p>
+              <input type="tel" id="mp-code-input" class="mp-code-input" maxlength="4" placeholder="0000" autocomplete="off">
+              <div class="mp-card-cta">
+                <button type="button" id="mp-btn-join" class="btn btn-emerald btn-large">เข้าห้องนี้</button>
+              </div>
+              <div id="mp-rejoin-box" class="mp-rejoin-box hidden">
+                <button type="button" id="mp-btn-rejoin" class="btn btn-secondary">กลับเข้าห้องเดิม (<span id="mp-rejoin-code">----</span>)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Waiting Room View -->
+        <div id="mp-waiting-view" class="hidden">
+          <div class="mp-waiting-top">
+            <div class="mp-code-hero">
+              <span class="mp-code-hero-label">รหัสห้อง</span>
+              <strong id="mp-wait-code" class="mp-code-hero-val">----</strong>
+            </div>
+            <div class="mp-share-btns">
+              <button type="button" id="mp-btn-copy-code" class="btn btn-secondary">คัดลอกรหัส</button>
+              <button type="button" id="mp-btn-copy-link" class="btn btn-emerald">คัดลอกลิงก์ชวนเพื่อน</button>
+            </div>
+            <div id="mp-wait-meta" class="mp-wait-meta">ทุน 100 ฿ &bull; กิน 1฿ / ถก 2฿ &bull; โหมดง่าย</div>
+          </div>
+
+          <div id="mp-wait-seats" class="mp-wait-seats"></div>
+
+          <div class="mp-wait-footer">
+            <button type="button" id="mp-btn-leave-wait" class="btn btn-danger">ออกจากห้อง</button>
+            <div id="mp-wait-hint" class="mp-wait-hint">รอเพื่อนเข้าห้องอย่างน้อย 2 คน...</div>
+            <button type="button" id="mp-btn-start-match" class="btn btn-gold btn-xl pulse-btn hidden">เริ่มแจกไพ่!</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================
+           MULTIPLAYER GAME TABLE SCREEN (2-4 PLAYERS)
+           =================================================== -->
+      <div id="mp-game-screen" class="hidden">
+        <!-- Top HUD Bar -->
+        <div class="mp-top-bar">
+          <div class="hud-left">
+            <div class="mp-room-pill">ห้อง <strong id="mp-hud-code">----</strong></div>
+            <div class="money-pill player-money-pill">
+              <img id="mp-hud-wealth-icon" src="assets/money/pouch.png" alt="" class="ui-money-icon">
+              <span id="mp-hud-my-name" class="score-label">คุณ</span>
+              <span id="mp-hud-my-cash" class="score-value">100</span>
+              <span class="score-unit">฿</span>
+              <span id="mp-hud-my-debt" class="hud-debt-tag hidden">หนี้ 0฿</span>
+            </div>
+          </div>
+
+          <div class="hud-center">
+            <div class="round-pill">
+              <span class="round-item">ตาที่ <strong id="mp-hud-round">1</strong></span>
+              <span class="round-sep">|</span>
+              <span class="round-item joker-tag">โจ๊ก: <strong id="mp-hud-joker">-</strong></span>
+              <span class="round-sep">|</span>
+              <span class="round-item dead-tag">ไพ่ขี้: <strong id="mp-hud-dead">-</strong></span>
+              <span class="round-sep">|</span>
+              <span class="round-item">เหลือ: <strong id="mp-hud-deck">41</strong> ใบ</span>
+            </div>
+          </div>
+
+          <div class="hud-right">
+            <button type="button" id="mp-btn-rules" class="hud-btn">กติกา</button>
+            <button type="button" id="mp-btn-exit" class="hud-btn hud-btn-warn">ออกห้อง</button>
+          </div>
+        </div>
+
+        <!-- Opponents Strip (1 to 3 friends in counter-clockwise seating) -->
+        <div id="mp-opponents-area"></div>
+
+        <!-- Center Table (Left neighbor discard | Center draw/joker/spotlight | Right own discard) -->
+        <div id="mp-table-center">
+          <div id="mp-left-zone" class="table-zone">
+            <div id="mp-left-title" class="zone-title">กองทิ้งฝั่งซ้าย</div>
+            <div id="mp-left-discard-slot" class="pile-slot" role="button">
+              <div class="empty-slot-label">ยังไม่มีไพ่ทิ้ง</div>
+            </div>
+            <div id="mp-left-hint" class="zone-hint hidden">แตะเพื่อเก็บไพ่ใบนี้</div>
+            <div id="mp-left-count" class="pile-count">0 ใบ</div>
+          </div>
+
+          <div id="mp-center-zone" class="table-zone center-zone">
+            <div class="center-piles">
+              <div class="center-pile-col">
+                <div class="zone-title">กองจั่วกลาง</div>
+                <div id="mp-draw-slot" class="pile-slot" role="button"></div>
+                <div id="mp-draw-hint" class="zone-hint hidden">แตะเพื่อเปิดไพ่</div>
+                <div id="mp-draw-count" class="pile-count">41 ใบ</div>
+              </div>
+
+              <div class="center-pile-col">
+                <div class="zone-title joker-title">ไพ่โจ๊กประจำตา</div>
+                <div id="mp-joker-slot" class="pile-slot joker-slot"></div>
+                <div id="mp-dead-note" class="dead-note">ไม่มีไพ่ขี้</div>
+              </div>
+
+              <div id="mp-drawn-spotlight" class="center-pile-col hidden">
+                <div id="mp-drawn-title" class="zone-title spotlight-title">ไพ่เปิดจั่ว</div>
+                <div id="mp-drawn-slot" class="pile-slot spotlight-slot"></div>
+                <div id="mp-drawn-sub" class="spotlight-sub">เปิดให้เห็นทุกคน</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="mp-right-zone" class="table-zone">
+            <div class="zone-title">กองทิ้งของเรา (ขวา)</div>
+            <div id="mp-right-discard-slot" class="pile-slot" role="button">
+              <div class="empty-slot-label">ลากหรือแตะทิ้งฝั่งนี้</div>
+            </div>
+            <div id="mp-right-hint" class="zone-hint hidden">แตะเพื่อทิ้งไพ่ที่เลือก</div>
+            <div id="mp-right-count" class="pile-count">0 ใบ</div>
+          </div>
+        </div>
+
+        <!-- Action Bar -->
+        <div id="mp-action-bar">
+          <div id="mp-status-banner" class="status-banner">กำลังเชื่อมต่อห้อง...</div>
+          <div class="action-buttons">
+            <button type="button" id="mp-btn-thok" class="btn btn-gold pulse-btn hidden">ถก! น็อคชนะ</button>
+            <button type="button" id="mp-btn-kin" class="btn btn-emerald pulse-btn hidden">กิน! น็อคชนะ</button>
+            <button type="button" id="mp-btn-pass" class="btn btn-secondary hidden">ผ่าน</button>
+            <button type="button" id="mp-btn-keep" class="btn btn-emerald hidden">เก็บเข้ามือ</button>
+            <button type="button" id="mp-btn-discard-drawn" class="btn btn-danger hidden">ทิ้งใบนี้เลย</button>
+            <button type="button" id="mp-btn-discard-sel" class="btn btn-danger hidden">ทิ้งไพ่ที่เลือก</button>
+            <button type="button" id="mp-btn-sort" class="btn btn-subtle hidden">จัดเรียงคู่</button>
+          </div>
+        </div>
+
+        <!-- Player Area: Left Cash Mat + Right Hand -->
+        <div id="mp-player-area">
+          <div id="mp-money-pile" class="cash-mat player-cash-mat">
+            <div class="cash-mat-header">
+              <span class="cash-owner">กองเงินคุณ</span>
+              <span id="mp-mat-amount" class="cash-amount">100 ฿</span>
+            </div>
+            <div id="mp-debt-banner" class="debt-banner hidden">ติดหนี้: 0 ฿</div>
+            <div id="mp-cash-visual" class="cash-visual player-cash-visual"></div>
+          </div>
+          <div id="mp-player-hand" class="hand-row player-hand-row"></div>
+          <div id="mp-drag-toast" class="hidden"></div>
+        </div>
+      </div>
+
+      <!-- Multiplayer Round Result Modal -->
+      <div id="mp-result-overlay" class="overlay hidden">
+        <div class="modal-card mp-result-modal">
+          <div id="mp-res-badge" class="result-badge">ถก!</div>
+          <h2 id="mp-res-title" class="result-title">สรุปผลตาที่ 1</h2>
+          <p id="mp-res-desc" class="result-desc"></p>
+          <div id="mp-res-hands" class="mp-res-hands"></div>
+          <div id="mp-res-scores" class="mp-res-scores"></div>
+          <div class="modal-actions">
+            <button type="button" id="mp-res-leave" class="btn btn-secondary">ออกจากห้อง</button>
+            <button type="button" id="mp-res-borrow" class="btn btn-emerald hidden">ยืมเงินทุน (+100 ฿)</button>
+            <button type="button" id="mp-res-next" class="btn btn-gold btn-large">เริ่มตาต่อไป</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="game.js?v=308"></script>
+  <!-- Online multiplayer paused for now: <script src="multiplayer.js?v=306"></script> -->
+</body>
+</html>

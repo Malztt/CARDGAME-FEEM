@@ -1,0 +1,15 @@
+{
+  "name": "phasomsip-grandma",
+  "version": "3.0.0",
+  "private": true,
+  "description": "ไพ่ผสมสิบ (ฉบับคุณยาย) — Solo Offline + 2-4 Player Online (Vercel + MongoDB Atlas)",
+  "scripts": {
+    "dev": "node dev-server.js"
+  },
+  "dependencies": {
+    "mongodb": "^6.12.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

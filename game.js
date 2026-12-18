@@ -1,0 +1,4163 @@
+/* =========================================================
+   ไพ่ผสมสิบ (ฉบับคุณยาย) — Solo vs Bot
+   3 Real Image Decks + 6 Real Card Backs + Smooth GPU Animations
+   Strict ES5 JavaScript for 100% iPad Gen 2 (iOS 9.3.5) compatibility
+   ========================================================= */
+(function () {
+  'use strict';
+
+  /* ---------------- CONSTANTS ---------------- */
+  var SUITS = ['S', 'H', 'D', 'C'];
+  var SUIT_SYMBOL = {
+    S: '\u2660',
+    H: '\u2665',
+    D: '\u2666',
+    C: '\u2663'
+  };
+  var RANK_LABELS = {
+    1: 'A', 2: '2', 3: '3', 4: '4', 5: '5',
+    6: '6', 7: '7', 8: '8', 9: '9', 10: '10',
+    11: 'J', 12: 'Q', 13: 'K'
+  };
+  var DECK_NAMES = {
+    deck1: 'สำรับที่ 1: คลาสสิกมินิมอล',
+    deck2: 'สำรับที่ 2: การ์ตูนอ่านง่าย',
+    deck3: 'สำรับที่ 3: ดำทองออบซิเดียน'
+  };
+  var BET_RATES = {
+    low:  { key: 'low',  label: 'กิน 1฿ / ถก 2฿',   kin: 1,  thok: 2,  tong: 3 },
+    mid:  { key: 'mid',  label: 'กิน 5฿ / ถก 10฿',  kin: 5,  thok: 10, tong: 15 },
+    high: { key: 'high', label: 'กิน 20฿ / ถก 40฿', kin: 20, thok: 40, tong: 60 }
+  };
+  var STORAGE_KEY = 'phasomsip_grandma_v6';
+
+  function getBetRate() {
+    return BET_RATES[state.settings.bet] || BET_RATES.low;
+  }
+
+  /* ---------------- STATE ---------------- */
+  var state = {
+    screen: 'title', // 'title' | 'lobby' | 'rules' | 'game'
+    hasSave: false,
+    startingMoney: 100,
+    pickedStartCash: 100,
+    playerScore: 100,
+    playerDebt: 0,
+    botScore: 100,
+    bots: [],          // Array of bot objects for 1..3 bots: { index, name, score, hand, discard, speech }
+    activeBotIdx: 0,
+    drawnBotIdx: 0,
+    totalWins: 0,
+    bestNetWorth: 100,
+    roundNum: 1,
+    nextStarter: 'player', // 'player' | 'bot_0' | 'bot_1' | 'bot_2' — winner of previous round goes first next round
+    deck: [],
+    jokerCard: null,
+    jokerRank: null,
+    deadRank: null,
+    playerHand: [],
+    manualPairs: [],   // Explicit pairs in playerHand: [ [idA, idB], ... ]
+    botHand: [],
+    playerDiscard: [], // Right pile (Player discards here)
+    botDiscard: [],    // Left pile (Last bot's discard; Player can pick up)
+    drawnCard: null,   // Face-up card currently in center spotlight
+    drawnOwner: null,  // 'player' or 'bot'
+    lastAcquireSource: null, // 'draw' | 'pick'
+    phase: 'INIT',     // DEALING, PLAYER_CHOOSE, PLAYER_CAN_THOK, PLAYER_CAN_KNOCK_PICK, PLAYER_CAN_STEAL_KIN, PLAYER_DISCARD, BOT_TURN, ROUND_END
+    busy: false,
+    selectedIndex: -1,
+    newlyAddedId: null,
+    timers: [],
+    rotateDismissed: false,
+    stageScale: 1,
+    stageOffsetX: 0,
+    stageOffsetY: 0,
+    settings: {
+      sound: true,
+      deck: 'deck1',           // 'deck1' | 'deck2' | 'deck3'
+      back: 'red',             // 'red' | 'blue' | 'green' | 'gold' | 'sun' | 'purple'
+      mode: 'easy',            // 'easy' (มีตัวช่วย) | 'normal' (โหมดปกติ)
+      bet: 'low',              // 'low' (1/2) | 'mid' (5/10) | 'high' (20/40)
+      botCount: 1,             // 1 | 2 | 3 bots (2..4 players total)
+      colorRule: 'samecolor6'  // 'samecolor6'
+    }
+  };
+
+  /* ---------------- DOM REFERENCES ---------------- */
+  var dom = {};
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function cacheDom() {
+    dom.viewportWrap = $('viewport-wrap');
+    dom.stage = $('stage');
+    dom.fxLayer = $('fx-layer');
+    dom.rotateOverlay = $('rotate-overlay');
+    dom.btnDismissRotate = $('btn-dismiss-rotate');
+
+    // Title, Lobby & Pre-game Rules Screen
+    dom.titleScreen = $('title-screen');
+    dom.titleContinuePanel = $('title-continue-panel');
+    dom.titleFirstPanel = $('title-first-panel');
+    dom.titleWealthIcon = $('title-wealth-icon');
+    dom.titleCashVal = $('title-cash-val');
+    dom.titleDebtWrap = $('title-debt-wrap');
+    dom.titleDebtVal = $('title-debt-val');
+    dom.titleWinsVal = $('title-wins-val');
+    dom.titleBestVal = $('title-best-val');
+    dom.btnContinueGame = $('btn-continue-game');
+    dom.btnOpenNewGame = $('btn-open-newgame');
+    dom.btnFirstStart = $('btn-first-start');
+
+    dom.newgameOverlay = $('newgame-overlay');
+    dom.btnCancelNewGame = $('btn-cancel-newgame');
+    dom.btnConfirmNewGame = $('btn-confirm-newgame');
+
+    dom.lobbyScreen = $('lobby-screen');
+    dom.rulesScreen = $('rules-screen');
+    dom.gameScreen = $('game-screen');
+    dom.lobbyScorePill = $('lobby-score-pill');
+    dom.lobbyWealthIcon = $('lobby-wealth-icon');
+    dom.lobbyCashVal = $('lobby-cash-val');
+    dom.lobbyDebtPill = $('lobby-debt-pill');
+    dom.lobbyWinsVal = $('lobby-wins-val');
+    dom.lobbyBestVal = $('lobby-best-val');
+    dom.btnLobbyTitle = $('btn-lobby-title');
+    dom.btnToRules = $('btn-to-rules');
+    dom.rulesSelectionSummary = $('rules-selection-summary');
+    dom.rulesMoneyHeading = $('rules-money-heading');
+    dom.rulesTagThok = $('rules-tag-thok');
+    dom.rulesTagKin = $('rules-tag-kin');
+    dom.btnRulesBack = $('btn-rules-back');
+    dom.btnStartGame = $('btn-start-game');
+
+    // Top HUD & Left Cash Mats
+    dom.hudBotLabel = $('hud-bot-label');
+    dom.hudBotUnit = $('hud-bot-unit');
+    dom.botScore = $('bot-score');
+    dom.playerScore = $('player-score');
+    dom.hudPlayerWealthIcon = $('hud-player-wealth-icon');
+    dom.hudDebtTag = $('hud-debt-tag');
+    dom.botChipDelta = $('bot-chip-delta');
+    dom.playerChipDelta = $('player-chip-delta');
+    dom.botMoneyPile = $('bot-money-pile');
+    dom.botMatAmount = $('bot-mat-amount');
+    dom.botCashVisual = $('bot-cash-visual');
+    dom.playerMoneyPile = $('player-money-pile');
+    dom.playerMatAmount = $('player-mat-amount');
+    dom.playerDebtBanner = $('player-debt-banner');
+    dom.playerCashVisual = $('player-cash-visual');
+    dom.roundNum = $('round-num');
+    dom.hudJoker = $('hud-joker');
+    dom.hudDead = $('hud-dead');
+    dom.hudDeck = $('hud-deck');
+
+    dom.btnSound = $('btn-sound');
+    dom.btnRules = $('btn-rules');
+    dom.btnHome = $('btn-home');
+    dom.btnReset = $('btn-reset');
+
+    // Table
+    dom.botHand = $('bot-hand');
+    dom.botSpeech = $('bot-speech');
+    dom.multiBotsRow = $('multi-bots-row');
+
+    dom.leftZone = $('left-zone');
+    dom.leftZoneTitle = $('left-zone-title');
+    dom.botDiscardSlot = $('bot-discard-slot');
+    dom.botDiscardHint = $('bot-discard-hint');
+    dom.botDiscardCount = $('bot-discard-count');
+
+    dom.drawPileSlot = $('draw-pile-slot');
+    dom.drawPileHint = $('draw-pile-hint');
+    dom.drawPileCount = $('draw-pile-count');
+
+    dom.jokerCardSlot = $('joker-card-slot');
+    dom.deadCardNote = $('dead-card-note');
+
+    dom.drawnSpotlight = $('drawn-spotlight');
+    dom.drawnSpotlightTitle = $('drawn-spotlight-title');
+    dom.drawnCardSlot = $('drawn-card-slot');
+    dom.drawnSpotlightSub = $('drawn-spotlight-sub');
+
+    dom.rightZone = $('right-zone');
+    dom.playerDiscardSlot = $('player-discard-slot');
+    dom.playerDiscardHint = $('player-discard-hint');
+    dom.playerDiscardCount = $('player-discard-count');
+
+    // Action Bar & Player Hand
+    dom.statusBanner = $('status-banner');
+    dom.btnKnockThok = $('btn-knock-thok');
+    dom.btnKnockKin = $('btn-knock-kin');
+    dom.btnPassKin = $('btn-pass-kin');
+    dom.btnKeepDrawn = $('btn-keep-drawn');
+    dom.btnDiscardDrawn = $('btn-discard-drawn');
+    dom.btnDiscardSelected = $('btn-discard-selected');
+    dom.btnSortHand = $('btn-sort-hand');
+
+    dom.playerArea = $('player-area');
+    dom.playerHand = $('player-hand');
+    dom.dragToast = $('drag-toast');
+
+    // Overlays
+    dom.resultOverlay = $('result-overlay');
+    dom.resultBadge = $('result-badge');
+    dom.resultTitle = $('result-title');
+    dom.resultDesc = $('result-desc');
+    dom.resultWinnerLabel = $('result-winner-label');
+    dom.resultWinnerCards = $('result-winner-cards');
+    dom.resultOtherLabel = $('result-other-label');
+    dom.resultOtherCards = $('result-other-cards');
+    dom.resultPlayerIcon = $('result-player-icon');
+    dom.resultPlayerScore = $('result-player-score');
+    dom.resultDebtNote = $('result-debt-note');
+    dom.resultBotHeaderText = $('result-bot-header-text');
+    dom.resultBotScore = $('result-bot-score');
+    dom.resultMultiBotsSummary = $('result-multi-bots-summary');
+    dom.resultBotNote = $('result-bot-note');
+    dom.btnBorrowInResult = $('btn-borrow-in-result');
+    dom.btnNextRound = $('btn-next-round');
+    dom.btnResultLobby = $('btn-result-lobby');
+
+    dom.borrowOverlay = $('borrow-overlay');
+    dom.borrowModalDesc = $('borrow-modal-desc');
+    dom.btnBorrowHome = $('btn-borrow-home');
+    dom.btnConfirmBorrow = $('btn-confirm-borrow');
+
+    dom.rulesOverlay = $('rules-overlay');
+    dom.btnCloseRules = $('btn-close-rules');
+    dom.btnOkRules = $('btn-ok-rules');
+
+    dom.resetOverlay = $('reset-overlay');
+    dom.resetModalTitle = $('reset-modal-title');
+    dom.resetModalDesc = $('reset-modal-desc');
+    dom.btnCancelReset = $('btn-cancel-reset');
+    dom.btnConfirmReset = $('btn-confirm-reset');
+  }
+
+  /* ---------------- STORAGE (Single Persistent Wallet, Safe for iOS 9) ---------------- */
+  function loadSavedData() {
+    try {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        state.hasSave = false;
+        return;
+      }
+      var parsed = JSON.parse(raw);
+      if (parsed.hasSave) {
+        state.hasSave = true;
+      }
+      if (typeof parsed.startingMoney === 'number' && parsed.startingMoney > 0) {
+        state.startingMoney = parsed.startingMoney;
+        state.pickedStartCash = parsed.startingMoney;
+      }
+      if (typeof parsed.playerScore === 'number') { state.playerScore = Math.max(0, parsed.playerScore); }
+      if (typeof parsed.playerDebt === 'number') { state.playerDebt = Math.max(0, parsed.playerDebt); }
+      if (typeof parsed.botScore === 'number') { state.botScore = Math.max(0, parsed.botScore); }
+      if (typeof parsed.totalWins === 'number') { state.totalWins = Math.max(0, parsed.totalWins); }
+      if (typeof parsed.bestNetWorth === 'number') {
+        state.bestNetWorth = Math.max(parsed.bestNetWorth, state.playerScore - state.playerDebt);
+      } else {
+        state.bestNetWorth = Math.max(state.startingMoney, state.playerScore - state.playerDebt);
+      }
+      if (typeof parsed.roundNum === 'number' && parsed.roundNum >= 1) { state.roundNum = parsed.roundNum; }
+      if (parsed.nextStarter === 'player' || parsed.nextStarter === 'bot' ||
+          parsed.nextStarter === 'bot_0' || parsed.nextStarter === 'bot_1' || parsed.nextStarter === 'bot_2') {
+        state.nextStarter = parsed.nextStarter;
+      }
+      if (parsed.settings) {
+        if (typeof parsed.settings.sound === 'boolean') { state.settings.sound = parsed.settings.sound; }
+        if (parsed.settings.deck) { state.settings.deck = parsed.settings.deck; }
+        if (parsed.settings.back) { state.settings.back = parsed.settings.back; }
+        if (parsed.settings.mode === 'easy' || parsed.settings.mode === 'normal') { state.settings.mode = parsed.settings.mode; }
+        if (parsed.settings.bet && BET_RATES[parsed.settings.bet]) { state.settings.bet = parsed.settings.bet; }
+        if (parsed.settings.botCount === 1 || parsed.settings.botCount === 2 || parsed.settings.botCount === 3) {
+          state.settings.botCount = parsed.settings.botCount;
+        }
+      }
+    } catch (e) {
+      state.hasSave = false;
+    }
+  }
+
+  function saveData() {
+    try {
+      var payload = {
+        hasSave: state.hasSave,
+        startingMoney: state.startingMoney,
+        playerScore: state.playerScore,
+        playerDebt: state.playerDebt,
+        botScore: state.botScore,
+        totalWins: state.totalWins,
+        bestNetWorth: Math.max(state.bestNetWorth, state.playerScore - state.playerDebt),
+        roundNum: state.roundNum,
+        nextStarter: state.nextStarter,
+        settings: state.settings
+      };
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch (e) {
+      // Ignore storage errors
+    }
+  }
+
+  /* ---------------- AUDIO (Web Audio API, Unlocked on Gesture) ---------------- */
+  var audioCtx = null;
+  var audioUnlocked = false;
+
+  function unlockAudio() {
+    audioUnlocked = true;
+    ensureAudio();
+  }
+
+  function ensureAudio() {
+    if (!state.settings.sound || !audioUnlocked) { return null; }
+    try {
+      if (!audioCtx) {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) {
+          audioCtx = new Ctx();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended' && audioCtx.resume) {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function playTone(freq, duration, type, volume, delay) {
+    var ctx = ensureAudio();
+    if (!ctx) { return; }
+    try {
+      var start = ctx.currentTime + (delay || 0);
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(volume || 0.11, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + duration + 0.02);
+    } catch (e) {
+      // Ignore audio errors
+    }
+  }
+
+  function sfxCard() {
+    playTone(320, 0.055, 'triangle', 0.1, 0);
+    playTone(470, 0.045, 'sine', 0.07, 0.025);
+  }
+
+  function sfxDeal() {
+    playTone(260, 0.04, 'triangle', 0.07, 0);
+  }
+
+  function sfxSelect() {
+    playTone(540, 0.04, 'sine', 0.08, 0);
+  }
+
+  function sfxPair() {
+    playTone(587.33, 0.09, 'triangle', 0.13, 0);
+    playTone(880, 0.14, 'triangle', 0.14, 0.07);
+  }
+
+  function sfxInvalid() {
+    playTone(210, 0.09, 'sawtooth', 0.09, 0);
+    playTone(170, 0.12, 'sawtooth', 0.08, 0.08);
+  }
+
+  function sfxCoinClink() {
+    playTone(1568, 0.08, 'sine', 0.12, 0);
+    playTone(2349, 0.11, 'sine', 0.1, 0.045);
+    playTone(3136, 0.14, 'triangle', 0.08, 0.09);
+  }
+
+  function sfxAlert() {
+    playTone(660, 0.11, 'triangle', 0.14, 0);
+    playTone(880, 0.16, 'triangle', 0.14, 0.11);
+  }
+
+  function sfxWin() {
+    playTone(523.25, 0.14, 'triangle', 0.15, 0);
+    playTone(659.25, 0.14, 'triangle', 0.15, 0.12);
+    playTone(783.99, 0.16, 'triangle', 0.16, 0.24);
+    playTone(1046.5, 0.32, 'triangle', 0.18, 0.36);
+  }
+
+  function sfxLose() {
+    playTone(440, 0.16, 'sine', 0.12, 0);
+    playTone(370, 0.18, 'sine', 0.12, 0.16);
+    playTone(311, 0.28, 'sine', 0.12, 0.34);
+  }
+
+  /* ---------------- TIMERS & FX CLEANUP ---------------- */
+  function schedule(fn, ms) {
+    var id = window.setTimeout(function () {
+      var idx = state.timers.indexOf(id);
+      if (idx !== -1) { state.timers.splice(idx, 1); }
+      fn();
+    }, ms);
+    state.timers.push(id);
+    return id;
+  }
+
+  function clearAllTimers() {
+    var i;
+    for (i = 0; i < state.timers.length; i++) {
+      window.clearTimeout(state.timers[i]);
+    }
+    state.timers = [];
+    state.busy = false;
+    cancelActiveDrag();
+    if (dom.fxLayer) {
+      dom.fxLayer.innerHTML = '';
+    }
+  }
+
+  /* ---------------- CARD & RULE ENGINE ---------------- */
+  function createDeck() {
+    var deck = [];
+    var s, r;
+    for (s = 0; s < SUITS.length; s++) {
+      for (r = 1; r <= 13; r++) {
+        deck.push({
+          id: SUITS[s] + '_' + r,
+          suit: SUITS[s],
+          rank: r
+        });
+      }
+    }
+    return deck;
+  }
+
+  function shuffleDeck(deck) {
+    var i, j, tmp;
+    for (i = deck.length - 1; i > 0; i--) {
+      j = Math.floor(Math.random() * (i + 1));
+      tmp = deck[i];
+      deck[i] = deck[j];
+      deck[j] = tmp;
+    }
+    return deck;
+  }
+
+  function cardColor(card) {
+    return (card.suit === 'H' || card.suit === 'D') ? 'red' : 'black';
+  }
+
+  function cardText(card) {
+    return RANK_LABELS[card.rank] + SUIT_SYMBOL[card.suit];
+  }
+
+  function getDeadRank(jokerRank) {
+    if (jokerRank >= 1 && jokerRank <= 9 && jokerRank !== 5) {
+      return 10 - jokerRank;
+    }
+    return null;
+  }
+
+  function isJoker(card, jokerRank) {
+    var jr = (typeof jokerRank === 'number') ? jokerRank : state.jokerRank;
+    return card.rank === jr;
+  }
+
+  function isDead(card, deadRank) {
+    var dr = (arguments.length >= 2) ? deadRank : state.deadRank;
+    return dr !== null && card.rank === dr;
+  }
+
+  function getRankStrength(rank) {
+    // Thai card strength: A (14) > K (13) > Q (12) > J (11) > 10 > ... > 2
+    return (rank === 1) ? 14 : rank;
+  }
+
+  function findOpeningTong(hand5) {
+    if (!hand5 || hand5.length < 3) { return null; }
+    var counts = {};
+    var i, r;
+    for (i = 0; i < hand5.length; i++) {
+      r = hand5[i].rank;
+      counts[r] = (counts[r] || 0) + 1;
+    }
+    for (r in counts) {
+      if (counts.hasOwnProperty(r) && counts[r] >= 3) {
+        var rankNum = parseInt(r, 10);
+        return {
+          type: 'tong',
+          rank: rankNum,
+          strength: getRankStrength(rankNum),
+          label: 'ตอง ' + RANK_LABELS[rankNum]
+        };
+      }
+    }
+    return null;
+  }
+
+  function checkOpeningTong() {
+    var bc = getBotCount();
+    var candidates = [];
+    var plTong = findOpeningTong(state.playerHand);
+    if (plTong) {
+      candidates.push({ key: 'player', name: 'คุณ', tong: plTong });
+    }
+    var b;
+    for (b = 0; b < bc; b++) {
+      var bt = findOpeningTong(state.bots[b].hand);
+      if (bt) {
+        candidates.push({ key: 'bot_' + b, name: state.bots[b].name, tong: bt });
+      }
+    }
+    if (candidates.length === 0) { return null; }
+    candidates.sort(function (a, b2) {
+      return b2.tong.strength - a.tong.strength;
+    });
+    return {
+      winner: candidates[0],
+      all: candidates
+    };
+  }
+
+  function canPairStandard(a, b, jokerRank, deadRank) {
+    if (isDead(a, deadRank) || isDead(b, deadRank)) {
+      return false;
+    }
+    if (isJoker(a, jokerRank) || isJoker(b, jokerRank)) {
+      return true;
+    }
+    if (a.rank <= 9 && b.rank <= 9) {
+      return (a.rank + b.rank) === 10;
+    }
+    if (a.rank >= 10 && b.rank >= 10) {
+      return a.rank === b.rank;
+    }
+    return false;
+  }
+
+  function canPairSameRankColor(a, b, jokerRank, deadRank) {
+    if (isDead(a, deadRank) || isDead(b, deadRank)) {
+      return false;
+    }
+    if (isJoker(a, jokerRank) || isJoker(b, jokerRank)) {
+      return true;
+    }
+    return a.rank === b.rank && cardColor(a) === cardColor(b);
+  }
+
+  function findThreePairs(cards, pairFn, jokerRank, deadRank) {
+    var used = [false, false, false, false, false, false];
+    var result = [];
+
+    function backtrack(pairsFound) {
+      if (pairsFound === 3) {
+        return true;
+      }
+      var first = -1;
+      var i;
+      for (i = 0; i < 6; i++) {
+        if (!used[i]) {
+          first = i;
+          break;
+        }
+      }
+      if (first === -1) { return false; }
+
+      used[first] = true;
+      for (i = first + 1; i < 6; i++) {
+        if (!used[i] && pairFn(cards[first], cards[i], jokerRank, deadRank)) {
+          used[i] = true;
+          result.push([cards[first], cards[i]]);
+          if (backtrack(pairsFound + 1)) {
+            return true;
+          }
+          result.pop();
+          used[i] = false;
+        }
+      }
+      used[first] = false;
+      return false;
+    }
+
+    if (backtrack(0)) {
+      return result;
+    }
+    return null;
+  }
+
+  function evaluateWin(cards, jokerRank, deadRank, colorRule) {
+    if (!cards || cards.length !== 6) {
+      return null;
+    }
+    var jr = (typeof jokerRank === 'number') ? jokerRank : state.jokerRank;
+    var dr = (arguments.length >= 3) ? deadRank : state.deadRank;
+    var cr = colorRule || state.settings.colorRule;
+
+    var i;
+    for (i = 0; i < 6; i++) {
+      if (isDead(cards[i], dr)) {
+        return null;
+      }
+    }
+
+    var stdPairs = findThreePairs(cards, canPairStandard, jr, dr);
+    if (stdPairs) {
+      return {
+        type: 'pairs',
+        label: 'จับคู่ครบ 3 คู่',
+        pairs: stdPairs
+      };
+    }
+
+    var minCourtRank = (getBotCount() >= 3) ? 10 : 11; // 4 players: 10 becomes ไพ่ขอบ (10, J, Q, K)!
+    var allCourt = true;
+    for (i = 0; i < 6; i++) {
+      if (!isJoker(cards[i], jr) && cards[i].rank < minCourtRank) {
+        allCourt = false;
+        break;
+      }
+    }
+    if (allCourt) {
+      return {
+        type: 'special_kqj',
+        label: (minCourtRank === 10)
+          ? 'เซ็ตพิเศษ: ถือไพ่ขอบ 10, J, Q, K ครบทั้งมือ'
+          : 'เซ็ตพิเศษ: ถือไพ่ขอบ K, Q, J ครบทั้งมือ',
+        cards: cards.slice()
+      };
+    }
+
+    if (cr === 'samecolor6' || cr === 'both') {
+      var targetColor = null;
+      var sameColor = true;
+      for (i = 0; i < 6; i++) {
+        if (isJoker(cards[i], jr)) { continue; }
+        var col = cardColor(cards[i]);
+        if (targetColor === null) {
+          targetColor = col;
+        } else if (col !== targetColor) {
+          sameColor = false;
+          break;
+        }
+      }
+      if (sameColor) {
+        return {
+          type: 'special_color',
+          label: 'เซ็ตพิเศษ: คู่สี (' + (targetColor === 'red' ? 'แดงล้วน 6 ใบ' : 'ดำล้วน 6 ใบ') + ')',
+          cards: cards.slice()
+        };
+      }
+    }
+
+    // Also support 3 same-rank same-color pairs (e.g., 2♥+2♦, 4♠+4♣, 7♥+7♦)
+    var colorPairs = findThreePairs(cards, canPairSameRankColor, jr, dr);
+    if (colorPairs) {
+      return {
+        type: 'special_color',
+        label: 'เซ็ตพิเศษ: 3 คู่สี (หน้าเดียวกันสีเดียวกัน)',
+        pairs: colorPairs
+      };
+    }
+
+    return null;
+  }
+
+  function findBestPartialPairs(cards, jokerRank, deadRank) {
+    var n = cards.length;
+    var used = [];
+    var i;
+    for (i = 0; i < n; i++) { used.push(false); }
+
+    var bestPairs = [];
+    var current = [];
+
+    function search(startIdx) {
+      if (current.length > bestPairs.length) {
+        bestPairs = current.slice();
+      }
+      if (bestPairs.length >= Math.floor(n / 2)) {
+        return;
+      }
+      var a, b;
+      for (a = startIdx; a < n; a++) {
+        if (used[a]) { continue; }
+        for (b = a + 1; b < n; b++) {
+          if (used[b]) { continue; }
+          if (canPairStandard(cards[a], cards[b], jokerRank, deadRank)) {
+            used[a] = true;
+            used[b] = true;
+            current.push([a, b]);
+            search(a + 1);
+            current.pop();
+            used[a] = false;
+            used[b] = false;
+          }
+        }
+      }
+    }
+
+    search(0);
+    return bestPairs;
+  }
+
+  /* ---------------- BOT AI ---------------- */
+  function scoreFiveCardHand(cards) {
+    var jr = state.jokerRank;
+    var dr = state.deadRank;
+    var score = 0;
+    var i;
+    var deadCount = 0;
+    var jokerCount = 0;
+    var courtCount = 0;
+    var redCount = 0;
+    var blackCount = 0;
+
+    var minCourtRank = (getBotCount() >= 3) ? 10 : 11;
+    for (i = 0; i < cards.length; i++) {
+      if (isDead(cards[i], dr)) { deadCount++; }
+      if (isJoker(cards[i], jr)) { jokerCount++; }
+      if (cards[i].rank >= minCourtRank) { courtCount++; }
+      if (cardColor(cards[i]) === 'red') { redCount++; } else { blackCount++; }
+    }
+
+    score -= deadCount * 120;
+    var bestPairs = findBestPartialPairs(cards, jr, dr);
+    score += bestPairs.length * 100;
+    score += jokerCount * 45;
+
+    var outs = 0;
+    if (deadCount === 0) {
+      if (bestPairs.length === 2) {
+        score += 60;
+        var pairedMap = {};
+        for (i = 0; i < bestPairs.length; i++) {
+          pairedMap[bestPairs[i][0]] = true;
+          pairedMap[bestPairs[i][1]] = true;
+        }
+        for (i = 0; i < cards.length; i++) {
+          if (!pairedMap[i]) {
+            var leftover = cards[i];
+            if (isJoker(leftover, jr)) {
+              outs += 30;
+            } else if (leftover.rank <= 9 && leftover.rank !== 5) {
+              outs += 4;
+            } else {
+              outs += 3;
+            }
+          }
+        }
+      }
+      if (courtCount >= 4) { score += 35; }
+      if (state.settings.colorRule === 'samecolor6' && (redCount >= 4 || blackCount >= 4)) {
+        score += 30;
+      }
+    }
+
+    score += outs * 5;
+    return score;
+  }
+
+  function chooseBotDiscardIndex(hand6) {
+    var bestIdx = 0;
+    var bestScore = -999999;
+    var i, j, sub, sc;
+
+    for (i = 0; i < hand6.length; i++) {
+      sub = [];
+      for (j = 0; j < hand6.length; j++) {
+        if (j !== i) { sub.push(hand6[j]); }
+      }
+      sc = scoreFiveCardHand(sub);
+      if (isDead(hand6[i])) { sc += 50; }
+      if (isJoker(hand6[i])) { sc -= 35; }
+      sc += Math.random() * 0.5;
+
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  }
+
+  function shouldBotPickDiscard(topCard, handOverride) {
+    if (!topCard) { return false; }
+    if (isDead(topCard)) { return false; }
+
+    var hand = handOverride || state.botHand;
+    var test6 = hand.concat([topCard]);
+    if (evaluateWin(test6)) { return true; }
+    // When center deck is empty, only pick up if it wins immediately!
+    if (state.deck.length === 0) { return false; }
+    if (isJoker(topCard)) { return true; }
+
+    var currentScore = scoreFiveCardHand(hand);
+    var bestDiscardIdx = chooseBotDiscardIndex(test6);
+    if (bestDiscardIdx === test6.length - 1) { return false; }
+
+    var next5 = [];
+    var i;
+    for (i = 0; i < test6.length; i++) {
+      if (i !== bestDiscardIdx) { next5.push(test6[i]); }
+    }
+    return (scoreFiveCardHand(next5) >= currentScore + 75);
+  }
+
+  /* ---------------- MULTI-BOT ROSTER HELPERS (1-3 BOTS) ---------------- */
+  function getBotCount() {
+    var c = state.settings.botCount;
+    return (c === 2 || c === 3) ? c : 1;
+  }
+
+  function getBotNamesForCount(count) {
+    if (count === 2) { return ['บอทคุณยาย', 'บอทคุณตา']; }
+    if (count === 3) { return ['บอทคุณยาย', 'บอทป้าแจ่ม', 'บอทคุณตา']; }
+    return ['บอท'];
+  }
+
+  function ensureBotsArray(resetCash) {
+    var count = getBotCount();
+    var names = getBotNamesForCount(count);
+    var startCash = state.startingMoney || 100;
+    var i;
+    if (resetCash || state.bots.length !== count) {
+      var prev = state.bots;
+      state.bots = [];
+      for (i = 0; i < count; i++) {
+        var scoreVal = startCash;
+        if (!resetCash) {
+          if (i === 0) { scoreVal = state.botScore; }
+          else if (prev[i] && typeof prev[i].score === 'number') { scoreVal = prev[i].score; }
+        }
+        state.bots.push({
+          index: i,
+          name: names[i],
+          score: scoreVal,
+          hand: [],
+          discard: [],
+          speech: ''
+        });
+      }
+    } else {
+      for (i = 0; i < count; i++) {
+        state.bots[i].name = names[i];
+      }
+      state.bots[0].score = state.botScore;
+    }
+    state.botHand = state.bots[0].hand;
+    state.botDiscard = state.bots[count - 1].discard;
+  }
+
+  function getBotTargetRect(botIdx) {
+    if (getBotCount() === 1) {
+      return getStageRect(dom.botHand);
+    }
+    var panel = dom.multiBotsRow ? dom.multiBotsRow.querySelector('[data-bot-idx="' + botIdx + '"]') : null;
+    return getStageRect(panel || dom.multiBotsRow);
+  }
+
+  function setSingleBotSpeech(botIdx, text) {
+    if (state.bots[botIdx]) {
+      state.bots[botIdx].speech = text || '';
+    }
+    if (getBotCount() === 1) {
+      showBotSpeech(text);
+    } else {
+      renderBotHand();
+    }
+  }
+
+  /* ---------------- REAL SPRITE CARD BUILDER ---------------- */
+  function getFaceSpritePosition(card) {
+    var col = card.rank - 1; // 0..12
+    var row = SUITS.indexOf(card.suit); // 0..3
+    var xPct = (col / 12) * 100;
+    var yPct = (row / 3) * 100;
+    return xPct.toFixed(4) + '% ' + yPct.toFixed(4) + '%';
+  }
+
+  function createSpriteFaceDiv(card, sizeClass, extraClasses) {
+    var div = document.createElement('div');
+    div.className = 'card sprite-face sprite-' + state.settings.deck + sizeClass + (extraClasses || '');
+    div.style.backgroundPosition = getFaceSpritePosition(card);
+    return div;
+  }
+
+  function createSpriteBackDiv(sizeClass) {
+    var div = document.createElement('div');
+    div.className = 'card sprite-back back-pos-' + state.settings.back + sizeClass;
+    return div;
+  }
+
+  function createCardElement(card, options) {
+    var opts = options || {};
+    var sizeClass = opts.size ? (' card-' + opts.size) : '';
+    var wrap = document.createElement('div');
+    wrap.className = 'card-wrap' +
+      (opts.selectable ? ' selectable' : '') +
+      (opts.selected ? ' selected' : '') +
+      (opts.newlyAdded ? ' newly-added' : '') +
+      (opts.arriveAnim ? ' arrive-anim' : '') +
+      (opts.hiddenSlot ? ' hidden-slot' : '');
+
+    if (card && card.id) {
+      wrap.setAttribute('data-card-id', card.id);
+    }
+
+    if (opts.faceDown) {
+      wrap.appendChild(createSpriteBackDiv(sizeClass));
+      return wrap;
+    }
+
+    var helperEnabled = (state.settings.mode === 'easy');
+    var cardIsJoker = !opts.hideBadges && (helperEnabled || opts.forceJokerHighlight) && state.jokerRank !== null && isJoker(card);
+    var cardIsDead = !opts.hideBadges && helperEnabled && state.deadRank !== null && isDead(card);
+
+    if (cardIsJoker && opts.showTopBadge) {
+      var jBadge = document.createElement('div');
+      jBadge.className = 'card-badge badge-joker';
+      jBadge.textContent = '\u2605 โจ๊ก';
+      wrap.appendChild(jBadge);
+    } else if (cardIsDead && opts.showTopBadge) {
+      var dBadge = document.createElement('div');
+      dBadge.className = 'card-badge badge-dead';
+      dBadge.textContent = '\u2715 ไพ่ขี้';
+      wrap.appendChild(dBadge);
+    }
+
+    var extra = (cardIsJoker ? ' is-joker' : '') + (cardIsDead ? ' is-dead' : '');
+    wrap.appendChild(createSpriteFaceDiv(card, sizeClass, extra));
+
+    if (opts.pairBarClass !== undefined) {
+      var bar = document.createElement('div');
+      bar.className = 'pair-bar' + (opts.pairBarClass ? (' ' + opts.pairBarClass) : '');
+      wrap.appendChild(bar);
+    }
+
+    return wrap;
+  }
+
+  /* ---------------- GPU CARD FLIGHT & 3D FLIP ENGINE ---------------- */
+  function getStageRect(el) {
+    if (!el) {
+      return { left: 458, top: 240, width: 108, height: 153 };
+    }
+    var r = el.getBoundingClientRect();
+    var sc = state.stageScale || 1;
+    var stageRect = dom.stage.getBoundingClientRect();
+    return {
+      left: (r.left - stageRect.left) / sc,
+      top: (r.top - stageRect.top) / sc,
+      width: r.width / sc,
+      height: r.height / sc
+    };
+  }
+
+  function flyCard(card, fromRect, toRect, opts, onDone) {
+    var options = opts || {};
+    var duration = options.duration || 360;
+    var flipToFace = !!options.flipToFace;
+    var faceDown = !!options.faceDown;
+    var startTilt = options.startTilt || 0;
+    var endTilt = options.endTilt || 0;
+
+    var mover = document.createElement('div');
+    mover.className = 'fx-card-mover';
+    mover.style.width = toRect.width + 'px';
+    mover.style.height = toRect.height + 'px';
+
+    var scaleX = fromRect.width / (toRect.width || 1);
+    var scaleY = fromRect.height / (toRect.height || 1);
+    var startCenterX = fromRect.left + (fromRect.width - toRect.width) / 2;
+    var startCenterY = fromRect.top + (fromRect.height - toRect.height) / 2;
+
+    var initTransform = 'translate3d(' + startCenterX.toFixed(1) + 'px, ' + startCenterY.toFixed(1) + 'px, 0) scale(' + scaleX.toFixed(3) + ',' + scaleY.toFixed(3) + ') rotate(' + startTilt + 'deg)';
+    mover.style.webkitTransform = initTransform;
+    mover.style.transform = initTransform;
+
+    var flipInner = null;
+    var helperEnabled = (state.settings.mode === 'easy');
+    if (flipToFace && card) {
+      var scene = document.createElement('div');
+      scene.className = 'fx-flip-scene';
+      flipInner = document.createElement('div');
+      flipInner.className = 'fx-flip-inner';
+
+      var backSide = document.createElement('div');
+      backSide.className = 'fx-flip-face';
+      backSide.appendChild(createSpriteBackDiv(''));
+
+      var frontSide = document.createElement('div');
+      frontSide.className = 'fx-flip-face fx-flip-front';
+      var extra = (helperEnabled && state.jokerRank !== null && isJoker(card) ? ' is-joker' : '') + (helperEnabled && state.deadRank !== null && isDead(card) ? ' is-dead' : '');
+      frontSide.appendChild(createSpriteFaceDiv(card, '', extra));
+
+      flipInner.appendChild(backSide);
+      flipInner.appendChild(frontSide);
+      scene.appendChild(flipInner);
+      mover.appendChild(scene);
+    } else if (faceDown || !card) {
+      var bDiv = createSpriteBackDiv('');
+      bDiv.style.width = '100%';
+      bDiv.style.height = '100%';
+      mover.appendChild(bDiv);
+    } else {
+      var fExtra = (helperEnabled && state.jokerRank !== null && isJoker(card) ? ' is-joker' : '') + (helperEnabled && state.deadRank !== null && isDead(card) ? ' is-dead' : '');
+      var fDiv = createSpriteFaceDiv(card, '', fExtra);
+      fDiv.style.width = '100%';
+      fDiv.style.height = '100%';
+      mover.appendChild(fDiv);
+    }
+
+    dom.fxLayer.appendChild(mover);
+
+    // Force reflow before starting smooth GPU transition
+    var _force = mover.offsetWidth;
+    void _force;
+
+    var transCss = '-webkit-transform ' + duration + 'ms cubic-bezier(0.2, 0.9, 0.28, 1)';
+    var transStd = 'transform ' + duration + 'ms cubic-bezier(0.2, 0.9, 0.28, 1)';
+    mover.style.webkitTransition = transCss;
+    mover.style.transition = transStd;
+
+    var endTransform = 'translate3d(' + toRect.left.toFixed(1) + 'px, ' + toRect.top.toFixed(1) + 'px, 0) scale(1,1) rotate(' + endTilt + 'deg)';
+    mover.style.webkitTransform = endTransform;
+    mover.style.transform = endTransform;
+
+    if (flipInner) {
+      schedule(function () {
+        flipInner.className = 'fx-flip-inner is-flipped';
+      }, Math.floor(duration * 0.18));
+    }
+
+    schedule(function () {
+      if (mover.parentNode) {
+        mover.parentNode.removeChild(mover);
+      }
+      if (onDone) { onDone(); }
+    }, duration + 30);
+  }
+
+  /* ---------------- EXACT THAI BAHT BREAKDOWN, CASH MATS & FLYING PAYMENT ---------------- */
+  function breakdownBaht(totalAmount) {
+    var result = {
+      n1000: 0, n500: 0, n100: 0, n50: 0, n20: 0,
+      c10: 0, c5: 0, c2: 0, c1: 0
+    };
+    if (totalAmount <= 0) { return result; }
+    var rem = Math.floor(totalAmount);
+
+    // Pure exact Thai currency breakdown: every displayed bill & coin sums to totalAmount!
+    result.n1000 = Math.floor(rem / 1000); rem %= 1000;
+    result.n500 = Math.floor(rem / 500);   rem %= 500;
+    result.n100 = Math.floor(rem / 100);   rem %= 100;
+    result.n50 = Math.floor(rem / 50);     rem %= 50;
+    result.n20 = Math.floor(rem / 20);     rem %= 20;
+    result.c10 = Math.floor(rem / 10);     rem %= 10;
+    result.c5 = Math.floor(rem / 5);       rem %= 5;
+    result.c2 = Math.floor(rem / 2);       rem %= 2;
+    result.c1 = rem;
+
+    return result;
+  }
+
+  function renderCashMat(container, amount, isBot) {
+    if (!container) { return; }
+    container.innerHTML = '';
+
+    if (amount <= 0) {
+      container.innerHTML = '<div class="cash-empty-note">' + (amount < 0 ? ('ติดลบ ' + amount + ' ฿') : 'หมดตัว! (0 ฿)') + '</div>';
+      return;
+    }
+
+    var b = breakdownBaht(amount);
+    var noteItems = [];
+    var coinItems = [];
+
+    function pushExact(arr, count, file) {
+      var k;
+      for (k = 0; k < count; k++) {
+        arr.push(file);
+      }
+    }
+
+    // Push EVERY single banknote and coin — exact 1-to-1 match with total Baht!
+    pushExact(noteItems, b.n1000, 'note_1000.png');
+    pushExact(noteItems, b.n500,  'note_500.png');
+    pushExact(noteItems, b.n100,  'note_100.png');
+    pushExact(noteItems, b.n50,   'note_50.png');
+    pushExact(noteItems, b.n20,   'note_20.png');
+
+    pushExact(coinItems, b.c10, 'coin_10.png');
+    pushExact(coinItems, b.c5,  'coin_5.png');
+    pushExact(coinItems, b.c2,  'coin_2.png');
+    pushExact(coinItems, b.c1,  'coin_1.png');
+
+    var i, img, leftPx, topPx, rot, stepX, stepY;
+    if (isBot) {
+      // Compact exact display inside 220x70px top-left bot mat
+      stepX = (noteItems.length > 4) ? Math.max(8, Math.floor(56 / (noteItems.length - 1))) : 16;
+      for (i = 0; i < noteItems.length; i++) {
+        img = document.createElement('img');
+        img.src = 'assets/money/' + noteItems[i];
+        img.alt = '';
+        img.className = 'cash-piece cash-note-img';
+        leftPx = 2 + i * stepX;
+        topPx = 10 + (i % 2) * 8;
+        rot = -4 + (i % 4) * 2.5;
+        img.style.left = leftPx + 'px';
+        img.style.top = topPx + 'px';
+        img.style.webkitTransform = 'rotate(' + rot + 'deg)';
+        img.style.transform = 'rotate(' + rot + 'deg)';
+        container.appendChild(img);
+      }
+      for (i = 0; i < coinItems.length; i++) {
+        img = document.createElement('img');
+        img.src = 'assets/money/' + coinItems[i];
+        img.alt = '';
+        img.className = 'cash-piece cash-coin-img';
+        leftPx = 132 + (i % 3) * 28;
+        topPx = 6 + Math.floor(i / 3) * 28;
+        img.style.left = leftPx + 'px';
+        img.style.top = topPx + 'px';
+        container.appendChild(img);
+      }
+    } else {
+      // Spacious exact display inside bottom-left player mat (adjusts vertically if debt banner is visible)
+      // Notes fanned clearly in top section so EVERY note is individually countable!
+      var hasDebt = (state.playerDebt > 0);
+      var nCount = noteItems.length;
+      stepX = (nCount <= 1) ? 0 : Math.min(26, Math.floor(78 / (nCount - 1)));
+      stepY = (nCount <= 1) ? 0 : Math.min(hasDebt ? 14 : 18, Math.floor((hasDebt ? 36 : 54) / (nCount - 1)));
+      for (i = 0; i < nCount; i++) {
+        img = document.createElement('img');
+        img.src = 'assets/money/' + noteItems[i];
+        img.alt = '';
+        img.className = 'cash-piece cash-note-img';
+        leftPx = 4 + i * stepX;
+        topPx = (hasDebt ? 4 : 6) + i * stepY;
+        rot = -5 + (i % 4) * 3;
+        img.style.left = leftPx + 'px';
+        img.style.top = topPx + 'px';
+        img.style.webkitTransform = 'rotate(' + rot + 'deg)';
+        img.style.transform = 'rotate(' + rot + 'deg)';
+        container.appendChild(img);
+      }
+      // Coins neatly lined up along the bottom row — max 5 coins fits in 1 row!
+      var cCount = coinItems.length;
+      var cStep = (cCount <= 4) ? 38 : 32;
+      var coinTop = hasDebt ? 98 : 120;
+      for (i = 0; i < cCount; i++) {
+        img = document.createElement('img');
+        img.src = 'assets/money/' + coinItems[i];
+        img.alt = '';
+        img.className = 'cash-piece cash-coin-img';
+        leftPx = 4 + i * cStep;
+        topPx = coinTop;
+        img.style.left = leftPx + 'px';
+        img.style.top = topPx + 'px';
+        container.appendChild(img);
+      }
+    }
+  }
+
+  function bounceCashMat(matEl) {
+    if (!matEl) { return; }
+    matEl.className = matEl.className.replace(' cash-bounce', '');
+    var _f = matEl.offsetWidth;
+    void _f;
+    matEl.className += ' cash-bounce';
+    schedule(function () {
+      matEl.className = matEl.className.replace(' cash-bounce', '');
+    }, 450);
+  }
+
+  function getFlyingMoneyPieces(amount) {
+    var pieces = [];
+    var rem = amount;
+    while (rem >= 100 && pieces.length < 4) { pieces.push({ src: 'assets/money/note_100.png', w: 112 }); rem -= 100; }
+    while (rem >= 50 && pieces.length < 4)  { pieces.push({ src: 'assets/money/note_50.png',  w: 112 }); rem -= 50; }
+    while (rem >= 20 && pieces.length < 4)  { pieces.push({ src: 'assets/money/note_20.png',  w: 112 }); rem -= 20; }
+    while (rem >= 10 && pieces.length < 5)  { pieces.push({ src: 'assets/money/coin_10.png',  w: 50 });  rem -= 10; }
+    while (rem >= 5 && pieces.length < 5)   { pieces.push({ src: 'assets/money/coin_5.png',   w: 48 });  rem -= 5; }
+    while (rem >= 2 && pieces.length < 5)   { pieces.push({ src: 'assets/money/coin_2.png',   w: 46 });  rem -= 2; }
+    while (rem >= 1 && pieces.length < 5)   { pieces.push({ src: 'assets/money/coin_1.png',   w: 44 });  rem -= 1; }
+    if (pieces.length === 0) {
+      pieces.push({ src: 'assets/money/coin_1.png', w: 46 });
+    }
+    return pieces;
+  }
+
+  function flyMoneyPayment(fromWho, toWho, amount, onDone) {
+    var fromEl = (fromWho === 'bot') ? dom.botMoneyPile : dom.playerMoneyPile;
+    var toEl = (toWho === 'bot') ? dom.botMoneyPile : dom.playerMoneyPile;
+    var fromRect = getStageRect(fromEl);
+    var toRect = getStageRect(toEl);
+    var pieces = getFlyingMoneyPieces(amount);
+
+    var i;
+    var stagger = 120;
+    var dur = 680;
+    for (i = 0; i < pieces.length; i++) {
+      (function (idx, piece) {
+        schedule(function () {
+          sfxCoinClink();
+          var mover = document.createElement('div');
+          mover.className = 'fx-money-mover';
+          mover.style.width = piece.w + 'px';
+          var img = document.createElement('img');
+          img.src = piece.src;
+          img.alt = '';
+          mover.appendChild(img);
+
+          var sx = fromRect.left + fromRect.width / 2 - piece.w / 2 + (idx - 0.5) * 18;
+          var sy = fromRect.top + fromRect.height / 2 - 24;
+          var ex = toRect.left + toRect.width / 2 - piece.w / 2 + (idx - 0.5) * 14;
+          var ey = toRect.top + toRect.height / 2 - 20;
+
+          var initTr = 'translate3d(' + sx.toFixed(1) + 'px, ' + sy.toFixed(1) + 'px, 0) scale(0.75) rotate(-18deg)';
+          mover.style.webkitTransform = initTr;
+          mover.style.transform = initTr;
+          dom.fxLayer.appendChild(mover);
+
+          var _f = mover.offsetWidth;
+          void _f;
+
+          mover.style.webkitTransition = '-webkit-transform ' + dur + 'ms cubic-bezier(0.22, 0.9, 0.3, 1)';
+          mover.style.transition = 'transform ' + dur + 'ms cubic-bezier(0.22, 0.9, 0.3, 1)';
+          var endTr = 'translate3d(' + ex.toFixed(1) + 'px, ' + ey.toFixed(1) + 'px, 0) scale(1.12) rotate(14deg)';
+          mover.style.webkitTransform = endTr;
+          mover.style.transform = endTr;
+
+          schedule(function () {
+            if (mover.parentNode) { mover.parentNode.removeChild(mover); }
+            if (idx === pieces.length - 1) {
+              bounceCashMat(toEl);
+              if (onDone) { onDone(); }
+            }
+          }, dur + 30);
+        }, idx * stagger);
+      })(i, pieces[i]);
+    }
+  }
+
+  /* ---------------- WEALTH TIER, DEBT & BORROW HELPERS ---------------- */
+  function getNetWorth() {
+    return state.playerScore - state.playerDebt;
+  }
+
+  function getWealthIcon(netWorth) {
+    if (netWorth >= 1000) { return 'assets/money/chest.png'; }
+    if (netWorth >= 500)  { return 'assets/money/cashstack.png'; }
+    if (netWorth >= 200)  { return 'assets/money/sack.png'; }
+    return 'assets/money/pouch.png';
+  }
+
+  function borrowLoan(amount) {
+    var loan = amount || 100;
+    state.playerScore += loan;
+    state.playerDebt += loan;
+    saveData();
+    sfxCoinClink();
+    renderHud();
+    bounceCashMat(dom.playerMoneyPile);
+    showDragToast('ยืมเงินทุน +' + loan + ' ฿ แล้ว (หนี้ค้างรวม ' + state.playerDebt + ' ฿ — หักคืนตอนชนะ)', 'normal');
+  }
+
+  function startFreshSave(startCash) {
+    var cash = startCash || 100;
+    state.hasSave = true;
+    state.startingMoney = cash;
+    state.pickedStartCash = cash;
+    state.playerScore = cash;
+    state.playerDebt = 0;
+    state.botScore = cash;
+    ensureBotsArray(true);
+    state.totalWins = 0;
+    state.bestNetWorth = cash;
+    state.roundNum = 1;
+    state.nextStarter = 'player';
+    saveData();
+    syncBankrollCardsUI();
+    showLobby();
+  }
+
+  function syncBankrollCardsUI() {
+    var cards = document.querySelectorAll('.bankroll-card[data-startcash]');
+    var i;
+    for (i = 0; i < cards.length; i++) {
+      var val = parseInt(cards[i].getAttribute('data-startcash'), 10);
+      if (val === state.pickedStartCash) {
+        cards[i].className = 'bankroll-card active';
+      } else {
+        cards[i].className = 'bankroll-card';
+      }
+    }
+  }
+
+  function syncTitleUI() {
+    syncBankrollCardsUI();
+    if (state.hasSave) {
+      dom.titleContinuePanel.className = 'title-panel';
+      dom.titleFirstPanel.className = 'title-panel hidden';
+      var net = getNetWorth();
+      if (net > state.bestNetWorth) { state.bestNetWorth = net; }
+      dom.titleWealthIcon.src = getWealthIcon(net);
+      dom.titleCashVal.textContent = state.playerScore + ' ฿';
+      if (state.playerDebt > 0) {
+        dom.titleDebtWrap.className = 'save-stat';
+        dom.titleDebtVal.textContent = state.playerDebt + ' ฿';
+      } else {
+        dom.titleDebtWrap.className = 'save-stat hidden';
+      }
+      dom.titleWinsVal.textContent = state.totalWins + ' ตา';
+      dom.titleBestVal.textContent = state.bestNetWorth + ' ฿';
+    } else {
+      dom.titleContinuePanel.className = 'title-panel hidden';
+      dom.titleFirstPanel.className = 'title-panel';
+    }
+  }
+
+  function showTitleScreen() {
+    clearAllTimers();
+    state.screen = 'title';
+    dom.newgameOverlay.className = 'overlay hidden';
+    dom.resultOverlay.className = 'overlay hidden';
+    dom.borrowOverlay.className = 'overlay hidden';
+    dom.rulesOverlay.className = 'overlay hidden';
+    dom.resetOverlay.className = 'overlay hidden';
+    dom.lobbyScreen.className = 'hidden';
+    dom.rulesScreen.className = 'hidden';
+    dom.gameScreen.className = 'hidden';
+    dom.titleScreen.className = '';
+    syncTitleUI();
+  }
+
+  /* ---------------- LOBBY & NAVIGATION FLOW ---------------- */
+  function syncLobbyUI() {
+    var rate = getBetRate();
+    var net = getNetWorth();
+    if (net > state.bestNetWorth) {
+      state.bestNetWorth = net;
+    }
+    var iconSrc = getWealthIcon(net);
+    document.body.className = 'deck-' + state.settings.deck + ' back-' + state.settings.back;
+    dom.btnSound.textContent = state.settings.sound ? 'เสียง: เปิด' : 'เสียง: ปิด';
+    if (dom.lobbyWealthIcon) { dom.lobbyWealthIcon.src = iconSrc; }
+
+    dom.lobbyCashVal.textContent = state.playerScore + ' ฿';
+    if (state.playerDebt > 0) {
+      dom.lobbyDebtPill.textContent = 'หนี้ ' + state.playerDebt + '฿';
+      dom.lobbyDebtPill.className = 'wallet-debt-pill';
+    } else {
+      dom.lobbyDebtPill.className = 'wallet-debt-pill hidden';
+    }
+    dom.lobbyWinsVal.textContent = state.totalWins + ' ตา';
+    dom.lobbyBestVal.textContent = state.bestNetWorth + ' ฿';
+
+    // Lobby 3 deck cards
+    var deckCards = document.querySelectorAll('#lobby-deck-choices .deck-card');
+    var i;
+    for (i = 0; i < deckCards.length; i++) {
+      if (deckCards[i].getAttribute('data-deck') === state.settings.deck) {
+        deckCards[i].className = 'deck-card active';
+      } else {
+        deckCards[i].className = 'deck-card';
+      }
+    }
+
+    // Lobby 6 card backs
+    var backCards = document.querySelectorAll('#lobby-back-choices .back-choice');
+    for (i = 0; i < backCards.length; i++) {
+      if (backCards[i].getAttribute('data-back') === state.settings.back) {
+        backCards[i].className = 'back-choice active';
+      } else {
+        backCards[i].className = 'back-choice';
+      }
+    }
+
+    // Lobby 2 mode cards (easy / normal)
+    var modeCards = document.querySelectorAll('#lobby-mode-choices .mode-card');
+    for (i = 0; i < modeCards.length; i++) {
+      if (modeCards[i].getAttribute('data-mode') === state.settings.mode) {
+        modeCards[i].className = 'mode-card active';
+      } else {
+        modeCards[i].className = 'mode-card';
+      }
+    }
+
+    // Lobby 3 bet rate cards
+    var betCards = document.querySelectorAll('#lobby-bet-choices .bet-card');
+    for (i = 0; i < betCards.length; i++) {
+      if (betCards[i].getAttribute('data-bet') === state.settings.bet) {
+        betCards[i].className = 'bet-card active';
+      } else {
+        betCards[i].className = 'bet-card';
+      }
+    }
+
+    // Lobby bot count pills (1..3 bots)
+    var botPills = document.querySelectorAll('#lobby-botcount-choices .mp-pill');
+    var curBotCount = getBotCount();
+    for (i = 0; i < botPills.length; i++) {
+      var bc = parseInt(botPills[i].getAttribute('data-botcount'), 10);
+      botPills[i].className = 'mp-pill' + (bc === curBotCount ? ' active' : '');
+    }
+
+    var deckLabel = DECK_NAMES[state.settings.deck] || DECK_NAMES.deck1;
+    var modeLabel = (state.settings.mode === 'easy') ? 'โหมดง่าย' : 'โหมดปกติ';
+    var botLabel = curBotCount + ' บอท (' + (curBotCount + 1) + ' คน)';
+    dom.rulesSelectionSummary.textContent = deckLabel + ' \u2022 ' + botLabel + ' \u2022 ' + modeLabel + ' \u2022 ' + rate.label;
+
+    if (dom.rulesMoneyHeading) {
+      dom.rulesMoneyHeading.textContent = '4. การจ่ายเงินเดิมพัน (เงินของคุณตอนนี้ ' + state.playerScore + ' ฿)';
+      dom.rulesTagThok.textContent = 'ถก (+' + rate.thok + ' / -' + rate.thok + ' ฿)';
+      dom.rulesTagKin.textContent = 'กิน (+' + rate.kin + ' / -' + rate.kin + ' ฿)';
+    }
+    if (dom.resetModalTitle) {
+      dom.resetModalTitle.textContent = 'รีเซ็ตเงินกลับเป็น ' + state.startingMoney + ' ฿ ทั้งคู่?';
+      dom.resetModalDesc.textContent = 'เงินของคุณและบอทจะกลับไปที่เงินตั้งต้น ' + state.startingMoney + ' ฿ และล้างหนี้ค้างทั้งหมด';
+    }
+  }
+
+  function showLobby() {
+    clearAllTimers();
+    state.screen = 'lobby';
+    dom.newgameOverlay.className = 'overlay hidden';
+    dom.resultOverlay.className = 'overlay hidden';
+    dom.borrowOverlay.className = 'overlay hidden';
+    dom.rulesOverlay.className = 'overlay hidden';
+    dom.resetOverlay.className = 'overlay hidden';
+    dom.titleScreen.className = 'hidden';
+    dom.rulesScreen.className = 'hidden';
+    dom.gameScreen.className = 'hidden';
+    dom.lobbyScreen.className = '';
+    syncLobbyUI();
+  }
+
+  function showRulesScreen() {
+    unlockAudio();
+    sfxSelect();
+    state.screen = 'rules';
+    syncLobbyUI();
+    dom.titleScreen.className = 'hidden';
+    dom.lobbyScreen.className = 'hidden';
+    dom.gameScreen.className = 'hidden';
+    dom.rulesScreen.className = '';
+  }
+
+  function enterGameFromRules() {
+    unlockAudio();
+    sfxSelect();
+    state.screen = 'game';
+    dom.titleScreen.className = 'hidden';
+    dom.lobbyScreen.className = 'hidden';
+    dom.rulesScreen.className = 'hidden';
+    dom.gameScreen.className = '';
+    startNewRound(false);
+  }
+
+  /* ---------------- MANUAL PAIR HELPERS & TOAST ---------------- */
+  var toastTimer = null;
+
+  function showDragToast(text, kind) {
+    if (!dom.dragToast) { return; }
+    if (toastTimer) {
+      window.clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    dom.dragToast.className = 'hidden';
+    var _f = dom.dragToast.offsetWidth;
+    void _f;
+    dom.dragToast.textContent = text;
+    dom.dragToast.className = kind === 'error' ? 'toast-error' : (kind === 'ok' ? 'toast-ok' : '');
+    toastTimer = window.setTimeout(function () {
+      dom.dragToast.className = 'hidden';
+      toastTimer = null;
+    }, 1700);
+  }
+
+  function getHandCardById(cardId) {
+    var i;
+    for (i = 0; i < state.playerHand.length; i++) {
+      if (state.playerHand[i].id === cardId) {
+        return state.playerHand[i];
+      }
+    }
+    return null;
+  }
+
+  function getHandIndexById(cardId) {
+    var i;
+    for (i = 0; i < state.playerHand.length; i++) {
+      if (state.playerHand[i].id === cardId) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  function findPairIndexByCardId(cardId) {
+    var i;
+    for (i = 0; i < state.manualPairs.length; i++) {
+      if (state.manualPairs[i][0] === cardId || state.manualPairs[i][1] === cardId) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  function getPartnerCardId(cardId) {
+    var pIdx = findPairIndexByCardId(cardId);
+    if (pIdx === -1) { return null; }
+    var pair = state.manualPairs[pIdx];
+    return pair[0] === cardId ? pair[1] : pair[0];
+  }
+
+  function removePairForCard(cardId) {
+    var pIdx = findPairIndexByCardId(cardId);
+    if (pIdx === -1) { return false; }
+    state.manualPairs.splice(pIdx, 1);
+    return true;
+  }
+
+  function sanitizeManualPairs() {
+    var clean = [];
+    var used = {};
+    var i;
+    for (i = 0; i < state.manualPairs.length; i++) {
+      var idA = state.manualPairs[i][0];
+      var idB = state.manualPairs[i][1];
+      if (!idA || !idB || idA === idB || used[idA] || used[idB]) { continue; }
+      var cA = getHandCardById(idA);
+      var cB = getHandCardById(idB);
+      if (cA && cB && canPairStandard(cA, cB, state.jokerRank, state.deadRank)) {
+        clean.push([idA, idB]);
+        used[idA] = true;
+        used[idB] = true;
+      }
+    }
+    state.manualPairs = clean;
+  }
+
+  function autoPopulateEasyPairs() {
+    var pairsIdx = findBestPartialPairs(state.playerHand, state.jokerRank, state.deadRank);
+    var list = [];
+    var i;
+    for (i = 0; i < pairsIdx.length; i++) {
+      list.push([
+        state.playerHand[pairsIdx[i][0]].id,
+        state.playerHand[pairsIdx[i][1]].id
+      ]);
+    }
+    state.manualPairs = list;
+  }
+
+  function snapshotHandPositions() {
+    var map = {};
+    var nodes = dom.playerHand.querySelectorAll('.card-wrap');
+    var i;
+    for (i = 0; i < nodes.length; i++) {
+      var cid = nodes[i].getAttribute('data-card-id');
+      if (cid) {
+        var r = nodes[i].getBoundingClientRect();
+        map[cid] = { left: r.left, top: r.top };
+      }
+    }
+    return map;
+  }
+
+  function playHandFlip(oldMap) {
+    if (!oldMap) { return; }
+    var sc = state.stageScale || 1;
+    var nodes = dom.playerHand.querySelectorAll('.card-wrap');
+    var i;
+    for (i = 0; i < nodes.length; i++) {
+      (function (node) {
+        var id = node.getAttribute('data-card-id');
+        if (!id || !oldMap[id]) { return; }
+        var r = node.getBoundingClientRect();
+        var dx = (oldMap[id].left - r.left) / sc;
+        var dy = (oldMap[id].top - r.top) / sc;
+        if (Math.abs(dx) < 2 && Math.abs(dy) < 2) { return; }
+
+        node.style.webkitTransition = 'none';
+        node.style.transition = 'none';
+        node.style.webkitTransform = 'translate3d(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px, 0)';
+        node.style.transform = 'translate3d(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px, 0)';
+        var _f = node.offsetWidth;
+        void _f;
+        node.style.webkitTransition = '-webkit-transform 0.34s cubic-bezier(0.22, 1.15, 0.36, 1)';
+        node.style.transition = 'transform 0.34s cubic-bezier(0.22, 1.15, 0.36, 1)';
+        node.style.webkitTransform = '';
+        node.style.transform = '';
+        schedule(function () {
+          node.style.webkitTransition = '';
+          node.style.transition = '';
+        }, 360);
+      })(nodes[i]);
+    }
+  }
+
+  function pairTwoCardsInHand(dragId, targetId) {
+    var cDrag = getHandCardById(dragId);
+    var cTarget = getHandCardById(targetId);
+    if (!cDrag || !cTarget) { return false; }
+
+    var oldMap = snapshotHandPositions();
+    removePairForCard(dragId);
+    removePairForCard(targetId);
+    state.manualPairs.push([targetId, dragId]);
+
+    // Move dragCard right next to targetCard in state.playerHand
+    var dIdx = getHandIndexById(dragId);
+    var cardObj = state.playerHand.splice(dIdx, 1)[0];
+    var tIdx = getHandIndexById(targetId);
+    state.playerHand.splice(tIdx + 1, 0, cardObj);
+
+    state.selectedIndex = -1;
+    sfxPair();
+    showDragToast('จับคู่ ' + cardText(cTarget) + ' + ' + cardText(cDrag) + ' สำเร็จ!', 'ok');
+    renderPlayerHand();
+    renderTableCenter();
+    renderActionButtons();
+    playHandFlip(oldMap);
+    checkAutoKnockAfterPair();
+    return true;
+  }
+
+  function checkAutoKnockAfterPair() {
+    if (state.busy || state.playerHand.length !== 6) { return; }
+    sanitizeManualPairs();
+    var winInfo = evaluateWin(state.playerHand);
+    if (!winInfo) { return; }
+
+    // Safety net: never leave a winning 6-card hand stuck in PLAYER_DISCARD!
+    if (state.phase === 'PLAYER_DISCARD') {
+      state.phase = (state.lastAcquireSource === 'draw') ? 'PLAYER_CAN_THOK' : 'PLAYER_CAN_KNOCK_PICK';
+      renderActionButtons();
+    }
+
+    // If the player manually paired ALL 6 cards (3 complete V-pairs), finish the round smoothly!
+    if (state.manualPairs.length === 3 && (state.phase === 'PLAYER_CAN_THOK' || state.phase === 'PLAYER_CAN_KNOCK_PICK')) {
+      var isThok = (state.phase === 'PLAYER_CAN_THOK');
+      setStatus('จับคู่ครบ 3 คู่แล้ว! ' + (isThok ? 'ถก! น็อคชนะ!' : 'กิน! น็อคชนะ!'), true);
+      schedule(function () {
+        if (state.phase === 'PLAYER_CAN_THOK') {
+          onPlayerKnockThok();
+        } else if (state.phase === 'PLAYER_CAN_KNOCK_PICK') {
+          onPlayerKnockKin();
+        }
+      }, 420);
+    }
+  }
+
+  function splitPairByIndex(pairIdx) {
+    if (state.busy || pairIdx < 0 || pairIdx >= state.manualPairs.length) { return; }
+    unlockAudio();
+    var oldMap = snapshotHandPositions();
+    state.manualPairs.splice(pairIdx, 1);
+    state.selectedIndex = -1;
+    sfxSelect();
+    showDragToast('แตกคู่เรียบร้อย!', 'normal');
+    renderPlayerHand();
+    renderTableCenter();
+    renderActionButtons();
+    playHandFlip(oldMap);
+  }
+
+  /* ---------------- RENDER UI ---------------- */
+  function setStatus(text, isWinAlert) {
+    dom.statusBanner.textContent = text;
+    dom.statusBanner.className = isWinAlert ? 'status-banner alert-win' : 'status-banner';
+  }
+
+  function showBotSpeech(text) {
+    if (!text) {
+      dom.botSpeech.className = 'speech-bubble hidden';
+      dom.botSpeech.textContent = '';
+    } else {
+      // Re-trigger pop animation cleanly
+      dom.botSpeech.className = 'speech-bubble hidden';
+      var _f = dom.botSpeech.offsetWidth;
+      void _f;
+      dom.botSpeech.textContent = text;
+      dom.botSpeech.className = 'speech-bubble';
+    }
+  }
+
+  function renderHud() {
+    var iconSrc = getWealthIcon(getNetWorth());
+    var bc = getBotCount();
+    if (bc === 1) {
+      if (dom.hudBotLabel) { dom.hudBotLabel.textContent = 'บอท'; }
+      dom.botScore.textContent = String(state.botScore);
+      if (dom.hudBotUnit) { dom.hudBotUnit.textContent = '฿'; }
+    } else {
+      if (dom.hudBotLabel) { dom.hudBotLabel.textContent = 'วง'; }
+      dom.botScore.textContent = String(bc + 1);
+      if (dom.hudBotUnit) { dom.hudBotUnit.textContent = 'คน'; }
+    }
+    dom.playerScore.textContent = String(state.playerScore);
+    if (dom.hudPlayerWealthIcon) { dom.hudPlayerWealthIcon.src = iconSrc; }
+
+    if (state.playerDebt > 0) {
+      dom.hudDebtTag.textContent = 'หนี้ ' + state.playerDebt + '฿';
+      dom.hudDebtTag.className = 'hud-debt-tag';
+      dom.playerDebtBanner.textContent = 'ติดหนี้: ' + state.playerDebt + ' ฿ (หักตอนชนะ)';
+      dom.playerDebtBanner.className = 'debt-banner';
+    } else {
+      dom.hudDebtTag.className = 'hud-debt-tag hidden';
+      dom.playerDebtBanner.className = 'debt-banner hidden';
+    }
+
+    dom.botMatAmount.textContent = state.botScore + ' ฿';
+    dom.playerMatAmount.textContent = state.playerScore + ' ฿';
+    if (bc === 1) {
+      renderCashMat(dom.botCashVisual, state.botScore, true);
+    }
+    renderCashMat(dom.playerCashVisual, state.playerScore, false);
+    dom.roundNum.textContent = String(state.roundNum);
+    dom.hudJoker.textContent = state.jokerRank !== null ? RANK_LABELS[state.jokerRank] : '-';
+    dom.hudDead.textContent = state.deadRank !== null ? RANK_LABELS[state.deadRank] : 'ไม่มี';
+    dom.hudDeck.textContent = String(state.deck.length);
+  }
+
+  function renderBotHand(hiddenCount) {
+    var bc = getBotCount();
+    if (bc === 1) {
+      dom.botMoneyPile.className = 'cash-mat bot-cash-mat';
+      dom.botHand.className = 'hand-row bot-hand-row';
+      if (dom.multiBotsRow) { dom.multiBotsRow.className = 'multi-bots-row hidden'; }
+      dom.botHand.innerHTML = '';
+      var i;
+      for (i = 0; i < state.botHand.length; i++) {
+        var isHidden = (typeof hiddenCount === 'number' && i >= hiddenCount);
+        var el = createCardElement(state.botHand[i], {
+          size: 'sm',
+          faceDown: (state.phase !== 'ROUND_END'),
+          hiddenSlot: isHidden
+        });
+        dom.botHand.appendChild(el);
+      }
+      return;
+    }
+
+    // Multi-bot mode (2 or 3 bots in counter-clockwise visual order: Leftmost = last bot -> Rightmost = bot 0)
+    dom.botMoneyPile.className = 'cash-mat bot-cash-mat hidden';
+    dom.botHand.className = 'hand-row bot-hand-row hidden';
+    dom.botSpeech.className = 'speech-bubble hidden';
+    if (!dom.multiBotsRow) { return; }
+    dom.multiBotsRow.className = 'multi-bots-row';
+    dom.multiBotsRow.innerHTML = '';
+
+    var b, c;
+    for (b = bc - 1; b >= 0; b--) {
+      var bot = state.bots[b];
+      if (!bot) { continue; }
+      var panel = document.createElement('div');
+      var isActive = (state.phase === 'BOT_TURN' && state.activeBotIdx === b);
+      panel.className = 'solo-bot-panel' + (isActive ? ' active-turn' : '');
+      panel.setAttribute('data-bot-idx', String(b));
+
+      var hdr = document.createElement('div');
+      hdr.className = 'mp-opp-header';
+      var nm = document.createElement('span');
+      nm.className = 'mp-opp-name';
+      nm.textContent = bot.name + (b === bc - 1 ? ' (ซ้าย)' : '');
+      hdr.appendChild(nm);
+
+      var cashEl = document.createElement('span');
+      cashEl.className = 'mp-opp-cash';
+      cashEl.textContent = bot.score + ' ฿';
+      hdr.appendChild(cashEl);
+      panel.appendChild(hdr);
+
+      var mid = document.createElement('div');
+      mid.className = 'mp-opp-mid';
+      var cardsWrap = document.createElement('div');
+      cardsWrap.className = 'mp-opp-cards';
+      var showCount = (typeof hiddenCount === 'number') ? Math.min(hiddenCount, bot.hand.length) : bot.hand.length;
+      for (c = 0; c < showCount; c++) {
+        var mb = document.createElement('div');
+        mb.className = 'mp-mini-back sprite-back back-pos-' + state.settings.back;
+        cardsWrap.appendChild(mb);
+      }
+      mid.appendChild(cardsWrap);
+
+      var bdg = document.createElement('span');
+      bdg.className = 'mp-opp-badge';
+      if (isActive) {
+        bdg.textContent = 'กำลังเล่น...';
+      } else {
+        var lastDisc = bot.discard.length > 0 ? ('ทิ้ง ' + cardText(bot.discard[bot.discard.length - 1])) : (bot.hand.length + ' ใบ');
+        bdg.textContent = lastDisc;
+      }
+      mid.appendChild(bdg);
+      panel.appendChild(mid);
+
+      if (bot.speech) {
+        var sp = document.createElement('div');
+        sp.className = 'solo-bot-speech';
+        sp.textContent = bot.speech;
+        panel.appendChild(sp);
+      }
+
+      dom.multiBotsRow.appendChild(panel);
+    }
+  }
+
+  function renderTableCenter(hideJoker) {
+    // 1. Left pile: Left neighbor bot's discard
+    var bc = getBotCount();
+    if (dom.leftZoneTitle) {
+      dom.leftZoneTitle.textContent = (bc > 1 && state.bots[bc - 1])
+        ? ('กองทิ้ง ' + state.bots[bc - 1].name + ' (ซ้าย)')
+        : 'กองทิ้งคู่แข่ง (ซ้าย)';
+    }
+    dom.botDiscardSlot.innerHTML = '';
+    var canPickLeft = (!state.busy && state.phase === 'PLAYER_CHOOSE' && state.botDiscard.length > 0);
+    if (state.botDiscard.length > 0) {
+      var topBot = state.botDiscard[state.botDiscard.length - 1];
+      dom.botDiscardSlot.appendChild(createCardElement(topBot, { size: 'md', showTopBadge: true }));
+    } else {
+      dom.botDiscardSlot.innerHTML = '<div class="empty-slot-label">ยังไม่มีไพ่ทิ้ง</div>';
+    }
+    dom.botDiscardCount.textContent = state.botDiscard.length + ' ใบ';
+    dom.leftZone.className = 'table-zone' + (canPickLeft ? ' can-pick' : '');
+    dom.botDiscardSlot.className = 'pile-slot' + (canPickLeft ? ' glow-action' : '');
+    dom.botDiscardHint.className = 'zone-hint' + (canPickLeft ? '' : ' hidden');
+
+    // 2. Draw pile
+    dom.drawPileSlot.innerHTML = '';
+    var canDraw = (!state.busy && state.phase === 'PLAYER_CHOOSE' && state.deck.length > 0);
+    if (state.deck.length > 0) {
+      if (state.deck.length > 1) {
+        var stackBg = document.createElement('div');
+        stackBg.className = 'deck-stack-bg';
+        dom.drawPileSlot.appendChild(stackBg);
+      }
+      dom.drawPileSlot.appendChild(createCardElement(null, { size: 'md', faceDown: true }));
+    } else {
+      dom.drawPileSlot.innerHTML = '<div class="empty-slot-label">หมดกอง</div>';
+    }
+    dom.drawPileCount.textContent = state.deck.length + ' ใบ';
+    dom.drawPileSlot.className = 'pile-slot' + (canDraw ? ' glow-action' : '');
+    dom.drawPileHint.className = 'zone-hint' + (canDraw ? '' : ' hidden');
+
+    // 3. Joker indicator card (always highlight gold border as table reference)
+    dom.jokerCardSlot.innerHTML = '';
+    if (state.jokerCard && !hideJoker) {
+      dom.jokerCardSlot.appendChild(createCardElement(state.jokerCard, {
+        size: 'md',
+        showTopBadge: false,
+        hideBadges: false,
+        forceJokerHighlight: true
+      }));
+    }
+    if (state.deadRank !== null) {
+      dom.deadCardNote.textContent = 'ไพ่ขี้: เลข ' + RANK_LABELS[state.deadRank] + ' (ห้ามคู่)';
+      dom.deadCardNote.className = 'dead-note';
+    } else {
+      dom.deadCardNote.textContent = 'ตานี้ไม่มีไพ่ขี้';
+      dom.deadCardNote.className = 'dead-note no-dead';
+    }
+
+    // 4. Drawn spotlight (pops up larger & draggable when player is deciding Keep/Discard or Knock!)
+    var isSpotlightPop = (!state.busy && (state.phase === 'PLAYER_DECIDE_DRAWN' || state.phase === 'PLAYER_CAN_THOK' || state.phase === 'PLAYER_CAN_STEAL_KIN'));
+    var canDragDrawn = (!state.busy && (state.phase === 'PLAYER_DECIDE_DRAWN' || state.phase === 'PLAYER_CAN_THOK') && !!state.drawnCard);
+    if (state.drawnCard) {
+      dom.drawnSpotlight.className = 'center-pile-col';
+      dom.drawnCardSlot.className = 'pile-slot spotlight-slot' + (isSpotlightPop ? ' spotlight-pop' : '');
+      dom.drawnCardSlot.innerHTML = '';
+      if (!state.drawnCardHidden) {
+        var drawnEl = createCardElement(state.drawnCard, {
+          size: 'md',
+          showTopBadge: true
+        });
+        if (canDragDrawn) {
+          drawnEl.className += ' draggable';
+          attachDrawnCardDragStart(drawnEl, state.drawnCard);
+        } else if (!state.busy && state.phase === 'PLAYER_CAN_STEAL_KIN') {
+          drawnEl.style.cursor = 'pointer';
+          drawnEl.onclick = onPlayerKnockKin;
+        }
+        dom.drawnCardSlot.appendChild(drawnEl);
+      }
+      if (state.drawnOwner === 'player') {
+        dom.drawnSpotlightTitle.textContent = 'คุณจั่วได้ใบนี้';
+        if (state.phase === 'PLAYER_CAN_THOK') {
+          dom.drawnSpotlightSub.textContent = 'น็อคชนะแล้ว! แตะใบนี้หรือกด "ถก!"';
+        } else {
+          dom.drawnSpotlightSub.textContent = isSpotlightPop ? 'ลากเก็บ/ทิ้ง หรือกดปุ่ม' : 'เปิดให้เห็นทุกคน';
+        }
+      } else {
+        var dBot = state.bots[state.drawnBotIdx || 0];
+        dom.drawnSpotlightTitle.textContent = (dBot ? dBot.name : 'บอท') + ' เปิดไพ่จั่ว';
+        dom.drawnSpotlightSub.textContent = isSpotlightPop ? 'แตะใบนี้หรือกด "กิน!" เลย!' : 'เปิดให้เห็นทุกคน';
+      }
+    } else {
+      dom.drawnSpotlight.className = 'center-pile-col hidden';
+      dom.drawnCardSlot.className = 'pile-slot spotlight-slot';
+      dom.drawnCardSlot.innerHTML = '';
+    }
+
+    // 5. Right pile: Player's discard
+    dom.playerDiscardSlot.innerHTML = '';
+    var isHandDiscardAllowed = (state.phase === 'PLAYER_DISCARD' || state.phase === 'PLAYER_CAN_KNOCK_PICK' || (state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard));
+    var canDiscardFromHand = (!state.busy && isHandDiscardAllowed && state.selectedIndex !== -1);
+    var canDiscardDrawn = (!state.busy && (state.phase === 'PLAYER_DECIDE_DRAWN' || state.phase === 'PLAYER_CAN_THOK') && !!state.drawnCard);
+    var isDiscardPhase = (!state.busy && isHandDiscardAllowed);
+    var canDiscard = (canDiscardFromHand || canDiscardDrawn);
+    if (state.playerDiscard.length > 0) {
+      var topPlayer = state.playerDiscard[state.playerDiscard.length - 1];
+      dom.playerDiscardSlot.appendChild(createCardElement(topPlayer, { size: 'md', showTopBadge: false }));
+    } else {
+      dom.playerDiscardSlot.innerHTML = '<div class="empty-slot-label">ลากหรือแตะทิ้งฝั่งนี้</div>';
+    }
+    dom.playerDiscardCount.textContent = state.playerDiscard.length + ' ใบ';
+    dom.rightZone.className = 'table-zone' + (canDiscard ? ' can-discard' : (isDiscardPhase ? ' discard-ready' : ''));
+    dom.playerDiscardSlot.className = 'pile-slot' + (canDiscard ? ' glow-action' : '');
+    dom.playerDiscardHint.className = 'zone-hint' + ((canDiscard || isDiscardPhase) ? '' : ' hidden');
+    if (canDiscardDrawn) {
+      dom.playerDiscardHint.textContent = 'ลากหรือแตะทิ้งใบที่จั่ว';
+    } else if (canDiscardFromHand) {
+      dom.playerDiscardHint.textContent = 'แตะเพื่อทิ้งไพ่ที่เลือก';
+    } else if (isDiscardPhase) {
+      dom.playerDiscardHint.textContent = 'ลากไพ่มาทิ้งที่นี่ได้';
+    }
+  }
+
+  function renderPlayerHand(hiddenFromIndex, hideCardId) {
+    cancelActiveDrag();
+    dom.playerHand.innerHTML = '';
+    sanitizeManualPairs();
+
+    var canSelect = (!state.busy && (state.phase === 'PLAYER_DISCARD' || state.phase === 'PLAYER_CAN_KNOCK_PICK' || (state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard)));
+    var canDrag = (!state.busy && state.phase !== 'DEALING' && state.phase !== 'ROUND_END' && state.phase !== 'BOT_TURN' && state.phase !== 'RESOLVING_PLAYER_DRAW' && state.playerHand.length > 0);
+    var isEasy = (state.settings.mode === 'easy');
+
+    // Special 6-card win bar highlight (only if easy mode and non-pair special win)
+    var specialWin = (isEasy && state.playerHand.length === 6) ? evaluateWin(state.playerHand) : null;
+    var isSpecialSet = (specialWin && !specialWin.pairs);
+
+    function buildSingleHandCard(cardIndex, pairIdx) {
+      var card = state.playerHand[cardIndex];
+      var isHidden = (typeof hiddenFromIndex === 'number' && cardIndex >= hiddenFromIndex) || (hideCardId && card.id === hideCardId);
+      var barClass = '';
+      if (pairIdx !== -1) {
+        barClass = 'pair-bar-' + (pairIdx % 3);
+      } else if (isSpecialSet) {
+        barClass = 'pair-bar-special';
+      }
+
+      var el = createCardElement(card, {
+        selectable: canSelect,
+        selected: (cardIndex === state.selectedIndex),
+        newlyAdded: (card.id === state.newlyAddedId && cardIndex !== state.selectedIndex),
+        showTopBadge: true,
+        hiddenSlot: isHidden,
+        pairBarClass: barClass
+      });
+
+      if (canDrag) {
+        el.className += ' draggable';
+        attachCardDragStart(el, cardIndex, card.id);
+      } else if (canSelect) {
+        el.onclick = function () {
+          onPlayerCardTap(cardIndex);
+        };
+      }
+      return el;
+    }
+
+    var renderedIds = {};
+    var idx;
+    for (idx = 0; idx < state.playerHand.length; idx++) {
+      var card = state.playerHand[idx];
+      if (renderedIds[card.id]) { continue; }
+
+      var pIdx = (state.phase === 'DEALING') ? -1 : findPairIndexByCardId(card.id);
+      if (pIdx !== -1) {
+        var partnerId = getPartnerCardId(card.id);
+        var partnerIdx = getHandIndexById(partnerId);
+        if (partnerIdx !== -1 && !renderedIds[partnerId]) {
+          renderedIds[card.id] = true;
+          renderedIds[partnerId] = true;
+
+          var grp = document.createElement('div');
+          grp.className = 'hand-pair-group pair-group-' + (pIdx % 3);
+          var leftCardEl = buildSingleHandCard(idx, pIdx);
+          var rightCardEl = buildSingleHandCard(partnerIdx, pIdx);
+          leftCardEl.className += ' v-left';
+          rightCardEl.className += ' v-right';
+          grp.appendChild(leftCardEl);
+          grp.appendChild(rightCardEl);
+
+          // Color-coded Split Pair pill cleanly centered at the V base
+          if (canDrag) {
+            (function (pairIndex) {
+              var baseBar = document.createElement('div');
+              baseBar.className = 'pair-v-base';
+              var splitBtn = document.createElement('button');
+              splitBtn.type = 'button';
+              splitBtn.className = 'btn-split-pair';
+              splitBtn.textContent = 'แยกคู่';
+              splitBtn.onmousedown = function (e) { e.stopPropagation(); };
+              splitBtn.ontouchstart = function (e) { e.stopPropagation(); };
+              splitBtn.onclick = function (e) {
+                e.stopPropagation();
+                splitPairByIndex(pairIndex);
+              };
+              baseBar.appendChild(splitBtn);
+              grp.appendChild(baseBar);
+            })(pIdx);
+          }
+
+          dom.playerHand.appendChild(grp);
+          continue;
+        }
+      }
+
+      renderedIds[card.id] = true;
+      dom.playerHand.appendChild(buildSingleHandCard(idx, -1));
+    }
+  }
+
+  /* ---------------- TOUCH + MOUSE DRAG ENGINE (iOS 9 GPU OPTIMIZED) ---------------- */
+  var drag = {
+    tracking: false,
+    active: false,
+    source: 'hand', // 'hand' | 'drawn'
+    cardId: null,
+    cardObj: null,
+    cardIndex: -1,
+    node: null,
+    startX: 0,
+    startY: 0,
+    lastDx: 0,
+    lastDy: 0,
+    wasPaired: false,
+    partnerId: null,
+    partnerRect: null,
+    selfRect: null,
+    cardRects: [],
+    rightDiscardRect: null,
+    playerAreaRect: null,
+    hoverTargetId: null,
+    hoverOverDiscard: false,
+    hoverOverHand: false
+  };
+
+  function getPointerXY(e) {
+    if (e.touches && e.touches.length > 0) {
+      return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }
+    if (e.changedTouches && e.changedTouches.length > 0) {
+      return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+    }
+    return { x: e.clientX, y: e.clientY };
+  }
+
+  var lastTouchTime = 0;
+
+  function cacheHandRectsForDrag(excludeCardId) {
+    drag.cardRects = [];
+    drag.selfRect = null;
+    drag.partnerRect = null;
+    var nodes = dom.playerHand.querySelectorAll('.card-wrap');
+    var i, r, cid;
+    for (i = 0; i < nodes.length; i++) {
+      cid = nodes[i].getAttribute('data-card-id');
+      if (!cid) { continue; }
+      r = getStageRect(nodes[i]);
+      var entry = {
+        id: cid,
+        left: r.left,
+        top: r.top,
+        right: r.left + r.width,
+        bottom: r.top + r.height,
+        width: r.width,
+        height: r.height,
+        cx: r.left + r.width / 2,
+        cy: r.top + r.height / 2,
+        node: nodes[i]
+      };
+      drag.cardRects.push(entry);
+      if (cid === excludeCardId) { drag.selfRect = entry; }
+      if (cid === drag.partnerId) { drag.partnerRect = entry; }
+    }
+  }
+
+  function cacheRightDiscardRect() {
+    var rr = getStageRect(dom.rightZone);
+    drag.rightDiscardRect = {
+      left: rr.left - 36,
+      top: rr.top - 30,
+      right: rr.left + rr.width + 36,
+      bottom: rr.top + rr.height + 36
+    };
+  }
+
+  function attachDrawnCardDragStart(el, cardObj) {
+    function onStart(e) {
+      if (state.busy || !state.drawnCard) { return; }
+      if (e.type === 'mousedown') {
+        if (e.button !== 0) { return; }
+        if (Date.now() - lastTouchTime < 500) { return; }
+      }
+      if (e.type === 'touchstart') {
+        lastTouchTime = Date.now();
+        if (e.touches && e.touches.length > 1) { return; }
+      }
+
+      unlockAudio();
+      var pt = getPointerXY(e);
+      drag.tracking = true;
+      drag.active = false;
+      drag.source = 'drawn';
+      drag.cardId = cardObj.id;
+      drag.cardObj = cardObj;
+      drag.cardIndex = -1;
+      drag.node = el;
+      drag.startX = pt.x;
+      drag.startY = pt.y;
+      drag.lastDx = 0;
+      drag.lastDy = 0;
+      drag.partnerId = null;
+      drag.wasPaired = false;
+      drag.hoverTargetId = null;
+      drag.hoverOverDiscard = false;
+      drag.hoverOverHand = false;
+
+      cacheHandRectsForDrag(null);
+      var sr = getStageRect(el);
+      drag.selfRect = {
+        id: cardObj.id,
+        left: sr.left,
+        top: sr.top,
+        right: sr.left + sr.width,
+        bottom: sr.top + sr.height,
+        cx: sr.left + sr.width / 2,
+        cy: sr.top + sr.height / 2,
+        node: el
+      };
+      cacheRightDiscardRect();
+
+      var pr = getStageRect(dom.playerArea);
+      drag.playerAreaRect = {
+        left: pr.left,
+        top: pr.top - 24,
+        right: pr.left + pr.width,
+        bottom: pr.top + pr.height
+      };
+
+      if (e.type === 'mousedown') {
+        e.preventDefault();
+      }
+    }
+
+    el.addEventListener('mousedown', onStart, false);
+    el.addEventListener('touchstart', onStart, false);
+  }
+
+  function attachCardDragStart(el, cardIndex, cardId) {
+    function onStart(e) {
+      if (state.busy) { return; }
+      if (e.type === 'mousedown') {
+        if (e.button !== 0) { return; }
+        if (Date.now() - lastTouchTime < 500) { return; }
+      }
+      if (e.type === 'touchstart') {
+        lastTouchTime = Date.now();
+        if (e.touches && e.touches.length > 1) { return; }
+      }
+
+      unlockAudio();
+      var pt = getPointerXY(e);
+      drag.tracking = true;
+      drag.active = false;
+      drag.source = 'hand';
+      drag.cardId = cardId;
+      drag.cardObj = getHandCardById(cardId);
+      drag.cardIndex = cardIndex;
+      drag.node = el;
+      drag.startX = pt.x;
+      drag.startY = pt.y;
+      drag.lastDx = 0;
+      drag.lastDy = 0;
+      drag.partnerId = getPartnerCardId(cardId);
+      drag.wasPaired = (drag.partnerId !== null);
+      drag.hoverTargetId = null;
+      drag.hoverOverDiscard = false;
+      drag.hoverOverHand = false;
+      drag.playerAreaRect = null;
+
+      // Pre-cache all hand card rects ONCE (zero layout reads during move!)
+      cacheHandRectsForDrag(cardId);
+
+      if (state.phase === 'PLAYER_DISCARD' || state.phase === 'PLAYER_CAN_KNOCK_PICK' || (state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard)) {
+        cacheRightDiscardRect();
+      } else {
+        drag.rightDiscardRect = null;
+      }
+
+      if (e.type === 'mousedown') {
+        e.preventDefault();
+      }
+    }
+
+    el.addEventListener('mousedown', onStart, false);
+    el.addEventListener('touchstart', onStart, false);
+  }
+
+  function cancelActiveDrag() {
+    if (!drag.tracking && !drag.active && !drag.node) { return; }
+    clearDragHighlights();
+    if (drag.node) {
+      drag.node.className = drag.node.className.replace(' is-dragging', '');
+      drag.node.style.webkitTransform = '';
+      drag.node.style.transform = '';
+    }
+    drag.tracking = false;
+    drag.active = false;
+    drag.node = null;
+    drag.cardId = null;
+    drag.cardObj = null;
+    drag.hoverTargetId = null;
+  }
+
+  function clearDragHighlights() {
+    var i;
+    for (i = 0; i < drag.cardRects.length; i++) {
+      var n = drag.cardRects[i].node;
+      if (n) {
+        n.className = n.className.replace(' drop-valid', '').replace(' drop-invalid', '');
+      }
+    }
+    if (drag.hoverOverDiscard) {
+      var isDiscardReady = (drag.rightDiscardRect !== null);
+      dom.rightZone.className = 'table-zone' + (isDiscardReady ? ' discard-ready' : '');
+      dom.playerDiscardSlot.className = 'pile-slot';
+      if (isDiscardReady) {
+        dom.playerDiscardHint.textContent = 'ลากไพ่มาทิ้งที่นี่ได้';
+        dom.playerDiscardHint.className = 'zone-hint';
+      } else {
+        dom.playerDiscardHint.className = 'zone-hint hidden';
+      }
+      drag.hoverOverDiscard = false;
+    }
+    if (drag.hoverOverHand && dom.playerArea) {
+      dom.playerArea.className = '';
+      drag.hoverOverHand = false;
+    }
+  }
+
+  function onGlobalDragMove(e) {
+    if (!drag.tracking || !drag.selfRect) { return; }
+    var pt = getPointerXY(e);
+    var sc = state.stageScale || 1;
+    var dx = (pt.x - drag.startX) / sc;
+    var dy = (pt.y - drag.startY) / sc;
+
+    if (!drag.active) {
+      if (Math.sqrt(dx * dx + dy * dy) < 12) {
+        return;
+      }
+      drag.active = true;
+      if (state.selectedIndex !== -1) {
+        state.selectedIndex = -1;
+        renderActionButtons();
+      }
+      if (drag.node.className.indexOf('is-dragging') === -1) {
+        drag.node.className = drag.node.className.replace(' selected', '') + ' is-dragging';
+      }
+      // Immediately highlight Right Discard Zone as a clear drop target if discard is allowed!
+      if (drag.rightDiscardRect) {
+        dom.rightZone.className = 'table-zone discard-ready';
+        dom.playerDiscardHint.textContent = 'ลากมาวางทิ้งที่นี่';
+        dom.playerDiscardHint.className = 'zone-hint';
+      }
+    }
+
+    if (e.cancelable) {
+      e.preventDefault();
+    }
+
+    drag.lastDx = dx;
+    drag.lastDy = dy;
+
+    var curCx = drag.selfRect.cx + dx;
+    var curCy = drag.selfRect.cy + dy;
+
+    clearDragHighlights();
+    drag.hoverTargetId = null;
+
+    // 1. Check drop over Right Discard Zone (generous target!)
+    var overDiscard = (drag.rightDiscardRect &&
+        curCx >= drag.rightDiscardRect.left && curCx <= drag.rightDiscardRect.right &&
+        curCy >= drag.rightDiscardRect.top && curCy <= drag.rightDiscardRect.bottom);
+
+    var dragScale = overDiscard ? 0.94 : 1.06;
+    var parentScale = (drag.source === 'drawn') ? 1.1 : 1;
+    var tr = 'translate3d(' + (dx / parentScale).toFixed(1) + 'px, ' + (dy / parentScale).toFixed(1) + 'px, 0) scale(' + dragScale + ') rotate(2deg)';
+    drag.node.style.webkitTransform = tr;
+    drag.node.style.transform = tr;
+
+    if (overDiscard) {
+      drag.hoverOverDiscard = true;
+      dom.rightZone.className = 'table-zone can-discard discard-hover';
+      dom.playerDiscardSlot.className = 'pile-slot glow-action';
+      dom.playerDiscardHint.textContent = 'ปล่อยเพื่อทิ้งใบนี้!';
+      dom.playerDiscardHint.className = 'zone-hint';
+      return;
+    }
+
+    // 2. Check overlap with a card in hand to Pair!
+    var bestTarget = null;
+    var bestDist = 99999;
+    var i, rec;
+    for (i = 0; i < drag.cardRects.length; i++) {
+      rec = drag.cardRects[i];
+      if (rec.id === drag.cardId) { continue; }
+      if (curCx >= rec.left - 8 && curCx <= rec.right + 8 &&
+          curCy >= rec.top - 18 && curCy <= rec.bottom + 18) {
+        var dist = Math.abs(curCx - rec.cx);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestTarget = rec;
+        }
+      }
+    }
+
+    if (bestTarget && bestTarget.id !== drag.partnerId) {
+      drag.hoverTargetId = bestTarget.id;
+      var cDrag = drag.cardObj || getHandCardById(drag.cardId);
+      var cTarget = getHandCardById(bestTarget.id);
+      if (cDrag && cTarget && canPairStandard(cDrag, cTarget, state.jokerRank, state.deadRank)) {
+        bestTarget.node.className += ' drop-valid';
+      } else if (drag.source === 'hand') {
+        bestTarget.node.className += ' drop-invalid';
+      }
+    }
+
+    // 3. If dragging drawn spotlight card down over Player Hand area -> highlight keep zone!
+    if (drag.source === 'drawn' && drag.playerAreaRect &&
+        curCx >= drag.playerAreaRect.left && curCx <= drag.playerAreaRect.right &&
+        curCy >= drag.playerAreaRect.top && curCy <= drag.playerAreaRect.bottom) {
+      drag.hoverOverHand = true;
+      if (dom.playerArea) { dom.playerArea.className = 'keep-hover'; }
+    }
+  }
+
+  function onGlobalDragEnd(e) {
+    if (!drag.tracking) { return; }
+    var wasActive = drag.active;
+    var source = drag.source;
+    var cardId = drag.cardId;
+    var cardObj = drag.cardObj;
+    var cardIndex = drag.cardIndex;
+    var hoverTargetId = drag.hoverTargetId;
+    var hoverOverDiscard = drag.hoverOverDiscard;
+    var hoverOverHand = drag.hoverOverHand;
+    var wasPaired = drag.wasPaired;
+    var partnerRect = drag.partnerRect;
+    var selfRect = drag.selfRect;
+    var dx = drag.lastDx;
+    var dy = drag.lastDy;
+    var dragNode = drag.node;
+
+    clearDragHighlights();
+    drag.tracking = false;
+    drag.active = false;
+    drag.node = null;
+
+    if (e.type === 'touchend' || e.type === 'touchcancel') {
+      lastTouchTime = Date.now();
+    }
+
+    // === DRAWN SPOTLIGHT CARD DROP ===
+    if (source === 'drawn') {
+      if (!wasActive) {
+        // Short tap on winning spotlight card -> knock immediately!
+        if (state.phase === 'PLAYER_CAN_THOK') {
+          if (e.type === 'touchend' && e.cancelable) { e.preventDefault(); }
+          onPlayerKnockThok();
+        }
+        return;
+      }
+      var drawnFromRect = {
+        left: selfRect.left + dx,
+        top: selfRect.top + dy,
+        width: 108,
+        height: 153
+      };
+      if (hoverOverDiscard) {
+        onDiscardDrawnCard(drawnFromRect);
+        return;
+      }
+      if (hoverOverHand || hoverTargetId) {
+        var pairTarget = null;
+        if (hoverTargetId && cardObj) {
+          var tCard = getHandCardById(hoverTargetId);
+          if (tCard && canPairStandard(cardObj, tCard, state.jokerRank, state.deadRank)) {
+            pairTarget = hoverTargetId;
+          }
+        }
+        onKeepDrawnCard(drawnFromRect, pairTarget);
+        return;
+      }
+      // Dropped nowhere valid -> snap cleanly back into spotlight
+      if (dragNode) {
+        dragNode.className = dragNode.className.replace(' is-dragging', '');
+        dragNode.style.webkitTransform = '';
+        dragNode.style.transform = '';
+      }
+      renderTableCenter();
+      return;
+    }
+
+    // === HAND CARD TAP / DROP ===
+    if (!wasActive) {
+      // Short Tap (<12px) -> treat as normal tap to select/discard!
+      if (e.type === 'touchend' && e.cancelable) {
+        e.preventDefault();
+      }
+      onPlayerCardTap(cardIndex);
+      return;
+    }
+
+    // Outcome 1: Dropped onto Right Discard Zone during discard phase!
+    if (hoverOverDiscard) {
+      var fromRect = {
+        left: selfRect.left + dx,
+        top: selfRect.top + dy,
+        width: selfRect.width || 116,
+        height: selfRect.height || 164
+      };
+      state.selectedIndex = getHandIndexById(cardId);
+      discardSelectedPlayerCard(fromRect);
+      return;
+    }
+
+    // Outcome 2: Dropped onto another card -> attempt Pair!
+    if (hoverTargetId) {
+      var cDrag = getHandCardById(cardId);
+      var cTarget = getHandCardById(hoverTargetId);
+      if (cDrag && cTarget && canPairStandard(cDrag, cTarget, state.jokerRank, state.deadRank)) {
+        pairTwoCardsInHand(cardId, hoverTargetId);
+        return;
+      } else {
+        // Invalid pair -> snap back + shake target + explain why
+        if (dragNode) {
+          dragNode.className = dragNode.className.replace(' is-dragging', '');
+          dragNode.style.webkitTransform = '';
+          dragNode.style.transform = '';
+        }
+        sfxInvalid();
+        if (cDrag && cTarget && (isDead(cDrag) || isDead(cTarget))) {
+          showDragToast('ไพ่ขี้ห้ามจับคู่กับใบใดเลย!', 'error');
+        } else {
+          showDragToast('จับคู่ไม่ได้ (ต้องรวมได้ 10 หรือหน้าเดียวกัน 10/J/Q/K)', 'error');
+        }
+        var targetNode = dom.playerHand.querySelector('[data-card-id="' + hoverTargetId + '"]');
+        if (targetNode) {
+          targetNode.className += ' shake-anim';
+          schedule(function () {
+            if (targetNode) {
+              targetNode.className = targetNode.className.replace(' shake-anim', '');
+            }
+          }, 380);
+        }
+        return;
+      }
+    }
+
+    // Outcome 3: Dropped into open space -> Break Pair (if dragged away from partner) OR Reorder!
+    var curCx = selfRect.cx + dx;
+    var curCy = selfRect.cy + dy;
+    var oldMap = snapshotHandPositions();
+
+    var didSplit = false;
+    if (wasPaired && partnerRect) {
+      var distFromPartner = Math.sqrt(Math.pow(curCx - partnerRect.cx, 2) + Math.pow(curCy - partnerRect.cy, 2));
+      if (distFromPartner > 78) {
+        removePairForCard(cardId);
+        didSplit = true;
+      }
+    }
+
+    // Reorder horizontally in visual DOM order if card is unpaired (or just split from pair)
+    var currentIdx = getHandIndexById(cardId);
+    if (currentIdx !== -1 && (didSplit || !wasPaired)) {
+      var movedCard = state.playerHand[currentIdx];
+      var visualOthers = [];
+      var insertAt = 0;
+      var i, r, cObj;
+      for (i = 0; i < drag.cardRects.length; i++) {
+        r = drag.cardRects[i];
+        if (r.id === cardId) { continue; }
+        cObj = getHandCardById(r.id);
+        if (cObj) {
+          visualOthers.push(cObj);
+          if (curCx > r.cx) {
+            insertAt = visualOthers.length;
+          }
+        }
+      }
+      visualOthers.splice(insertAt, 0, movedCard);
+      // Defensive: include any hand card that was absent from visual rects
+      for (i = 0; i < state.playerHand.length; i++) {
+        if (visualOthers.indexOf(state.playerHand[i]) === -1) {
+          visualOthers.push(state.playerHand[i]);
+        }
+      }
+      state.playerHand = visualOthers;
+    }
+
+    if (didSplit) {
+      sfxSelect();
+      showDragToast('แตกคู่แล้ว!', 'normal');
+    }
+
+    renderPlayerHand();
+    renderTableCenter();
+    renderActionButtons();
+    playHandFlip(oldMap);
+  }
+
+  function renderActionButtons() {
+    var rate = getBetRate();
+    var showThok = (!state.busy && state.phase === 'PLAYER_CAN_THOK');
+    var showKin = (!state.busy && (state.phase === 'PLAYER_CAN_KNOCK_PICK' || state.phase === 'PLAYER_CAN_STEAL_KIN'));
+    var showPassKin = (!state.busy && state.phase === 'PLAYER_CAN_STEAL_KIN');
+    var isWinPrompt = (showThok || showKin);
+    var showKeepDiscardDrawn = (!state.busy && !!state.drawnCard && state.phase === 'PLAYER_DECIDE_DRAWN');
+
+    var bcThok = getBotCount();
+    dom.btnKnockThok.textContent = 'ถก! น็อคชนะ (+' + (rate.thok * bcThok) + ' ฿)';
+    dom.btnKnockKin.textContent = 'กิน! น็อคชนะ (+' + rate.kin + ' ฿)';
+    dom.btnKnockThok.className = 'btn btn-gold pulse-btn' + (showThok ? '' : ' hidden');
+    dom.btnKnockKin.className = 'btn btn-emerald pulse-btn' + (showKin ? '' : ' hidden');
+    dom.btnPassKin.className = 'btn btn-secondary' + (showPassKin ? '' : ' hidden');
+    dom.btnKeepDrawn.className = 'btn btn-emerald' + (showKeepDiscardDrawn ? '' : ' hidden');
+    dom.btnDiscardDrawn.className = 'btn btn-danger' + (showKeepDiscardDrawn ? '' : ' hidden');
+
+    if (showKeepDiscardDrawn && state.drawnCard) {
+      dom.btnKeepDrawn.textContent = 'เก็บ ' + cardText(state.drawnCard) + ' เข้ามือ';
+      dom.btnDiscardDrawn.textContent = 'ทิ้ง ' + cardText(state.drawnCard) + ' เลย';
+    }
+
+    var showDiscardBtn = (!state.busy && state.selectedIndex !== -1 && (state.phase === 'PLAYER_DISCARD' || state.phase === 'PLAYER_CAN_KNOCK_PICK' || (state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard)));
+    dom.btnDiscardSelected.className = 'btn btn-danger' + (showDiscardBtn ? '' : ' hidden');
+    if (showDiscardBtn && state.playerHand[state.selectedIndex]) {
+      dom.btnDiscardSelected.textContent = 'ทิ้ง ' + cardText(state.playerHand[state.selectedIndex]) + ' ลงกองขวา';
+    }
+    var showSortBtn = (state.settings.mode === 'easy' && !isWinPrompt);
+    dom.btnSortHand.className = 'btn btn-subtle' + (showSortBtn ? '' : ' hidden');
+    dom.btnSortHand.textContent = 'จัดเรียงคู่';
+  }
+
+  function renderAll() {
+    renderHud();
+    renderBotHand();
+    renderTableCenter();
+    renderPlayerHand();
+    renderActionButtons();
+  }
+
+  /* ---------------- SMOOTH FLIP HAND SORTING ---------------- */
+  function sortPlayerHand(silent, animateFlip) {
+    if (state.playerHand.length === 0) { return; }
+    if (!silent) {
+      unlockAudio();
+      sfxSelect();
+    }
+
+    var oldMap = animateFlip ? snapshotHandPositions() : null;
+    var selectedId = (state.selectedIndex !== -1 && state.playerHand[state.selectedIndex]) ? state.playerHand[state.selectedIndex].id : null;
+
+    // Easy mode: auto-discover best pairs; Normal mode: keep player's manually built pairs!
+    if (state.settings.mode === 'easy') {
+      autoPopulateEasyPairs();
+    } else {
+      sanitizeManualPairs();
+    }
+
+    var used = {};
+    var sorted = [];
+    var i;
+    for (i = 0; i < state.manualPairs.length; i++) {
+      var cA = getHandCardById(state.manualPairs[i][0]);
+      var cB = getHandCardById(state.manualPairs[i][1]);
+      if (cA && cB) {
+        sorted.push(cA);
+        sorted.push(cB);
+        used[cA.id] = true;
+        used[cB.id] = true;
+      }
+    }
+
+    var rest = [];
+    for (i = 0; i < state.playerHand.length; i++) {
+      if (!used[state.playerHand[i].id]) {
+        rest.push(state.playerHand[i]);
+      }
+    }
+
+    rest.sort(function (c1, c2) {
+      var d1 = isDead(c1) ? 2 : (isJoker(c1) ? 0 : 1);
+      var d2 = isDead(c2) ? 2 : (isJoker(c2) ? 0 : 1);
+      if (d1 !== d2) { return d1 - d2; }
+      if (c1.rank !== c2.rank) { return c1.rank - c2.rank; }
+      return SUITS.indexOf(c1.suit) - SUITS.indexOf(c2.suit);
+    });
+
+    state.playerHand = sorted.concat(rest);
+    state.selectedIndex = -1;
+    if (selectedId) {
+      for (i = 0; i < state.playerHand.length; i++) {
+        if (state.playerHand[i].id === selectedId) {
+          state.selectedIndex = i;
+          break;
+        }
+      }
+    }
+
+    renderPlayerHand();
+    renderActionButtons();
+
+    if (animateFlip) {
+      playHandFlip(oldMap);
+    }
+  }
+
+  /* ---------------- ROUND LIFECYCLE + STAGGERED DEAL ANIMATION ---------------- */
+  function startNewRound(incrementRound) {
+    clearAllTimers();
+    var rate = getBetRate();
+
+    // If Player has 0 Baht cash on table, prompt to borrow +100 Baht first!
+    if (state.playerScore <= 0) {
+      dom.resultOverlay.className = 'overlay hidden';
+      renderHud();
+      dom.borrowOverlay.className = 'overlay';
+      return;
+    }
+
+    // Ensure 1..3 bots exist & auto-refill any broke bot so Player can keep accumulating!
+    ensureBotsArray(false);
+    var bc = getBotCount();
+    var botRefilled = false;
+    var botRefillAmt = Math.max(state.startingMoney, rate.thok * 5);
+    var bIdx;
+    for (bIdx = 0; bIdx < bc; bIdx++) {
+      if (state.bots[bIdx].score <= 0) {
+        state.bots[bIdx].score = botRefillAmt;
+        botRefilled = true;
+      }
+      state.bots[bIdx].hand = [];
+      state.bots[bIdx].discard = [];
+      state.bots[bIdx].speech = '';
+    }
+    state.botScore = state.bots[0].score;
+
+    if (incrementRound) {
+      state.roundNum += 1;
+      saveData();
+    } else if (botRefilled) {
+      saveData();
+    }
+
+    dom.resultOverlay.className = 'overlay hidden';
+    dom.borrowOverlay.className = 'overlay hidden';
+    dom.playerChipDelta.className = 'chip-delta hidden';
+    dom.botChipDelta.className = 'chip-delta hidden';
+    showBotSpeech(botRefilled ? ('บอทเติมทุนใหม่ ' + botRefillAmt + ' ฿ มาสู้ต่อ!') : '');
+
+    state.deck = shuffleDeck(createDeck());
+    state.playerHand = [];
+    state.manualPairs = [];
+    state.playerDiscard = [];
+    state.botHand = state.bots[0].hand;
+    state.botDiscard = state.bots[bc - 1].discard;
+    state.activeBotIdx = 0;
+    state.drawnBotIdx = 0;
+    state.drawnCard = null;
+    state.drawnOwner = null;
+    state.lastAcquireSource = null;
+    state.drawnCardHidden = false;
+    state.selectedIndex = -1;
+    state.newlyAddedId = null;
+    state.phase = 'DEALING';
+    state.busy = true;
+
+    var i;
+    for (i = 0; i < 5; i++) {
+      state.playerHand.push(state.deck.pop());
+      for (bIdx = 0; bIdx < bc; bIdx++) {
+        state.bots[bIdx].hand.push(state.deck.pop());
+      }
+    }
+
+    state.jokerCard = state.deck.pop();
+    state.jokerRank = state.jokerCard.rank;
+    state.deadRank = getDeadRank(state.jokerRank);
+
+    // Pre-sort player's initial hand so cards deal straight into clean order
+    sortPlayerHand(true, false);
+
+    // Render target slots invisibly so we can fly real cards directly into each slot!
+    renderHud();
+    renderBotHand(0);
+    renderTableCenter(true);
+    renderPlayerHand(0);
+    renderActionButtons();
+    setStatus('กำลังแจกไพ่ตาที่ ' + state.roundNum + (bc > 1 ? (' (วง ' + (bc + 1) + ' คน)') : '') + '...', false);
+
+    var deckRect = getStageRect(dom.drawPileSlot);
+    var botNodes = dom.botHand.querySelectorAll('.card-wrap');
+    var playerNodes = dom.playerHand.querySelectorAll('.card-wrap');
+
+    var stepDelay = 125;
+    for (i = 0; i < 5; i++) {
+      (function (idx) {
+        // Deal to Bot(s)
+        schedule(function () {
+          sfxDeal();
+          if (bc === 1) {
+            var targetBotEl = botNodes[idx];
+            var toRect = getStageRect(targetBotEl);
+            flyCard(state.botHand[idx], deckRect, toRect, {
+              duration: 460,
+              faceDown: true,
+              startTilt: -6,
+              endTilt: 0
+            }, function () {
+              if (targetBotEl) {
+                targetBotEl.className = targetBotEl.className.replace(' hidden-slot', '');
+              }
+            });
+          } else {
+            var bi;
+            for (bi = 0; bi < bc; bi++) {
+              (function (botI) {
+                var panelRect = getBotTargetRect(botI);
+                var toB = { left: panelRect.left + 20 + idx * 18, top: panelRect.top + 38, width: 42, height: 60 };
+                flyCard(state.bots[botI].hand[idx], deckRect, toB, {
+                  duration: 380,
+                  faceDown: true,
+                  startTilt: -5,
+                  endTilt: 0
+                }, function () {
+                  if (botI === bc - 1) {
+                    renderBotHand(idx + 1);
+                  }
+                });
+              })(bi);
+            }
+          }
+        }, idx * stepDelay * 2);
+
+        // Deal to Player (flips face-up in flight!)
+        schedule(function () {
+          sfxDeal();
+          var targetPlEl = playerNodes[idx];
+          var toRect = getStageRect(targetPlEl);
+          flyCard(state.playerHand[idx], deckRect, toRect, {
+            duration: 520,
+            flipToFace: true,
+            startTilt: 6,
+            endTilt: 0
+          }, function () {
+            if (targetPlEl) {
+              targetPlEl.className = targetPlEl.className.replace(' hidden-slot', '');
+            }
+          });
+        }, idx * stepDelay * 2 + stepDelay);
+      })(i);
+    }
+
+    // Finally deal & flip the Joker indicator card!
+    schedule(function () {
+      sfxCard();
+      var jokerRect = getStageRect(dom.jokerCardSlot);
+      flyCard(state.jokerCard, deckRect, jokerRect, {
+        duration: 620,
+        flipToFace: true,
+        startTilt: -8,
+        endTilt: 0
+      }, function () {
+        state.busy = false;
+        // Rule: Opening 3-of-a-kind (ตอง) on the deal wins 3x from everyone! (Compare rank strength if multiple)
+        var tongCheck = checkOpeningTong();
+        if (tongCheck) {
+          var tw = tongCheck.winner;
+          var descTong = tw.name + ' เปิดไพ่ตอนแจกได้ ' + tw.tong.label + '!';
+          if (tongCheck.all.length > 1) {
+            var others = [];
+            var ti;
+            for (ti = 1; ti < tongCheck.all.length; ti++) {
+              others.push(tongCheck.all[ti].name + ' (' + tongCheck.all[ti].tong.label + ')');
+            }
+            descTong += ' ใหญ่กว่า ' + others.join(', ');
+          }
+          setStatus(descTong + ' รับ ' + getBetRate().tong + ' ฿ จากทุกคน!', true);
+          sfxAlert();
+          renderAll();
+          schedule(function () {
+            endRoundWin(tw.key, 'tong', tw.tong, descTong, null);
+          }, 950);
+          return;
+        }
+        if (state.nextStarter === 'player') {
+          enterPlayerChoosePhase(true);
+        } else {
+          var starterIdx = 0;
+          if (state.nextStarter === 'bot_1' && bc >= 2) { starterIdx = 1; }
+          else if (state.nextStarter === 'bot_2' && bc >= 3) { starterIdx = 2; }
+          state.phase = 'BOT_TURN';
+          state.activeBotIdx = starterIdx;
+          var starterBot = state.bots[starterIdx];
+          setSingleBotSpeech(starterIdx, starterBot.name + ' ชนะตาที่แล้ว ขอเริ่มก่อน!');
+          setStatus('ตาที่ ' + state.roundNum + ': ' + starterBot.name + ' เริ่มเล่นก่อน (ผู้ชนะตาที่แล้ว)...', false);
+          renderAll();
+          schedule(function () { runBotTurn(starterIdx); }, 1050);
+        }
+      });
+    }, 5 * stepDelay * 2 + 180);
+  }
+
+  function enterPlayerChoosePhase(isRoundStart) {
+    state.busy = false;
+    state.phase = 'PLAYER_CHOOSE';
+    state.drawnCard = null;
+    state.drawnOwner = null;
+    state.lastAcquireSource = null;
+    state.drawnCardHidden = false;
+    state.selectedIndex = -1;
+    state.newlyAddedId = null;
+
+    if (state.deck.length === 0 && state.botDiscard.length > 0) {
+      var testWin = evaluateWin(state.playerHand.concat([state.botDiscard[state.botDiscard.length - 1]]));
+      if (testWin) {
+        setStatus('กองจั่วหมดแล้ว! แตะไพ่ฝั่งซ้ายเพื่อเก็บและ "กิน" ได้เลย!', true);
+        sfxAlert();
+        renderAll();
+        return;
+      } else {
+        endRoundDraw();
+        return;
+      }
+    }
+
+    if (state.botDiscard.length > 0) {
+      setStatus('ตาคุณ: แตะ "กองจั่วกลาง" หรือ "เก็บไพ่ฝั่งซ้าย"', false);
+    } else if (isRoundStart && state.roundNum > 1) {
+      setStatus('ตาที่ ' + state.roundNum + ': คุณเริ่มก่อน (ชนะตาที่แล้ว!) — แตะ "กองจั่วกลาง" เพื่อเปิดไพ่', false);
+    } else {
+      setStatus('ตาคุณ: แตะ "กองจั่วกลาง" เพื่อเปิดไพ่', false);
+    }
+    renderAll();
+  }
+
+  /* ---------------- PLAYER ACTIONS (WITH SMOOTH FLIGHT & FLIP) ---------------- */
+  function onPickLeftDiscard() {
+    if (state.busy || state.phase !== 'PLAYER_CHOOSE') { return; }
+    if (state.botDiscard.length === 0) { return; }
+
+    unlockAudio();
+    sfxCard();
+    showBotSpeech('');
+    state.busy = true;
+
+    var fromRect = getStageRect(dom.botDiscardSlot);
+    var picked = state.botDiscard.pop();
+    state.lastAcquireSource = 'pick';
+    state.playerHand.push(picked);
+    state.newlyAddedId = picked.id;
+    state.selectedIndex = -1;
+
+    renderHud();
+    renderTableCenter();
+    renderPlayerHand(null, picked.id);
+    renderActionButtons();
+
+    var targetNode = dom.playerHand.querySelector('[data-card-id="' + picked.id + '"]');
+    var toRect = getStageRect(targetNode);
+
+    flyCard(picked, fromRect, toRect, {
+      duration: 560,
+      startTilt: -6,
+      endTilt: 0
+    }, function () {
+      state.busy = false;
+      var winInfo = evaluateWin(state.playerHand);
+      if (winInfo) {
+        state.phase = 'PLAYER_CAN_KNOCK_PICK';
+        setStatus('ไพ่ครบ ' + winInfo.label + '! กด "กิน! น็อคชนะ (+' + getBetRate().kin + ' ฿)" ได้เลย!', true);
+        sfxAlert();
+      } else {
+        state.phase = 'PLAYER_DISCARD';
+        setStatus('เก็บ ' + cardText(picked) + ' แล้ว — แตะหรือลากไพ่ 1 ใบไปทิ้งลงกองขวา', false);
+      }
+      renderAll();
+    });
+  }
+
+  function onDrawCenterDeck() {
+    if (state.busy || state.phase !== 'PLAYER_CHOOSE') { return; }
+    if (state.deck.length === 0) { return; }
+
+    unlockAudio();
+    sfxCard();
+    showBotSpeech('');
+    state.busy = true;
+
+    var deckRect = getStageRect(dom.drawPileSlot);
+    var flipped = state.deck.pop();
+    state.drawnCard = flipped;
+    state.drawnOwner = 'player';
+    state.lastAcquireSource = 'draw';
+    state.drawnCardHidden = true;
+    state.phase = 'RESOLVING_PLAYER_DRAW';
+    setStatus('คุณเปิดไพ่จั่ว: ' + cardText(flipped) + ' (เปิดให้เห็นทุกคน)', false);
+    renderAll();
+
+    var spotlightRect = getStageRect(dom.drawnCardSlot);
+
+    // Fly & 3D Flip drawn card slowly from deck to center spotlight!
+    flyCard(flipped, deckRect, spotlightRect, {
+      duration: 600,
+      flipToFace: true,
+      startTilt: -5,
+      endTilt: 0
+    }, function () {
+      state.drawnCardHidden = false;
+      renderTableCenter();
+
+      // Priority 1: Any Bot in counter-clockwise order (0..bc-1) gets FIRST right to "กิน"
+      // EXCEPT when the drawn card is a Joker — only the drawer has rights to a drawn Joker!
+      var bcDraw = getBotCount();
+      var drawnIsJoker = isJoker(flipped);
+      var kinBotIdx = -1;
+      var kinBotWin = null;
+      var bCheck;
+      if (!drawnIsJoker) {
+        for (bCheck = 0; bCheck < bcDraw; bCheck++) {
+          var bw = evaluateWin(state.bots[bCheck].hand.concat([flipped]));
+          if (bw) {
+            kinBotIdx = bCheck;
+            kinBotWin = bw;
+            break;
+          }
+        }
+      }
+      if (kinBotWin && kinBotIdx !== -1) {
+        var kinBot = state.bots[kinBotIdx];
+        schedule(function () {
+          setSingleBotSpeech(kinBotIdx, kinBot.name + ' กด กิน! จากไพ่ที่คุณเปิด');
+          setStatus(kinBot.name + ' กด "กิน" จากไพ่ ' + cardText(flipped) + ' ที่คุณเปิด!', true);
+          schedule(function () {
+            var fromSpot = getStageRect(dom.drawnCardSlot);
+            var toBot = getBotTargetRect(kinBotIdx);
+            state.drawnCard = null;
+            renderTableCenter();
+            flyCard(flipped, fromSpot, { left: toBot.left + toBot.width / 2 - 39, top: toBot.top + 8, width: 78, height: 110 }, {
+              duration: 540
+            }, function () {
+              state.busy = false;
+              kinBot.hand.push(flipped);
+              endRoundWin('bot_' + kinBotIdx, 'kin', kinBotWin, kinBot.name + ' กด "กิน" จากไพ่ ' + cardText(flipped) + ' ที่คุณเปิดจั่วกลางโต๊ะ', 'player');
+            });
+          }, 1100);
+        }, 900);
+        return;
+      }
+
+      // Priority 2: Player "ถก" check — keep card popped up clearly in spotlight!
+      var playerWin = evaluateWin(state.playerHand.concat([flipped]));
+      if (playerWin) {
+        schedule(function () {
+          state.busy = false;
+          state.phase = 'PLAYER_CAN_THOK';
+          setStatus('จั่วได้ ' + cardText(flipped) + (drawnIsJoker ? ' (ไพ่โจ๊ก! คนอื่นกินไม่ได้)' : '') + ' — ' + playerWin.label + '! กด "ถก! (+' + (getBetRate().thok * bcDraw) + ' ฿)" เลย!', true);
+          sfxAlert();
+          renderAll();
+        }, 650);
+        return;
+      }
+
+      // Priority 3: Pop up drawn card and let Player choose "เก็บเข้ามือ" or "ทิ้งใบนี้เลย"!
+      schedule(function () {
+        state.busy = false;
+        state.phase = 'PLAYER_DECIDE_DRAWN';
+        if (state.settings.mode === 'easy' && isDead(flipped)) {
+          setStatus('จั่วได้ ' + cardText(flipped) + ' (ไพ่ขี้!) — แนะนำกด "ทิ้งใบนี้เลย"', false);
+        } else if (state.settings.mode === 'easy' && isJoker(flipped)) {
+          setStatus('จั่วได้ ' + cardText(flipped) + ' (ไพ่โจ๊ก!) — กด "เก็บเข้ามือ" หรือ "ทิ้งใบนี้เลย"', false);
+        } else {
+          setStatus('จั่วได้ ' + cardText(flipped) + ' — เลือกว่าจะ "เก็บเข้ามือ" หรือ "ทิ้งใบนี้เลย"', false);
+        }
+        renderAll();
+      }, 650);
+    });
+  }
+
+  function onKeepDrawnCard(overrideFromRect, pairWithCardId) {
+    if (state.busy || !state.drawnCard) { return; }
+    if (state.phase !== 'PLAYER_DECIDE_DRAWN' && state.phase !== 'PLAYER_CAN_THOK') { return; }
+    unlockAudio();
+    sfxCard();
+    var wasThok = (state.phase === 'PLAYER_CAN_THOK');
+    state.busy = true;
+    var kept = state.drawnCard;
+    flySpotlightToPlayerHand(kept, function () {
+      state.busy = false;
+      var thokWin = wasThok ? evaluateWin(state.playerHand) : null;
+      if (thokWin) {
+        state.phase = 'PLAYER_CAN_THOK';
+        if (pairWithCardId) {
+          pairTwoCardsInHand(kept.id, pairWithCardId);
+          // If dragging the winning card onto a partner completed 3 pairs, checkAutoKnockAfterPair already scheduled knock!
+          if (state.manualPairs.length === 3) {
+            return;
+          }
+        }
+        setStatus('เก็บ ' + cardText(kept) + ' เข้ามือแล้ว (' + thokWin.label + ') — กด "ถก! (+' + getBetRate().thok + ' ฿)" เพื่อน็อคชนะ!', true);
+        renderAll();
+        // If player dragged a winning card directly into hand, auto-knock smoothly after showing it in hand
+        if (overrideFromRect) {
+          schedule(function () {
+            if (state.phase === 'PLAYER_CAN_THOK') { onPlayerKnockThok(); }
+          }, 420);
+        }
+        return;
+      }
+      state.phase = 'PLAYER_DISCARD';
+      if (pairWithCardId) {
+        pairTwoCardsInHand(kept.id, pairWithCardId);
+      }
+      setStatus('เก็บ ' + cardText(kept) + ' เข้ามือแล้ว — แตะหรือลากไพ่ 1 ใบไปทิ้งลงกองขวา', false);
+      renderAll();
+    }, overrideFromRect);
+  }
+
+  function onDiscardDrawnCard(overrideFromRect) {
+    if (state.busy || !state.drawnCard) { return; }
+    if (state.phase !== 'PLAYER_DECIDE_DRAWN' && state.phase !== 'PLAYER_CAN_THOK') { return; }
+    unlockAudio();
+    sfxCard();
+    state.busy = true;
+
+    var cardObj = state.drawnCard;
+    var fromRect = overrideFromRect || getStageRect(dom.drawnCardSlot);
+    var toRect = getStageRect(dom.playerDiscardSlot);
+
+    state.drawnCard = null;
+    state.drawnOwner = null;
+    renderTableCenter();
+    renderActionButtons();
+
+    flyCard(cardObj, fromRect, toRect, {
+      duration: overrideFromRect ? 260 : 560,
+      startTilt: -4,
+      endTilt: 2
+    }, function () {
+      state.playerDiscard.push(cardObj);
+      state.busy = false;
+      state.phase = 'BOT_TURN';
+      state.activeBotIdx = 0;
+      var firstBotName = state.bots[0] ? state.bots[0].name : 'บอท';
+      setStatus('คุณทิ้ง ' + cardText(cardObj) + ' ลงกองขวา — ตา ' + firstBotName + '...', false);
+      renderAll();
+      schedule(function () { runBotTurn(0); }, 1050);
+    });
+  }
+
+  function flySpotlightToPlayerHand(card, onDone, overrideFromRect) {
+    var fromRect = overrideFromRect || getStageRect(dom.drawnCardSlot);
+    state.drawnCard = null;
+    state.drawnOwner = null;
+    state.playerHand.push(card);
+    state.newlyAddedId = card.id;
+
+    renderTableCenter();
+    renderPlayerHand(null, card.id);
+
+    var targetNode = dom.playerHand.querySelector('[data-card-id="' + card.id + '"]');
+    var toRect = getStageRect(targetNode);
+
+    flyCard(card, fromRect, toRect, {
+      duration: overrideFromRect ? 280 : 540,
+      startTilt: 4,
+      endTilt: 0
+    }, onDone);
+  }
+
+  function onPlayerCardTap(index) {
+    if (state.busy) { return; }
+    if (state.phase !== 'PLAYER_DISCARD' && state.phase !== 'PLAYER_CAN_KNOCK_PICK' && !(state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard)) {
+      return;
+    }
+    unlockAudio();
+    if (state.selectedIndex === index) {
+      discardSelectedPlayerCard();
+    } else {
+      sfxSelect();
+      state.selectedIndex = index;
+      renderPlayerHand();
+      renderTableCenter();
+      renderActionButtons();
+    }
+  }
+
+  function onRightDiscardSlotTap() {
+    if (state.busy) { return; }
+    if ((state.phase === 'PLAYER_DECIDE_DRAWN' || state.phase === 'PLAYER_CAN_THOK') && state.drawnCard) {
+      onDiscardDrawnCard();
+      return;
+    }
+    discardSelectedPlayerCard();
+  }
+
+  function discardSelectedPlayerCard(overrideFromRect) {
+    if (state.busy) { return; }
+    if (state.selectedIndex === -1 || !state.playerHand[state.selectedIndex]) {
+      return;
+    }
+    if (state.phase !== 'PLAYER_DISCARD' && state.phase !== 'PLAYER_CAN_KNOCK_PICK' && !(state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard)) {
+      return;
+    }
+
+    unlockAudio();
+    sfxCard();
+    state.busy = true;
+
+    var cardObj = state.playerHand[state.selectedIndex];
+    var cardNode = dom.playerHand.querySelector('[data-card-id="' + cardObj.id + '"]');
+    var fromRect = overrideFromRect || getStageRect(cardNode);
+    var toRect = getStageRect(dom.playerDiscardSlot);
+
+    removePairForCard(cardObj.id);
+    state.playerHand.splice(state.selectedIndex, 1);
+    state.selectedIndex = -1;
+    state.newlyAddedId = null;
+    state.drawnCard = null;
+    state.drawnOwner = null;
+
+    renderPlayerHand();
+    renderActionButtons();
+
+    flyCard(cardObj, fromRect, toRect, {
+      duration: overrideFromRect ? 240 : 560,
+      startTilt: -4,
+      endTilt: 2
+    }, function () {
+      state.playerDiscard.push(cardObj);
+      state.busy = false;
+      state.phase = 'BOT_TURN';
+      state.activeBotIdx = 0;
+      var nextBName = state.bots[0] ? state.bots[0].name : 'บอท';
+      setStatus('คุณทิ้ง ' + cardText(cardObj) + ' ลงกองขวา — ตา ' + nextBName + '...', false);
+      renderAll();
+      schedule(function () { runBotTurn(0); }, 1050);
+    });
+  }
+
+  function onPlayerKnockThok() {
+    if (state.busy || state.phase !== 'PLAYER_CAN_THOK') { return; }
+    unlockAudio();
+    if (state.drawnCard) {
+      var winningCard = state.drawnCard;
+      var testHand = state.playerHand.concat([winningCard]);
+      var winInfo = evaluateWin(testHand);
+      if (!winInfo) { return; }
+      state.busy = true;
+      flySpotlightToPlayerHand(winningCard, function () {
+        state.busy = false;
+        endRoundWin('player', 'thok', winInfo, 'คุณเปิดไพ่จั่วเองแล้วน็อคชนะทันที (ถก)', null);
+      });
+      return;
+    }
+    var winInfoExisting = evaluateWin(state.playerHand);
+    if (!winInfoExisting) { return; }
+    endRoundWin('player', 'thok', winInfoExisting, 'คุณเปิดไพ่จั่วเองแล้วน็อคชนะทันที (ถก)', null);
+  }
+
+  function onPlayerKnockKin() {
+    if (state.busy) { return; }
+    unlockAudio();
+    var bc = getBotCount();
+    if (state.phase === 'PLAYER_CAN_KNOCK_PICK') {
+      var winInfo1 = evaluateWin(state.playerHand);
+      if (!winInfo1) { return; }
+      var leftBotIdx = bc - 1;
+      var leftBotName = state.bots[leftBotIdx] ? state.bots[leftBotIdx].name : 'บอท';
+      endRoundWin('player', 'kin', winInfo1, 'คุณเก็บไพ่จากกองทิ้งของ ' + leftBotName + ' แล้วน็อคชนะทันที (กิน)', 'bot_' + leftBotIdx);
+      return;
+    }
+    if (state.phase === 'PLAYER_CAN_STEAL_KIN' && state.drawnCard) {
+      var stolen = state.drawnCard;
+      var testHand = state.playerHand.concat([stolen]);
+      var winInfo2 = evaluateWin(testHand);
+      if (!winInfo2) { return; }
+      var openerIdx = state.drawnBotIdx || 0;
+      var openerName = state.bots[openerIdx] ? state.bots[openerIdx].name : 'บอท';
+      state.busy = true;
+      flySpotlightToPlayerHand(stolen, function () {
+        state.busy = false;
+        endRoundWin('player', 'kin', winInfo2, 'คุณกด "กิน" จากไพ่ ' + cardText(stolen) + ' ที่ ' + openerName + ' เปิดจั่วกลางโต๊ะ', 'bot_' + openerIdx);
+      });
+    }
+  }
+
+  function onPlayerPassKin() {
+    if (state.busy || state.phase !== 'PLAYER_CAN_STEAL_KIN') { return; }
+    unlockAudio();
+    sfxSelect();
+    var drawerIdx = state.drawnBotIdx || 0;
+    var flipped = state.drawnCard;
+    state.phase = 'BOT_TURN';
+    setStatus('คุณเลือกผ่าน — ดำเนินการต่อ...', false);
+    renderActionButtons();
+
+    // Check any remaining bots sitting counter-clockwise AFTER player (0 .. drawerIdx - 1)
+    if (flipped && drawerIdx > 0) {
+      var k;
+      for (k = 0; k < drawerIdx; k++) {
+        var bWinAfter = evaluateWin(state.bots[k].hand.concat([flipped]));
+        if (bWinAfter) {
+          scheduleBotStealKin(k, drawerIdx, flipped, bWinAfter);
+          return;
+        }
+      }
+    }
+    schedule(function () { continueBotAfterDraw(drawerIdx); }, 850);
+  }
+
+  function scheduleBotStealKin(stealerIdx, openerIdx, flipped, stealWin) {
+    var stealer = state.bots[stealerIdx];
+    var opener = state.bots[openerIdx];
+    state.busy = true;
+    schedule(function () {
+      setSingleBotSpeech(stealerIdx, stealer.name + ' กด กิน! จาก ' + opener.name);
+      setStatus(stealer.name + ' กด "กิน" จากไพ่ ' + cardText(flipped) + ' ที่ ' + opener.name + ' เปิด!', true);
+      schedule(function () {
+        var fromSpot = getStageRect(dom.drawnCardSlot);
+        var toBot = getBotTargetRect(stealerIdx);
+        state.drawnCard = null;
+        renderTableCenter();
+        flyCard(flipped, fromSpot, { left: toBot.left + toBot.width / 2 - 39, top: toBot.top + 8, width: 78, height: 110 }, {
+          duration: 500
+        }, function () {
+          state.busy = false;
+          stealer.hand.push(flipped);
+          endRoundWin('bot_' + stealerIdx, 'kin', stealWin, stealer.name + ' กด "กิน" จากไพ่ ' + cardText(flipped) + ' ที่ ' + opener.name + ' เปิดจั่วกลางโต๊ะ', 'bot_' + openerIdx);
+        });
+      }, 950);
+    }, 650);
+  }
+
+  /* ---------------- BOT TURN FLOW (1-3 BOTS COUNTER-CLOCKWISE) ---------------- */
+  function runBotTurn(botIdx) {
+    if (state.phase !== 'BOT_TURN') { return; }
+    var bc = getBotCount();
+    var idx = (typeof botIdx === 'number') ? botIdx : (state.activeBotIdx || 0);
+    if (idx < 0 || idx >= bc) { idx = 0; }
+    state.activeBotIdx = idx;
+    var bot = state.bots[idx];
+    if (!bot) { return; }
+
+    var leftPile = (idx === 0) ? state.playerDiscard : state.bots[idx - 1].discard;
+    var feederKey = (idx === 0) ? 'player' : ('bot_' + (idx - 1));
+    var feederLabel = (idx === 0) ? 'กองทิ้งของคุณ' : ('กองทิ้งของ ' + state.bots[idx - 1].name);
+    var topLeftDiscard = leftPile.length > 0 ? leftPile[leftPile.length - 1] : null;
+
+    // 1. Bot picks up left neighbor's top discard
+    if (topLeftDiscard && shouldBotPickDiscard(topLeftDiscard, bot.hand)) {
+      sfxCard();
+      state.busy = true;
+      var fromRect = (idx === 0) ? getStageRect(dom.playerDiscardSlot) : getBotTargetRect(idx - 1);
+      var picked = leftPile.pop();
+      bot.hand.push(picked);
+      setSingleBotSpeech(idx, 'เก็บ ' + cardText(picked) + ' จาก' + (idx === 0 ? 'คุณ' : state.bots[idx - 1].name));
+      setStatus(bot.name + ' เก็บไพ่ ' + cardText(picked) + ' จาก' + feederLabel, false);
+      renderHud();
+      renderTableCenter();
+      renderBotHand(bc === 1 ? (bot.hand.length - 1) : undefined);
+
+      var toBotRect;
+      if (bc === 1) {
+        var botSlots = dom.botHand.querySelectorAll('.card-wrap');
+        var targetSlot = botSlots[botSlots.length - 1];
+        toBotRect = getStageRect(targetSlot);
+      } else {
+        var pRect = getBotTargetRect(idx);
+        toBotRect = { left: pRect.left + pRect.width / 2 - 36, top: pRect.top + 28, width: 72, height: 100 };
+      }
+
+      flyCard(picked, fromRect, toBotRect, {
+        duration: 560,
+        startTilt: 6,
+        endTilt: 0
+      }, function () {
+        state.busy = false;
+        renderBotHand();
+
+        var botWinPick = evaluateWin(bot.hand);
+        if (botWinPick) {
+          schedule(function () {
+            setSingleBotSpeech(idx, 'กด กิน! น็อคชนะ');
+            endRoundWin('bot_' + idx, 'kin', botWinPick, bot.name + ' เก็บไพ่ ' + cardText(picked) + ' จาก' + feederLabel + 'แล้วน็อคชนะ (กิน)', feederKey);
+          }, 900);
+          return;
+        }
+
+        schedule(function () { botDiscardAndFinishTurn(idx); }, 1100);
+      });
+      return;
+    }
+
+    // 2. Empty deck check
+    if (state.deck.length === 0) {
+      endRoundDraw();
+      return;
+    }
+
+    // 3. Bot draws from center deck -> flies & flips 3D into center spotlight!
+    sfxCard();
+    state.busy = true;
+    var deckRect = getStageRect(dom.drawPileSlot);
+    var flipped = state.deck.pop();
+    state.drawnCard = flipped;
+    state.drawnOwner = 'bot';
+    state.drawnBotIdx = idx;
+    state.drawnCardHidden = true;
+    setSingleBotSpeech(idx, 'เปิดจั่วได้ ' + cardText(flipped));
+    setStatus(bot.name + ' เปิดไพ่จั่วกลางโต๊ะ: ' + cardText(flipped), false);
+    renderAll();
+
+    var spotRect = getStageRect(dom.drawnCardSlot);
+
+    flyCard(flipped, deckRect, spotRect, {
+      duration: 580,
+      flipToFace: true,
+      startTilt: 5,
+      endTilt: 0
+    }, function () {
+      state.drawnCardHidden = false;
+      state.busy = false;
+      renderTableCenter();
+
+      // Rule: If the drawn card is a Joker, ONLY the drawer has rights to it (nobody can steal-กิน!)
+      if (isJoker(flipped)) {
+        setStatus(bot.name + ' เปิดได้ไพ่โจ๊ก ' + cardText(flipped) + ' — คนอื่นไม่มีสิทธิ์กินใบนี้!', false);
+        schedule(function () { continueBotAfterDraw(idx); }, bc > 1 ? 1350 : 1600);
+        return;
+      }
+
+      // Priority 1A: Bots sitting counter-clockwise AFTER idx and BEFORE Player (idx+1 .. bc-1)
+      var oIdx;
+      for (oIdx = idx + 1; oIdx < bc; oIdx++) {
+        var preWin = evaluateWin(state.bots[oIdx].hand.concat([flipped]));
+        if (preWin) {
+          scheduleBotStealKin(oIdx, idx, flipped, preWin);
+          return;
+        }
+      }
+
+      // Priority 1B: Player "กิน" check!
+      var playerStealWin = evaluateWin(state.playerHand.concat([flipped]));
+      if (playerStealWin) {
+        schedule(function () {
+          state.phase = 'PLAYER_CAN_STEAL_KIN';
+          setStatus('ไพ่ ' + cardText(flipped) + ' ที่ ' + bot.name + ' เปิดทำให้คุณชนะ (' + playerStealWin.label + ') กด "กิน" ได้ก่อน!', true);
+          sfxAlert();
+          renderAll();
+        }, 700);
+        return;
+      }
+
+      // Priority 1C: Bots sitting counter-clockwise AFTER Player (0 .. idx-1)
+      for (oIdx = 0; oIdx < idx; oIdx++) {
+        var postWin = evaluateWin(state.bots[oIdx].hand.concat([flipped]));
+        if (postWin) {
+          scheduleBotStealKin(oIdx, idx, flipped, postWin);
+          return;
+        }
+      }
+
+      // Priority 2: Hold opened card clearly so Player can read it before Bot takes it!
+      schedule(function () { continueBotAfterDraw(idx); }, bc > 1 ? 1350 : 1600);
+    });
+  }
+
+  function continueBotAfterDraw(botIdx) {
+    if (!state.drawnCard) { return; }
+    var bc = getBotCount();
+    var idx = (typeof botIdx === 'number') ? botIdx : (state.drawnBotIdx || 0);
+    var bot = state.bots[idx];
+    if (!bot) { return; }
+
+    state.busy = true;
+    var flipped = state.drawnCard;
+    var fromSpot = getStageRect(dom.drawnCardSlot);
+
+    state.drawnCard = null;
+    state.drawnOwner = null;
+    bot.hand.push(flipped);
+    renderTableCenter();
+    renderBotHand(bc === 1 ? (bot.hand.length - 1) : undefined);
+
+    var toRect;
+    if (bc === 1) {
+      var botSlots = dom.botHand.querySelectorAll('.card-wrap');
+      var targetSlot = botSlots[botSlots.length - 1];
+      toRect = getStageRect(targetSlot);
+    } else {
+      var pr = getBotTargetRect(idx);
+      toRect = { left: pr.left + pr.width / 2 - 36, top: pr.top + 28, width: 72, height: 100 };
+    }
+
+    flyCard(flipped, fromSpot, toRect, {
+      duration: 520,
+      startTilt: -4,
+      endTilt: 0
+    }, function () {
+      state.busy = false;
+      renderBotHand();
+
+      var botWinDraw = evaluateWin(bot.hand);
+      if (botWinDraw) {
+        setSingleBotSpeech(idx, 'ถก! น็อคชนะ (+' + (getBetRate().thok * bc) + ' ฿)');
+        schedule(function () {
+          endRoundWin('bot_' + idx, 'thok', botWinDraw, bot.name + ' เปิดไพ่จั่ว ' + cardText(flipped) + ' เองแล้วน็อคชนะทันที (ถก)', null);
+        }, 680);
+        return;
+      }
+
+      schedule(function () { botDiscardAndFinishTurn(idx); }, bc > 1 ? 900 : 1100);
+    });
+  }
+
+  function botDiscardAndFinishTurn(botIdx) {
+    var bc = getBotCount();
+    var idx = (typeof botIdx === 'number') ? botIdx : (state.activeBotIdx || 0);
+    var bot = state.bots[idx];
+    if (!bot) { return; }
+
+    state.busy = true;
+    var discardIdx = chooseBotDiscardIndex(bot.hand);
+    var isLastBot = (idx === bc - 1);
+    var fromRect;
+    if (bc === 1) {
+      var botSlots = dom.botHand.querySelectorAll('.card-wrap');
+      fromRect = getStageRect(botSlots[discardIdx] || dom.botHand);
+    } else {
+      var bpr = getBotTargetRect(idx);
+      fromRect = { left: bpr.left + bpr.width / 2 - 36, top: bpr.top + 24, width: 72, height: 100 };
+    }
+
+    var discarded = bot.hand.splice(discardIdx, 1)[0];
+    sfxCard();
+    setSingleBotSpeech(idx, 'ทิ้ง ' + cardText(discarded));
+
+    if (isLastBot) {
+      var toLeftRect = getStageRect(dom.botDiscardSlot);
+      setStatus(bot.name + ' ทิ้งไพ่ ' + cardText(discarded) + ' ลงกองซ้าย', false);
+      renderBotHand();
+
+      flyCard(discarded, fromRect, toLeftRect, {
+        duration: 580,
+        flipToFace: true,
+        startTilt: 6,
+        endTilt: -2
+      }, function () {
+        bot.discard.push(discarded);
+        state.botDiscard = bot.discard;
+        state.busy = false;
+        renderAll();
+
+        if (state.deck.length === 0) {
+          var playerLastChance = evaluateWin(state.playerHand.concat([discarded]));
+          if (!playerLastChance) {
+            schedule(endRoundDraw, 900);
+            return;
+          }
+        }
+
+        schedule(enterPlayerChoosePhase, 720);
+      });
+    } else {
+      // Intermediate bot discards to its own pile -> next bot in counter-clockwise order plays!
+      bot.discard.push(discarded);
+      var nextIdx = idx + 1;
+      var nextBot = state.bots[nextIdx];
+      setStatus(bot.name + ' ทิ้ง ' + cardText(discarded) + ' — ตา ' + nextBot.name + '...', false);
+      state.busy = false;
+      state.activeBotIdx = nextIdx;
+      renderAll();
+
+      if (state.deck.length === 0) {
+        var nextCanWin = evaluateWin(nextBot.hand.concat([discarded]));
+        if (!nextCanWin) {
+          schedule(endRoundDraw, 900);
+          return;
+        }
+      }
+      schedule(function () { runBotTurn(nextIdx); }, 950);
+    }
+  }
+
+  /* ---------------- END OF ROUND + REAL BAHT MONEY TRANSFER ---------------- */
+  function showChipDelta(playerDelta, botDelta, customPlayerLabel) {
+    if (playerDelta > 0) {
+      dom.playerChipDelta.textContent = customPlayerLabel || ('+' + playerDelta + ' ฿');
+      dom.playerChipDelta.className = 'chip-delta delta-plus';
+      dom.botChipDelta.textContent = botDelta + ' ฿';
+      dom.botChipDelta.className = 'chip-delta delta-minus';
+    } else if (playerDelta < 0) {
+      dom.playerChipDelta.textContent = customPlayerLabel || (playerDelta + ' ฿');
+      dom.playerChipDelta.className = 'chip-delta delta-minus';
+      dom.botChipDelta.textContent = '+' + botDelta + ' ฿';
+      dom.botChipDelta.className = 'chip-delta delta-plus';
+    }
+  }
+
+  function renderResultCards(container, cards, winInfo) {
+    container.innerHTML = '';
+    var i, p;
+    if (winInfo && winInfo.pairs) {
+      for (p = 0; p < winInfo.pairs.length; p++) {
+        var grp = document.createElement('div');
+        grp.className = 'pair-group';
+        grp.appendChild(createCardElement(winInfo.pairs[p][0], { size: 'sm', showTopBadge: false }));
+        grp.appendChild(createCardElement(winInfo.pairs[p][1], { size: 'sm', showTopBadge: false }));
+        container.appendChild(grp);
+      }
+      return;
+    }
+    for (i = 0; i < cards.length; i++) {
+      container.appendChild(createCardElement(cards[i], { size: 'sm', showTopBadge: false }));
+    }
+  }
+
+  function parseBotKeyIndex(key) {
+    if (key === 'bot' || key === 'bot_0') { return 0; }
+    if (key === 'bot_1') { return 1; }
+    if (key === 'bot_2') { return 2; }
+    return -1;
+  }
+
+  function renderMultiBotsResultSummary() {
+    var bc = getBotCount();
+    if (bc === 1) {
+      if (dom.resultBotHeaderText) { dom.resultBotHeaderText.textContent = 'เงินของบอท'; }
+      dom.resultBotScore.className = '';
+      dom.resultBotScore.textContent = state.botScore + ' ฿';
+      if (dom.resultMultiBotsSummary) { dom.resultMultiBotsSummary.className = 'result-multi-bots-summary hidden'; }
+      return;
+    }
+    if (dom.resultBotHeaderText) { dom.resultBotHeaderText.textContent = 'เงินของบอท (' + bc + ' ตัว)'; }
+    dom.resultBotScore.className = 'hidden';
+    if (dom.resultMultiBotsSummary) {
+      var parts = [];
+      var i;
+      for (i = 0; i < bc; i++) {
+        parts.push(state.bots[i].name + ': <strong>' + state.bots[i].score + ' ฿</strong>');
+      }
+      dom.resultMultiBotsSummary.innerHTML = parts.join('<br>');
+      dom.resultMultiBotsSummary.className = 'result-multi-bots-summary';
+    }
+  }
+
+  function endRoundWin(winner, winType, winInfo, descText, feederKey) {
+    clearAllTimers();
+    ensureBotsArray(false);
+    state.phase = 'ROUND_END';
+    var rate = getBetRate();
+    var bc = getBotCount();
+    var baseBaht = (winType === 'tong') ? rate.tong : ((winType === 'thok') ? rate.thok : rate.kin);
+    var isAllPayWin = (winType === 'thok' || winType === 'tong');
+    var debtNoteText = '';
+    var debtCleared = false;
+    var botNoteText = '';
+    var paidAnimAmount = baseBaht;
+    var playerCashMoved = 0;
+    var i;
+
+    if (winner === 'player') {
+      state.totalWins += 1;
+      var totalWon = 0;
+      if (isAllPayWin) {
+        for (i = 0; i < bc; i++) {
+          state.bots[i].score = Math.max(0, state.bots[i].score - baseBaht);
+          totalWon += baseBaht;
+        }
+      } else {
+        var fIdx = parseBotKeyIndex(feederKey);
+        if (fIdx < 0 || fIdx >= bc) { fIdx = 0; }
+        state.bots[fIdx].score = Math.max(0, state.bots[fIdx].score - baseBaht);
+        totalWon = baseBaht;
+      }
+      state.botScore = state.bots[0].score;
+      paidAnimAmount = totalWon;
+      playerCashMoved = totalWon;
+
+      // Auto-repay outstanding loan debt first from winnings!
+      var repaid = Math.min(state.playerDebt, totalWon);
+      var cashGain = totalWon - repaid;
+      state.playerDebt -= repaid;
+      state.playerScore += cashGain;
+
+      var curNet = getNetWorth();
+      if (curNet > state.bestNetWorth) {
+        state.bestNetWorth = curNet;
+      }
+
+      if (repaid > 0 && state.playerDebt === 0) {
+        debtCleared = true;
+        debtNoteText = 'ปลดหนี้สำเร็จ! หักคืนหนี้ -' + repaid + ' ฿' + (cashGain > 0 ? (' (เข้ากระเป๋า +' + cashGain + ' ฿)') : '');
+      } else if (repaid > 0) {
+        debtNoteText = 'หักใช้หนี้อัตโนมัติ -' + repaid + ' ฿ (เหลือหนี้ ' + state.playerDebt + ' ฿)';
+      }
+
+      var brokeNames = [];
+      for (i = 0; i < bc; i++) {
+        if (state.bots[i].score === 0) { brokeNames.push(state.bots[i].name); }
+      }
+      if (brokeNames.length > 0) {
+        botNoteText = brokeNames.join(', ') + ' หมดตัว! ตาหน้าเติมทุน ' + Math.max(state.startingMoney, rate.thok * 5) + ' ฿';
+      }
+
+      var playerDeltaText = (repaid > 0)
+        ? (cashGain > 0 ? ('+' + cashGain + '฿ / หนี้-' + repaid) : ('คืนหนี้ ' + repaid + '฿'))
+        : ('+' + totalWon + ' ฿');
+      showChipDelta(totalWon, -totalWon, playerDeltaText);
+      sfxWin();
+      dom.resultBadge.className = 'result-badge';
+      var plWinPrefix = (winType === 'tong') ? 'ตอง +' : ((winType === 'thok') ? 'ถก +' : 'กิน +');
+      dom.resultBadge.textContent = plWinPrefix + totalWon + ' ฿' + (repaid > 0 ? ' (หักใช้หนี้)' : '');
+      dom.resultTitle.textContent = 'คุณชนะตานี้! (' + winInfo.label + ')';
+      dom.resultWinnerLabel.textContent = (winType === 'tong') ? 'ไพ่ตองตอนแจกของคุณ (5 ใบ)' : 'ไพ่ที่น็อคชนะของคุณ (6 ใบ)';
+      dom.resultOtherLabel.textContent = (bc > 1) ? ('ไพ่ในมือ ' + state.bots[0].name) : 'ไพ่ในมือบอท';
+      renderResultCards(dom.resultWinnerCards, state.playerHand, winInfo);
+      renderResultCards(dom.resultOtherCards, state.bots[0].hand, null);
+      state.nextStarter = 'player';
+    } else {
+      var wIdx = parseBotKeyIndex(winner);
+      if (wIdx < 0 || wIdx >= bc) { wIdx = 0; }
+      var winBot = state.bots[wIdx];
+      var playerOwes = 0;
+      var botTotalWon = 0;
+
+      if (isAllPayWin) {
+        playerOwes = baseBaht;
+        botTotalWon += baseBaht;
+        for (i = 0; i < bc; i++) {
+          if (i !== wIdx) {
+            state.bots[i].score = Math.max(0, state.bots[i].score - baseBaht);
+            botTotalWon += baseBaht;
+          }
+        }
+      } else {
+        var fBotIdx = parseBotKeyIndex(feederKey);
+        if (feederKey === 'player' || fBotIdx === -1) {
+          playerOwes = baseBaht;
+          botTotalWon = baseBaht;
+        } else {
+          // Bot stole Kin from another Bot -> Player pays 0!
+          state.bots[fBotIdx].score = Math.max(0, state.bots[fBotIdx].score - baseBaht);
+          botTotalWon = baseBaht;
+        }
+      }
+
+      if (playerOwes > 0) {
+        var paidFromCash = Math.min(state.playerScore, playerOwes);
+        var shortfall = playerOwes - paidFromCash;
+        state.playerScore -= paidFromCash;
+        state.playerDebt += shortfall;
+        paidAnimAmount = Math.max(1, paidFromCash);
+        playerCashMoved = -playerOwes;
+        if (shortfall > 0) {
+          debtNoteText = 'เงินไม่พอจ่าย ทบเข้าหนี้ +' + shortfall + ' ฿ (รวมหนี้ ' + state.playerDebt + ' ฿)';
+        } else if (state.playerDebt > 0) {
+          debtNoteText = 'ติดหนี้อยู่ ' + state.playerDebt + ' ฿ (สุทธิ ' + getNetWorth() + ' ฿)';
+        }
+        showChipDelta(-playerOwes, botTotalWon);
+      } else {
+        paidAnimAmount = 0;
+        playerCashMoved = 0;
+        if (state.playerDebt > 0) {
+          debtNoteText = 'ตานี้คุณไม่เสียเงิน (หนี้ค้าง ' + state.playerDebt + ' ฿)';
+        }
+      }
+
+      winBot.score += botTotalWon;
+      state.botScore = state.bots[0].score;
+
+      sfxLose();
+      dom.resultBadge.className = 'result-badge badge-lose';
+      var botWinWord = (winType === 'tong') ? 'ตอง' : ((winType === 'thok') ? 'ถก' : 'กิน');
+      dom.resultBadge.textContent = winBot.name + ' ' + botWinWord + (playerOwes > 0 ? (' (-' + playerOwes + ' ฿)') : ' (คุณไม่เสียเงิน)');
+      dom.resultTitle.textContent = winBot.name + ' ชนะตานี้ (' + winInfo.label + ')';
+      dom.resultWinnerLabel.textContent = ((winType === 'tong') ? 'ไพ่ตองตอนแจกของ ' : 'ไพ่ที่น็อคชนะของ ') + winBot.name + (winType === 'tong' ? ' (5 ใบ)' : ' (6 ใบ)');
+      dom.resultOtherLabel.textContent = 'ไพ่ในมือคุณ';
+      renderResultCards(dom.resultWinnerCards, winBot.hand, winInfo);
+      renderResultCards(dom.resultOtherCards, state.playerHand, null);
+      state.nextStarter = 'bot_' + wIdx;
+    }
+
+    var nextStarterName = (state.nextStarter === 'player') ? 'คุณ' : (state.bots[parseBotKeyIndex(state.nextStarter)] ? state.bots[parseBotKeyIndex(state.nextStarter)].name : 'บอท');
+    dom.resultDesc.textContent = descText + ' • ตาหน้า ' + nextStarterName + ' ได้เริ่มก่อน';
+    if (dom.resultPlayerIcon) { dom.resultPlayerIcon.src = getWealthIcon(getNetWorth()); }
+    dom.resultPlayerScore.textContent = state.playerScore + ' ฿';
+    renderMultiBotsResultSummary();
+
+    if (debtNoteText) {
+      dom.resultDebtNote.textContent = debtNoteText;
+      dom.resultDebtNote.className = 'result-debt-note' + (debtCleared ? ' debt-cleared' : '');
+    } else {
+      dom.resultDebtNote.className = 'result-debt-note hidden';
+    }
+
+    if (botNoteText) {
+      dom.resultBotNote.textContent = botNoteText;
+      dom.resultBotNote.className = 'result-bot-note';
+    } else {
+      dom.resultBotNote.className = 'result-bot-note hidden';
+    }
+
+    // If Player hit 0 Baht, show convenient Borrow button right on Result Modal
+    if (state.playerScore <= 0) {
+      dom.btnBorrowInResult.className = 'btn btn-emerald';
+      dom.btnNextRound.className = 'btn btn-gold btn-large hidden';
+    } else {
+      dom.btnBorrowInResult.className = 'btn btn-emerald hidden';
+      dom.btnNextRound.className = 'btn btn-gold btn-large';
+    }
+
+    saveData();
+    renderAll();
+
+    // Fly physical Thai banknotes/coins across the left side when Player gained/lost money in 1v1 or multi-bot!
+    if (bc === 1 && playerCashMoved !== 0) {
+      var loser = (winner === 'player') ? 'bot' : 'player';
+      var winTarget = (winner === 'player') ? 'player' : 'bot';
+      flyMoneyPayment(loser, winTarget, paidAnimAmount, function () {
+        if (debtCleared) {
+          showDragToast('ปลดหนี้หมดแล้ว! ยอดสุทธิ ' + getNetWorth() + ' ฿', 'ok');
+        }
+        schedule(function () {
+          dom.resultOverlay.className = 'overlay';
+        }, 450);
+      });
+    } else {
+      if (playerCashMoved !== 0) {
+        bounceCashMat(dom.playerMoneyPile);
+      }
+      if (debtCleared) {
+        showDragToast('ปลดหนี้หมดแล้ว! ยอดสุทธิ ' + getNetWorth() + ' ฿', 'ok');
+      }
+      schedule(function () {
+        dom.resultOverlay.className = 'overlay';
+      }, 600);
+    }
+  }
+
+  function endRoundDraw() {
+    clearAllTimers();
+    ensureBotsArray(false);
+    state.phase = 'ROUND_END';
+    sfxSelect();
+
+    var bc = getBotCount();
+    var starterName = (state.nextStarter === 'player') ? 'คุณ' : (state.bots[parseBotKeyIndex(state.nextStarter)] ? state.bots[parseBotKeyIndex(state.nextStarter)].name : 'บอท');
+    dom.resultBadge.className = 'result-badge badge-draw';
+    dom.resultBadge.textContent = 'เสมอ (0 ฿)';
+    dom.resultTitle.textContent = 'ไพ่ในกองจั่วหมดแล้ว — เสมอกัน!';
+    dom.resultDesc.textContent = 'ไม่มีใครได้หรือเสียเงิน • ตาหน้า ' + starterName + ' เริ่มก่อนเหมือนเดิม';
+    dom.resultWinnerLabel.textContent = 'ไพ่ในมือคุณ';
+    dom.resultOtherLabel.textContent = (bc > 1) ? ('ไพ่ในมือ ' + state.bots[0].name) : 'ไพ่ในมือบอท';
+    renderResultCards(dom.resultWinnerCards, state.playerHand, null);
+    renderResultCards(dom.resultOtherCards, state.bots[0].hand, null);
+    if (dom.resultPlayerIcon) { dom.resultPlayerIcon.src = getWealthIcon(getNetWorth()); }
+    dom.resultPlayerScore.textContent = state.playerScore + ' ฿';
+    renderMultiBotsResultSummary();
+    dom.resultBotNote.className = 'result-bot-note hidden';
+    dom.btnBorrowInResult.className = 'btn btn-emerald hidden';
+    dom.btnNextRound.className = 'btn btn-gold btn-large';
+    if (state.playerDebt > 0) {
+      dom.resultDebtNote.textContent = 'ติดหนี้อยู่ ' + state.playerDebt + ' ฿ (สุทธิ ' + getNetWorth() + ' ฿)';
+      dom.resultDebtNote.className = 'result-debt-note';
+    } else {
+      dom.resultDebtNote.className = 'result-debt-note hidden';
+    }
+    renderAll();
+
+    schedule(function () {
+      dom.resultOverlay.className = 'overlay';
+    }, 650);
+  }
+
+  /* ---------------- RESPONSIVE 1024x768 STAGE SCALER (iPAD + iPHONE SAFE-AREA) ---------------- */
+  function fitStage() {
+    var vv = window.visualViewport;
+    var vw = (vv && vv.width) ? vv.width : (window.innerWidth || document.documentElement.clientWidth || 1024);
+    var vh = (vv && vv.height) ? vv.height : (window.innerHeight || document.documentElement.clientHeight || 768);
+
+    // Measure iPhone safe-area padding from #viewport-wrap (0 on iPad Gen 2 / desktop)
+    var padTop = 0, padRight = 0, padBottom = 0, padLeft = 0;
+    if (dom.viewportWrap && window.getComputedStyle) {
+      var cs = window.getComputedStyle(dom.viewportWrap);
+      padTop = parseFloat(cs.paddingTop) || 0;
+      padRight = parseFloat(cs.paddingRight) || 0;
+      padBottom = parseFloat(cs.paddingBottom) || 0;
+      padLeft = parseFloat(cs.paddingLeft) || 0;
+    }
+
+    var safeW = Math.max(240, vw - padLeft - padRight);
+    var safeH = Math.max(200, vh - padTop - padBottom);
+
+    var scale = Math.min(safeW / 1024, safeH / 768);
+    var offsetX = Math.floor(padLeft + (safeW - 1024 * scale) / 2);
+    var offsetY = Math.floor(padTop + (safeH - 768 * scale) / 2);
+
+    state.stageScale = scale;
+    state.stageOffsetX = offsetX;
+    state.stageOffsetY = offsetY;
+
+    var transformVal = 'translate3d(' + offsetX + 'px, ' + offsetY + 'px, 0) scale(' + scale + ')';
+    dom.stage.style.webkitTransform = transformVal;
+    dom.stage.style.transform = transformVal;
+
+    if (!state.rotateDismissed && vh > vw && vw < 900) {
+      dom.rotateOverlay.className = 'overlay';
+    } else {
+      dom.rotateOverlay.className = 'overlay hidden';
+    }
+  }
+
+  /* ---------------- EVENT BINDINGS ---------------- */
+  function bindEvents() {
+    document.addEventListener('touchstart', function unlockTouch() {
+      unlockAudio();
+      document.removeEventListener('touchstart', unlockTouch, false);
+    }, false);
+    document.addEventListener('mousedown', function unlockMouse() {
+      unlockAudio();
+      document.removeEventListener('mousedown', unlockMouse, false);
+    }, false);
+
+    // Global drag-to-pair / break-pair / reorder listeners (Touch + Mouse)
+    document.addEventListener('mousemove', onGlobalDragMove, false);
+    document.addEventListener('mouseup', onGlobalDragEnd, false);
+    document.addEventListener('touchmove', onGlobalDragMove, false);
+    document.addEventListener('touchend', onGlobalDragEnd, false);
+    document.addEventListener('touchcancel', onGlobalDragEnd, false);
+
+    // Prevent bounce scrolling on iPad Safari (but allow inputs & scrollable modals!)
+    document.addEventListener('touchmove', function (e) {
+      var target = e.target;
+      while (target && target !== document.body) {
+        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
+          return;
+        }
+        if (target.className && (target.className.indexOf('modal-body') !== -1 || target.className.indexOf('mp-result-modal') !== -1)) {
+          return;
+        }
+        target = target.parentNode;
+      }
+      e.preventDefault();
+    }, false);
+
+    window.addEventListener('resize', fitStage, false);
+    window.addEventListener('pageshow', fitStage, false);
+    window.addEventListener('orientationchange', function () {
+      window.setTimeout(fitStage, 120);
+      window.setTimeout(fitStage, 420);
+    }, false);
+    if (window.visualViewport && window.visualViewport.addEventListener) {
+      window.visualViewport.addEventListener('resize', fitStage, false);
+    }
+
+    dom.btnDismissRotate.onclick = function () {
+      state.rotateDismissed = true;
+      dom.rotateOverlay.className = 'overlay hidden';
+    };
+
+    // Title Screen & New Game Bankroll Picker interactions
+    var bankrollCards = document.querySelectorAll('.bankroll-card[data-startcash]');
+    var i;
+    for (i = 0; i < bankrollCards.length; i++) {
+      (function (el) {
+        el.onclick = function () {
+          unlockAudio();
+          sfxCoinClink();
+          state.pickedStartCash = parseInt(el.getAttribute('data-startcash'), 10) || 100;
+          syncBankrollCardsUI();
+        };
+      })(bankrollCards[i]);
+    }
+
+    dom.btnFirstStart.onclick = function () {
+      unlockAudio();
+      sfxCoinClink();
+      startFreshSave(state.pickedStartCash);
+    };
+
+    dom.btnContinueGame.onclick = function () {
+      unlockAudio();
+      sfxSelect();
+      showLobby();
+    };
+
+    dom.btnOpenNewGame.onclick = function () {
+      unlockAudio();
+      sfxSelect();
+      state.pickedStartCash = state.startingMoney || 100;
+      syncBankrollCardsUI();
+      dom.newgameOverlay.className = 'overlay';
+    };
+
+    dom.btnCancelNewGame.onclick = function () {
+      dom.newgameOverlay.className = 'overlay hidden';
+    };
+
+    dom.btnConfirmNewGame.onclick = function () {
+      unlockAudio();
+      sfxCoinClink();
+      dom.newgameOverlay.className = 'overlay hidden';
+      startFreshSave(state.pickedStartCash);
+    };
+
+    dom.btnLobbyTitle.onclick = function () {
+      unlockAudio();
+      sfxSelect();
+      showTitleScreen();
+    };
+
+    // Lobby interactions
+    var deckCards = document.querySelectorAll('#lobby-deck-choices .deck-card');
+    for (i = 0; i < deckCards.length; i++) {
+      (function (el) {
+        el.onclick = function () {
+          unlockAudio();
+          sfxSelect();
+          state.settings.deck = el.getAttribute('data-deck');
+          saveData();
+          syncLobbyUI();
+        };
+      })(deckCards[i]);
+    }
+
+    var backCards = document.querySelectorAll('#lobby-back-choices .back-choice');
+    for (i = 0; i < backCards.length; i++) {
+      (function (el) {
+        el.onclick = function () {
+          unlockAudio();
+          sfxSelect();
+          state.settings.back = el.getAttribute('data-back');
+          saveData();
+          syncLobbyUI();
+        };
+      })(backCards[i]);
+    }
+
+    var modeCards = document.querySelectorAll('#lobby-mode-choices .mode-card');
+    for (i = 0; i < modeCards.length; i++) {
+      (function (el) {
+        el.onclick = function () {
+          unlockAudio();
+          sfxSelect();
+          state.settings.mode = el.getAttribute('data-mode');
+          saveData();
+          syncLobbyUI();
+        };
+      })(modeCards[i]);
+    }
+
+    var betCards = document.querySelectorAll('#lobby-bet-choices .bet-card');
+    for (i = 0; i < betCards.length; i++) {
+      (function (el) {
+        el.onclick = function () {
+          unlockAudio();
+          sfxCoinClink();
+          var newBet = el.getAttribute('data-bet');
+          if (newBet !== state.settings.bet && BET_RATES[newBet]) {
+            state.settings.bet = newBet;
+            saveData();
+            syncLobbyUI();
+          }
+        };
+      })(betCards[i]);
+    }
+
+    var botPills = document.querySelectorAll('#lobby-botcount-choices .mp-pill');
+    for (i = 0; i < botPills.length; i++) {
+      (function (el) {
+        el.onclick = function () {
+          unlockAudio();
+          sfxSelect();
+          var cnt = parseInt(el.getAttribute('data-botcount'), 10);
+          if (cnt === 1 || cnt === 2 || cnt === 3) {
+            state.settings.botCount = cnt;
+            ensureBotsArray(false);
+            saveData();
+            syncLobbyUI();
+          }
+        };
+      })(botPills[i]);
+    }
+
+    dom.btnToRules.onclick = showRulesScreen;
+    dom.btnRulesBack.onclick = function () {
+      unlockAudio();
+      sfxSelect();
+      showLobby();
+    };
+    dom.btnStartGame.onclick = enterGameFromRules;
+
+    // Table actions
+    dom.botDiscardSlot.onclick = onPickLeftDiscard;
+    dom.drawPileSlot.onclick = onDrawCenterDeck;
+    dom.playerDiscardSlot.onclick = onRightDiscardSlotTap;
+
+    dom.btnKnockThok.onclick = onPlayerKnockThok;
+    dom.btnKnockKin.onclick = onPlayerKnockKin;
+    dom.btnPassKin.onclick = onPlayerPassKin;
+    dom.btnKeepDrawn.onclick = function () {
+      onKeepDrawnCard(null, null);
+    };
+    dom.btnDiscardDrawn.onclick = function () {
+      onDiscardDrawnCard(null);
+    };
+    dom.btnDiscardSelected.onclick = function () {
+      discardSelectedPlayerCard(null);
+    };
+    dom.btnSortHand.onclick = function () {
+      if (state.busy) { return; }
+      sortPlayerHand(false, true);
+    };
+
+    dom.btnBorrowInResult.onclick = function () {
+      unlockAudio();
+      borrowLoan(100);
+      dom.resultOverlay.className = 'overlay hidden';
+      startNewRound(true);
+    };
+    dom.btnConfirmBorrow.onclick = function () {
+      unlockAudio();
+      borrowLoan(100);
+      dom.borrowOverlay.className = 'overlay hidden';
+      startNewRound(false);
+    };
+    dom.btnBorrowHome.onclick = function () {
+      unlockAudio();
+      sfxSelect();
+      dom.borrowOverlay.className = 'overlay hidden';
+      showLobby();
+    };
+
+    dom.btnNextRound.onclick = function () {
+      unlockAudio();
+      sfxSelect();
+      startNewRound(true);
+    };
+    dom.btnResultLobby.onclick = function () {
+      unlockAudio();
+      sfxSelect();
+      state.roundNum += 1;
+      saveData();
+      showLobby();
+    };
+
+    // Top bar controls
+    dom.btnSound.onclick = function () {
+      unlockAudio();
+      state.settings.sound = !state.settings.sound;
+      saveData();
+      syncLobbyUI();
+      if (state.settings.sound) { sfxSelect(); }
+    };
+
+    dom.btnRules.onclick = function () {
+      unlockAudio();
+      sfxSelect();
+      dom.rulesOverlay.className = 'overlay';
+    };
+    dom.btnCloseRules.onclick = function () {
+      dom.rulesOverlay.className = 'overlay hidden';
+    };
+    dom.btnOkRules.onclick = function () {
+      dom.rulesOverlay.className = 'overlay hidden';
+    };
+
+    dom.btnHome.onclick = function () {
+      unlockAudio();
+      sfxSelect();
+      showLobby();
+    };
+
+    dom.btnReset.onclick = function () {
+      unlockAudio();
+      sfxSelect();
+      dom.resetOverlay.className = 'overlay';
+    };
+    dom.btnCancelReset.onclick = function () {
+      dom.resetOverlay.className = 'overlay hidden';
+    };
+    dom.btnConfirmReset.onclick = function () {
+      unlockAudio();
+      sfxCoinClink();
+      var startCash = state.startingMoney || 100;
+      state.playerScore = startCash;
+      state.playerDebt = 0;
+      state.botScore = startCash;
+      ensureBotsArray(true);
+      state.totalWins = 0;
+      state.bestNetWorth = startCash;
+      state.roundNum = 1;
+      state.nextStarter = 'player';
+      saveData();
+      dom.resetOverlay.className = 'overlay hidden';
+      startNewRound(false);
+    };
+  }
+
+  /* ---------------- BOOTSTRAP ---------------- */
+  function registerServiceWorker() {
+    try {
+      if (navigator && 'serviceWorker' in navigator && window.location) {
+        var proto = window.location.protocol;
+        var host = window.location.hostname;
+        if (proto === 'https:' || host === 'localhost' || host === '127.0.0.1') {
+          navigator.serviceWorker.register('./sw.js');
+        }
+      }
+    } catch (e) {
+      // Ignore on legacy browsers like iPad Gen 2 (iOS 9.3.5 uses cache.appcache)
+    }
+  }
+
+  function init() {
+    cacheDom();
+    loadSavedData();
+    syncLobbyUI();
+    bindEvents();
+    fitStage();
+    showTitleScreen();
+    registerServiceWorker();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init, false);
+  } else {
+    init();
+  }
+})();

@@ -1,0 +1,35 @@
+{
+  "name": "ไพ่ผสมสิบ (ฉบับคุณยาย)",
+  "short_name": "ไพ่ผสมสิบ",
+  "description": "เกมไพ่ผสมสิบฉบับคุณยาย เล่นคนเดียวกับบอท ออฟไลน์ได้ 100%",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0b3d24",
+  "theme_color": "#0b3d24",
+  "icons": [
+    {
+      "src": "assets/icon-152.png",
+      "sizes": "152x152",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

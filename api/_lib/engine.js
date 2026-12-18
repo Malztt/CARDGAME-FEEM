@@ -1,0 +1,810 @@
+'use strict';
+
+var crypto = require('crypto');
+
+var SUITS = ['S', 'H', 'D', 'C'];
+var SUIT_SYMBOL = { S: '\u2660', H: '\u2665', D: '\u2666', C: '\u2663' };
+var RANK_LABELS = {
+  1: 'A', 2: '2', 3: '3', 4: '4', 5: '5',
+  6: '6', 7: '7', 8: '8', 9: '9', 10: '10',
+  11: 'J', 12: 'Q', 13: 'K'
+};
+var BET_RATES = {
+  low:  { key: 'low',  label: 'กิน 1฿ / ถก 2฿',   kin: 1,  thok: 2,  tong: 3 },
+  mid:  { key: 'mid',  label: 'กิน 5฿ / ถก 10฿',  kin: 5,  thok: 10, tong: 15 },
+  high: { key: 'high', label: 'กิน 20฿ / ถก 40฿', kin: 20, thok: 40, tong: 60 }
+};
+
+function getBetRate(key) {
+  return BET_RATES[key] || BET_RATES.low;
+}
+
+function genToken() {
+  return crypto.randomBytes(16).toString('hex');
+}
+
+function genRoomCode() {
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
+
+function createDeck() {
+  var deck = [];
+  var s, r;
+  for (s = 0; s < SUITS.length; s++) {
+    for (r = 1; r <= 13; r++) {
+      deck.push({ id: SUITS[s] + '_' + r, suit: SUITS[s], rank: r });
+    }
+  }
+  return deck;
+}
+
+function shuffleDeck(deck) {
+  var i, j, tmp;
+  for (i = deck.length - 1; i > 0; i--) {
+    j = Math.floor(Math.random() * (i + 1));
+    tmp = deck[i];
+    deck[i] = deck[j];
+    deck[j] = tmp;
+  }
+  return deck;
+}
+
+function cardColor(card) {
+  return (card.suit === 'H' || card.suit === 'D') ? 'red' : 'black';
+}
+
+function cardText(card) {
+  return RANK_LABELS[card.rank] + SUIT_SYMBOL[card.suit];
+}
+
+function getDeadRank(jokerRank) {
+  if (jokerRank >= 1 && jokerRank <= 9 && jokerRank !== 5) {
+    return 10 - jokerRank;
+  }
+  return null;
+}
+
+function isJoker(card, jokerRank) {
+  return card.rank === jokerRank;
+}
+
+function isDead(card, deadRank) {
+  return deadRank !== null && card.rank === deadRank;
+}
+
+function getRankStrength(rank) {
+  return (rank === 1) ? 14 : rank;
+}
+
+function findOpeningTong(hand5) {
+  if (!hand5 || hand5.length < 3) { return null; }
+  var counts = {};
+  var i, r;
+  for (i = 0; i < hand5.length; i++) {
+    r = hand5[i].rank;
+    counts[r] = (counts[r] || 0) + 1;
+  }
+  for (r in counts) {
+    if (counts.hasOwnProperty(r) && counts[r] >= 3) {
+      var rankNum = parseInt(r, 10);
+      return {
+        type: 'tong',
+        rank: rankNum,
+        strength: getRankStrength(rankNum),
+        label: 'ตอง ' + RANK_LABELS[rankNum]
+      };
+    }
+  }
+  return null;
+}
+
+function canPairStandard(a, b, jokerRank, deadRank) {
+  if (isDead(a, deadRank) || isDead(b, deadRank)) { return false; }
+  if (isJoker(a, jokerRank) || isJoker(b, jokerRank)) { return true; }
+  if (a.rank <= 9 && b.rank <= 9) { return (a.rank + b.rank) === 10; }
+  if (a.rank >= 10 && b.rank >= 10) { return a.rank === b.rank; }
+  return false;
+}
+
+function canPairSameRankColor(a, b, jokerRank, deadRank) {
+  if (isDead(a, deadRank) || isDead(b, deadRank)) { return false; }
+  if (isJoker(a, jokerRank) || isJoker(b, jokerRank)) { return true; }
+  return a.rank === b.rank && cardColor(a) === cardColor(b);
+}
+
+function findThreePairs(cards, pairFn, jokerRank, deadRank) {
+  var used = [false, false, false, false, false, false];
+  var result = [];
+
+  function backtrack(pairsFound) {
+    if (pairsFound === 3) { return true; }
+    var first = -1;
+    var i;
+    for (i = 0; i < 6; i++) {
+      if (!used[i]) { first = i; break; }
+    }
+    if (first === -1) { return false; }
+    used[first] = true;
+    for (i = first + 1; i < 6; i++) {
+      if (!used[i] && pairFn(cards[first], cards[i], jokerRank, deadRank)) {
+        used[i] = true;
+        result.push([cards[first], cards[i]]);
+        if (backtrack(pairsFound + 1)) { return true; }
+        result.pop();
+        used[i] = false;
+      }
+    }
+    used[first] = false;
+    return false;
+  }
+
+  return backtrack(0) ? result : null;
+}
+
+function evaluateWin(cards, jokerRank, deadRank, playerCount) {
+  if (!cards || cards.length !== 6) { return null; }
+  var i;
+  for (i = 0; i < 6; i++) {
+    if (isDead(cards[i], deadRank)) { return null; }
+  }
+
+  var stdPairs = findThreePairs(cards, canPairStandard, jokerRank, deadRank);
+  if (stdPairs) {
+    return { type: 'pairs', label: 'จับคู่ครบ 3 คู่', pairs: stdPairs };
+  }
+
+  var minCourtRank = (playerCount >= 4) ? 10 : 11; // 4 players: 10 becomes ไพ่ขอบ (10, J, Q, K)!
+  var allCourt = true;
+  for (i = 0; i < 6; i++) {
+    if (!isJoker(cards[i], jokerRank) && cards[i].rank < minCourtRank) {
+      allCourt = false;
+      break;
+    }
+  }
+  if (allCourt) {
+    return {
+      type: 'special_kqj',
+      label: (minCourtRank === 10)
+        ? 'เซ็ตพิเศษ: ถือไพ่ขอบ 10, J, Q, K ครบทั้งมือ'
+        : 'เซ็ตพิเศษ: ถือไพ่ขอบ K, Q, J ครบทั้งมือ',
+      cards: cards.slice()
+    };
+  }
+
+  var targetColor = null;
+  var sameColor = true;
+  for (i = 0; i < 6; i++) {
+    if (isJoker(cards[i], jokerRank)) { continue; }
+    var col = cardColor(cards[i]);
+    if (targetColor === null) { targetColor = col; }
+    else if (col !== targetColor) { sameColor = false; break; }
+  }
+  if (sameColor) {
+    return {
+      type: 'special_color',
+      label: 'เซ็ตพิเศษ: คู่สี (' + (targetColor === 'red' ? 'แดงล้วน 6 ใบ' : 'ดำล้วน 6 ใบ') + ')',
+      cards: cards.slice()
+    };
+  }
+
+  var colorPairs = findThreePairs(cards, canPairSameRankColor, jokerRank, deadRank);
+  if (colorPairs) {
+    return {
+      type: 'special_color',
+      label: 'เซ็ตพิเศษ: 3 คู่สี (หน้าเดียวกันสีเดียวกัน)',
+      pairs: colorPairs
+    };
+  }
+
+  return null;
+}
+
+function createRoomDoc(code, hostName, opts) {
+  var startCash = (opts && (opts.startingMoney === 100 || opts.startingMoney === 200 || opts.startingMoney === 500))
+    ? opts.startingMoney : 100;
+  var betKey = (opts && BET_RATES[opts.bet]) ? opts.bet : 'low';
+  var mode = (opts && opts.mode === 'normal') ? 'normal' : 'easy';
+  var maxPlayers = (opts && opts.maxPlayers >= 2 && opts.maxPlayers <= 4) ? opts.maxPlayers : 4;
+  var hostToken = genToken();
+  var cleanName = sanitizeName(hostName, 'เจ้ามือ');
+  var now = new Date();
+
+  return {
+    code: code,
+    version: 1,
+    createdAt: now,
+    updatedAt: now,
+    status: 'WAITING', // 'WAITING' | 'PLAYING'
+    maxPlayers: maxPlayers,
+    settings: {
+      startingMoney: startCash,
+      bet: betKey,
+      mode: mode
+    },
+    roundNum: 0,
+    nextStarterSeat: 0,
+    turnSeat: 0,
+    phase: 'WAITING', // WAITING | CHOOSE | DECIDE_DRAWN | CAN_THOK | CAN_KNOCK_PICK | STEAL_KIN | DISCARD | ROUND_END
+    deck: [],
+    jokerCard: null,
+    jokerRank: null,
+    deadRank: null,
+    drawnCard: null,
+    drawnOwnerSeat: null,
+    lastAcquireSource: null,
+    lastFeederSeat: null,
+    kinQueue: [],
+    lastAction: cleanName + ' สร้างห้องเรียบร้อย — รอเพื่อนเข้าห้อง',
+    lastResult: null,
+    players: [
+      {
+        seat: 0,
+        name: cleanName,
+        token: hostToken,
+        isHost: true,
+        cash: startCash,
+        debt: 0,
+        wins: 0,
+        hand: [],
+        discard: [],
+        lastSeen: now
+      }
+    ]
+  };
+}
+
+function sanitizeName(name, fallback) {
+  var s = String(name || '').replace(/[\r\n\t<>]/g, '').trim();
+  if (!s) { s = fallback || 'ผู้เล่น'; }
+  if (s.length > 14) { s = s.slice(0, 14); }
+  return s;
+}
+
+function joinRoom(room, playerName) {
+  if (room.status !== 'WAITING') {
+    return { error: 'ห้องนี้เริ่มเล่นไปแล้ว กรุณารอตาใหม่หรือสร้างห้องใหม่' };
+  }
+  if (room.players.length >= room.maxPlayers) {
+    return { error: 'ห้องเต็มแล้ว (' + room.maxPlayers + '/' + room.maxPlayers + ' คน)' };
+  }
+  var seat = room.players.length;
+  var token = genToken();
+  var cleanName = sanitizeName(playerName, 'ผู้เล่น ' + (seat + 1));
+  var now = new Date();
+
+  room.players.push({
+    seat: seat,
+    name: cleanName,
+    token: token,
+    isHost: false,
+    cash: room.settings.startingMoney,
+    debt: 0,
+    wins: 0,
+    hand: [],
+    discard: [],
+    lastSeen: now
+  });
+  room.lastAction = cleanName + ' เข้าห้องแล้ว (' + room.players.length + '/' + room.maxPlayers + ' คน)';
+  room.updatedAt = now;
+  return { seat: seat, token: token };
+}
+
+function findPlayerByToken(room, token) {
+  if (!token) { return null; }
+  var i;
+  for (i = 0; i < room.players.length; i++) {
+    if (room.players[i].token === token) {
+      return room.players[i];
+    }
+  }
+  return null;
+}
+
+function startRound(room, actorSeat) {
+  var actor = room.players[actorSeat];
+  if (!actor) { return { error: 'ไม่พบข้อมูลผู้เล่น' }; }
+  if (room.status === 'WAITING' && !actor.isHost) {
+    return { error: 'รอเจ้ามือกดเริ่มเกม' };
+  }
+  if (room.status === 'PLAYING' && room.phase !== 'ROUND_END') {
+    return { error: 'ตานี้ยังไม่จบ' };
+  }
+  if (room.players.length < 2) {
+    return { error: 'ต้องมีผู้เล่นอย่างน้อย 2 คนจึงจะเริ่มได้' };
+  }
+
+  var n = room.players.length;
+  var autoBorrowed = [];
+  var i;
+  for (i = 0; i < n; i++) {
+    if (room.players[i].cash <= 0) {
+      room.players[i].cash += 100;
+      room.players[i].debt += 100;
+      autoBorrowed.push(room.players[i].name);
+    }
+    room.players[i].hand = [];
+    room.players[i].discard = [];
+  }
+
+  room.status = 'PLAYING';
+  room.roundNum += 1;
+  room.deck = shuffleDeck(createDeck());
+  for (i = 0; i < 5; i++) {
+    var p;
+    for (p = 0; p < n; p++) {
+      room.players[p].hand.push(room.deck.pop());
+    }
+  }
+  room.jokerCard = room.deck.pop();
+  room.jokerRank = room.jokerCard.rank;
+  room.deadRank = getDeadRank(room.jokerRank);
+  room.drawnCard = null;
+  room.drawnOwnerSeat = null;
+  room.lastAcquireSource = null;
+  room.lastFeederSeat = null;
+  room.kinQueue = [];
+  room.lastResult = null;
+
+  if (room.nextStarterSeat < 0 || room.nextStarterSeat >= n) {
+    room.nextStarterSeat = 0;
+  }
+  room.turnSeat = room.nextStarterSeat;
+  room.phase = 'CHOOSE';
+
+  // Rule: Opening 3-of-a-kind (ตอง) on the deal wins 3x from everyone! (Compare rank strength if multiple)
+  var tongCandidates = [];
+  for (i = 0; i < n; i++) {
+    var tInfo = findOpeningTong(room.players[i].hand);
+    if (tInfo) {
+      tongCandidates.push({ seat: i, name: room.players[i].name, tong: tInfo });
+    }
+  }
+  if (tongCandidates.length > 0) {
+    tongCandidates.sort(function (a, b) { return b.tong.strength - a.tong.strength; });
+    var best = tongCandidates[0];
+    var tongDesc = best.name + ' เปิดไพ่ตอนแจกได้ ' + best.tong.label + '!';
+    if (tongCandidates.length > 1) {
+      var beaten = [];
+      var ti;
+      for (ti = 1; ti < tongCandidates.length; ti++) {
+        beaten.push(tongCandidates[ti].name + ' (' + tongCandidates[ti].tong.label + ')');
+      }
+      tongDesc += ' ใหญ่กว่า ' + beaten.join(', ');
+    }
+    finishWinRound(room, best.seat, 'tong', best.tong, null, tongDesc);
+    return { ok: true };
+  }
+
+  var starter = room.players[room.turnSeat];
+  var note = 'เริ่มตาที่ ' + room.roundNum + ' — ' + starter.name + ' เริ่มก่อน';
+  if (autoBorrowed.length > 0) {
+    note += ' (ยืมทุนอัตโนมัติ +100฿: ' + autoBorrowed.join(', ') + ')';
+  }
+  room.lastAction = note;
+  room.updatedAt = new Date();
+  return { ok: true };
+}
+
+function finishWinRound(room, winnerSeat, winType, winInfo, feederSeat, descText) {
+  var rate = getBetRate(room.settings.bet);
+  var n = room.players.length;
+  var winner = room.players[winnerSeat];
+  var payments = [];
+  var totalWon = 0;
+  var i;
+
+  if (winType === 'thok' || winType === 'tong') {
+    var perPerson = (winType === 'tong') ? rate.tong : rate.thok;
+    for (i = 0; i < n; i++) {
+      if (i === winnerSeat) { continue; }
+      var loser = room.players[i];
+      var paid = Math.min(loser.cash, perPerson);
+      var shortfall = perPerson - paid;
+      loser.cash -= paid;
+      loser.debt += shortfall;
+      totalWon += perPerson;
+      payments.push({ seat: i, name: loser.name, delta: -perPerson, paidFromCash: paid, shortfall: shortfall });
+    }
+  } else {
+    var feeder = room.players[feederSeat];
+    if (feeder) {
+      var paidKin = Math.min(feeder.cash, rate.kin);
+      var shortKin = rate.kin - paidKin;
+      feeder.cash -= paidKin;
+      feeder.debt += shortKin;
+      totalWon = rate.kin;
+      payments.push({ seat: feederSeat, name: feeder.name, delta: -rate.kin, paidFromCash: paidKin, shortfall: shortKin });
+    }
+  }
+
+  var repaid = Math.min(winner.debt, totalWon);
+  var cashGain = totalWon - repaid;
+  winner.debt -= repaid;
+  winner.cash += cashGain;
+  winner.wins += 1;
+
+  room.nextStarterSeat = winnerSeat;
+  room.phase = 'ROUND_END';
+  room.drawnCard = null;
+  room.drawnOwnerSeat = null;
+  room.kinQueue = [];
+
+  room.lastResult = {
+    type: 'win',
+    winType: winType,
+    winnerSeat: winnerSeat,
+    winnerName: winner.name,
+    winLabel: winInfo.label,
+    winPairs: winInfo.pairs || null,
+    totalWon: totalWon,
+    repaid: repaid,
+    cashGain: cashGain,
+    payments: payments,
+    desc: descText + ' • ตาหน้า ' + winner.name + ' ได้เริ่มก่อน',
+    hands: room.players.map(function (pl) {
+      return {
+        seat: pl.seat,
+        name: pl.name,
+        cash: pl.cash,
+        debt: pl.debt,
+        hand: pl.hand.slice()
+      };
+    })
+  };
+  room.lastAction = winner.name + (winType === 'tong' ? ' ตอง! ชนะ +' : (winType === 'thok' ? ' ถก! ชนะ +' : ' กิน! ชนะ +')) + totalWon + ' ฿';
+  room.updatedAt = new Date();
+}
+
+function finishDrawRound(room) {
+  room.phase = 'ROUND_END';
+  room.drawnCard = null;
+  room.drawnOwnerSeat = null;
+  room.kinQueue = [];
+
+  var starter = room.players[room.nextStarterSeat] || room.players[0];
+  room.lastResult = {
+    type: 'draw',
+    desc: 'ไพ่ในกองจั่วหมดแล้ว เสมอกัน (0 ฿) • ตาหน้า ' + starter.name + ' เริ่มก่อนเหมือนเดิม',
+    hands: room.players.map(function (pl) {
+      return {
+        seat: pl.seat,
+        name: pl.name,
+        cash: pl.cash,
+        debt: pl.debt,
+        hand: pl.hand.slice()
+      };
+    })
+  };
+  room.lastAction = 'ไพ่กองกลางหมดแล้ว — เสมอกัน!';
+  room.updatedAt = new Date();
+}
+
+function advanceTurn(room, discardedCard) {
+  var n = room.players.length;
+  var prevSeat = room.turnSeat;
+  var nextSeat = (prevSeat + 1) % n;
+
+  if (room.deck.length === 0) {
+    // Only allow next player to play if they can win immediately by picking the top discard
+    var nextPlayer = room.players[nextSeat];
+    if (!discardedCard || !evaluateWin(nextPlayer.hand.concat([discardedCard]), room.jokerRank, room.deadRank, n)) {
+      finishDrawRound(room);
+      return;
+    }
+  }
+
+  room.turnSeat = nextSeat;
+  room.phase = 'CHOOSE';
+  room.lastAcquireSource = null;
+  room.lastFeederSeat = null;
+}
+
+function applyAction(room, seat, action, payload) {
+  var n = room.players.length;
+  var player = room.players[seat];
+  if (!player) { return { error: 'ไม่พบผู้เล่นในห้องนี้' }; }
+  player.lastSeen = new Date();
+
+  if (action === 'start' || action === 'next_round') {
+    return startRound(room, seat);
+  }
+
+  if (action === 'borrow') {
+    if (player.cash > 0) {
+      return { error: 'คุณยังมีเงินอยู่ ไม่จำเป็นต้องยืม' };
+    }
+    player.cash += 100;
+    player.debt += 100;
+    room.lastAction = player.name + ' ยืมเงินทุน +100 ฿ (หนี้รวม ' + player.debt + ' ฿)';
+    room.updatedAt = new Date();
+    return { ok: true };
+  }
+
+  if (action === 'leave') {
+    if (room.status === 'WAITING') {
+      room.players.splice(seat, 1);
+      var idx;
+      for (idx = 0; idx < room.players.length; idx++) {
+        room.players[idx].seat = idx;
+      }
+      if (room.players.length > 0 && !room.players[0].isHost) {
+        room.players[0].isHost = true;
+      }
+      room.lastAction = player.name + ' ออกจากห้องแล้ว';
+      room.updatedAt = new Date();
+      return { ok: true, deleted: room.players.length === 0 };
+    }
+    return { ok: true };
+  }
+
+  if (room.status !== 'PLAYING' || room.phase === 'ROUND_END') {
+    return { error: 'ยังไม่ถึงเวลาลงไพ่' };
+  }
+
+  // ---- PICK LEFT DISCARD ----
+  if (action === 'pick_left') {
+    if (room.phase !== 'CHOOSE' || room.turnSeat !== seat) {
+      return { error: 'ยังไม่ถึงตาคุณ' };
+    }
+    var leftSeat = (seat - 1 + n) % n;
+    var leftPlayer = room.players[leftSeat];
+    if (!leftPlayer || leftPlayer.discard.length === 0) {
+      return { error: 'ยังไม่มีไพ่ในกองทิ้งฝั่งซ้าย' };
+    }
+    var picked = leftPlayer.discard.pop();
+    player.hand.push(picked);
+    room.lastAcquireSource = 'pick';
+    room.lastFeederSeat = leftSeat;
+
+    var pickWin = evaluateWin(player.hand, room.jokerRank, room.deadRank, n);
+    if (pickWin) {
+      room.phase = 'CAN_KNOCK_PICK';
+      room.lastAction = player.name + ' เก็บไพ่ ' + cardText(picked) + ' จาก ' + leftPlayer.name + ' (พร้อมน็อค!)';
+    } else {
+      room.phase = 'DISCARD';
+      room.lastAction = player.name + ' เก็บไพ่ ' + cardText(picked) + ' จาก ' + leftPlayer.name;
+    }
+    room.updatedAt = new Date();
+    return { ok: true };
+  }
+
+  // ---- DRAW CENTER DECK ----
+  if (action === 'draw') {
+    if (room.phase !== 'CHOOSE' || room.turnSeat !== seat) {
+      return { error: 'ยังไม่ถึงตาคุณ' };
+    }
+    if (room.deck.length === 0) {
+      finishDrawRound(room);
+      return { ok: true };
+    }
+    var flipped = room.deck.pop();
+    room.drawnCard = flipped;
+    room.drawnOwnerSeat = seat;
+    room.lastAcquireSource = 'draw';
+    room.lastFeederSeat = seat;
+
+    // Priority 1: Check opponents in counter-clockwise order for "กิน"
+    // Rule: If the drawn card is a Joker, ONLY the drawer has rights to it (nobody can steal-กิน!)
+    var drawnIsJoker = isJoker(flipped, room.jokerRank);
+    var queue = [];
+    var step;
+    if (!drawnIsJoker) {
+      for (step = 1; step < n; step++) {
+        var oppSeat = (seat + step) % n;
+        var opp = room.players[oppSeat];
+        if (evaluateWin(opp.hand.concat([flipped]), room.jokerRank, room.deadRank, n)) {
+          queue.push(oppSeat);
+        }
+      }
+    }
+
+    if (queue.length > 0) {
+      room.kinQueue = queue;
+      room.phase = 'STEAL_KIN';
+      room.lastAction = player.name + ' เปิดไพ่จั่ว ' + cardText(flipped) + ' — รอ ' + room.players[queue[0]].name + ' ตัดสินใจกิน!';
+    } else if (evaluateWin(player.hand.concat([flipped]), room.jokerRank, room.deadRank, n)) {
+      room.kinQueue = [];
+      room.phase = 'CAN_THOK';
+      room.lastAction = player.name + ' เปิดไพ่จั่ว ' + cardText(flipped) + (drawnIsJoker ? ' (ไพ่โจ๊ก! คนอื่นกินไม่ได้ — พร้อมถก!)' : ' (พร้อมถก!)');
+    } else {
+      room.kinQueue = [];
+      room.phase = 'DECIDE_DRAWN';
+      room.lastAction = player.name + ' เปิดไพ่จั่ว ' + cardText(flipped) + (drawnIsJoker ? ' (ไพ่โจ๊ก! คนอื่นกินไม่ได้)' : '');
+    }
+    room.updatedAt = new Date();
+    return { ok: true };
+  }
+
+  // ---- STEAL KIN / PASS KIN ----
+  if (action === 'knock_kin') {
+    if (room.phase === 'CAN_KNOCK_PICK' && room.turnSeat === seat) {
+      var win1 = evaluateWin(player.hand, room.jokerRank, room.deadRank, n);
+      if (!win1) { return { error: 'ไพ่ในมือยังไม่ครบเงื่อนไขชนะ' }; }
+      var feeder1 = room.players[room.lastFeederSeat];
+      finishWinRound(room, seat, 'kin', win1, room.lastFeederSeat,
+        player.name + ' เก็บไพ่จาก ' + (feeder1 ? feeder1.name : 'ฝั่งซ้าย') + ' แล้วน็อคชนะ (กิน)');
+      return { ok: true };
+    }
+    if (room.phase === 'STEAL_KIN' && room.kinQueue.length > 0 && room.kinQueue[0] === seat && room.drawnCard) {
+      var testHand = player.hand.concat([room.drawnCard]);
+      var win2 = evaluateWin(testHand, room.jokerRank, room.deadRank, n);
+      if (!win2) { return { error: 'ไพ่ยังไม่ครบเงื่อนไขกิน' }; }
+      var stolen = room.drawnCard;
+      var opener = room.players[room.drawnOwnerSeat];
+      player.hand.push(stolen);
+      finishWinRound(room, seat, 'kin', win2, room.drawnOwnerSeat,
+        player.name + ' กด "กิน" จากไพ่ ' + cardText(stolen) + ' ที่ ' + (opener ? opener.name : 'เพื่อน') + ' เปิดจั่ว');
+      return { ok: true };
+    }
+    return { error: 'ยังไม่สามารถกดกินในจังหวะนี้ได้' };
+  }
+
+  if (action === 'pass_kin') {
+    if (room.phase !== 'STEAL_KIN' || room.kinQueue.length === 0 || room.kinQueue[0] !== seat) {
+      return { error: 'ไม่ใช่จังหวะกดผ่านของคุณ' };
+    }
+    room.kinQueue.shift();
+    if (room.kinQueue.length > 0) {
+      room.lastAction = player.name + ' ผ่าน — รอ ' + room.players[room.kinQueue[0]].name + ' ตัดสินใจกิน';
+    } else {
+      var drawer = room.players[room.drawnOwnerSeat];
+      if (drawer && room.drawnCard && evaluateWin(drawer.hand.concat([room.drawnCard]), room.jokerRank, room.deadRank, n)) {
+        room.phase = 'CAN_THOK';
+        room.lastAction = player.name + ' ผ่าน — ' + drawer.name + ' สามารถกด ถก! ได้';
+      } else {
+        room.phase = 'DECIDE_DRAWN';
+        room.lastAction = player.name + ' ผ่าน — ' + (drawer ? drawer.name : '') + ' เลือกเก็บหรือทิ้งไพ่จั่ว';
+      }
+    }
+    room.updatedAt = new Date();
+    return { ok: true };
+  }
+
+  // ---- KNOCK THOK ----
+  if (action === 'knock_thok') {
+    if (room.phase !== 'CAN_THOK' || room.turnSeat !== seat) {
+      return { error: 'ไม่สามารถกดถกในจังหวะนี้ได้' };
+    }
+    var drawn = room.drawnCard;
+    var checkHand = drawn ? player.hand.concat([drawn]) : player.hand;
+    var winThok = evaluateWin(checkHand, room.jokerRank, room.deadRank, n);
+    if (!winThok) { return { error: 'ไพ่ยังไม่ครบเงื่อนไขถก' }; }
+    if (drawn) {
+      player.hand.push(drawn);
+      room.drawnCard = null;
+    }
+    finishWinRound(room, seat, 'thok', winThok, null,
+      player.name + ' เปิดไพ่จั่วเองแล้วน็อคชนะทันที (ถก!)');
+    return { ok: true };
+  }
+
+  // ---- KEEP DRAWN ----
+  if (action === 'keep_drawn') {
+    if (room.turnSeat !== seat || !room.drawnCard || (room.phase !== 'DECIDE_DRAWN' && room.phase !== 'CAN_THOK')) {
+      return { error: 'ไม่สามารถเก็บไพ่จั่วในจังหวะนี้ได้' };
+    }
+    var kept = room.drawnCard;
+    var wasThok = (room.phase === 'CAN_THOK');
+    player.hand.push(kept);
+    room.drawnCard = null;
+    room.drawnOwnerSeat = null;
+
+    if (wasThok && evaluateWin(player.hand, room.jokerRank, room.deadRank, n)) {
+      room.phase = 'CAN_THOK';
+      room.lastAction = player.name + ' เก็บไพ่เข้ามือ (พร้อมถก!)';
+    } else {
+      room.phase = 'DISCARD';
+      room.lastAction = player.name + ' เก็บไพ่จั่วเข้ามือ กำลังเลือกทิ้ง 1 ใบ...';
+    }
+    room.updatedAt = new Date();
+    return { ok: true };
+  }
+
+  // ---- DISCARD DRAWN ----
+  if (action === 'discard_drawn') {
+    if (room.turnSeat !== seat || !room.drawnCard || (room.phase !== 'DECIDE_DRAWN' && room.phase !== 'CAN_THOK')) {
+      return { error: 'ไม่สามารถทิ้งไพ่จั่วในจังหวะนี้ได้' };
+    }
+    var thrown = room.drawnCard;
+    room.drawnCard = null;
+    room.drawnOwnerSeat = null;
+    player.discard.push(thrown);
+    room.lastAction = player.name + ' ทิ้งไพ่ ' + cardText(thrown) + ' ที่จั่วขึ้นมา';
+    advanceTurn(room, thrown);
+    room.updatedAt = new Date();
+    return { ok: true };
+  }
+
+  // ---- DISCARD FROM HAND ----
+  if (action === 'discard') {
+    var canDiscardHand = (room.phase === 'DISCARD' || room.phase === 'CAN_KNOCK_PICK' || (room.phase === 'CAN_THOK' && !room.drawnCard));
+    if (room.turnSeat !== seat || !canDiscardHand) {
+      return { error: 'ยังไม่ถึงจังหวะทิ้งไพ่' };
+    }
+    var cardId = payload && payload.cardId;
+    var cIdx = -1;
+    var k;
+    for (k = 0; k < player.hand.length; k++) {
+      if (player.hand[k].id === cardId) { cIdx = k; break; }
+    }
+    if (cIdx === -1) {
+      return { error: 'ไม่พบไพ่ใบนี้ในมือของคุณ' };
+    }
+    var discarded = player.hand.splice(cIdx, 1)[0];
+    player.discard.push(discarded);
+    room.lastAction = player.name + ' ทิ้งไพ่ ' + cardText(discarded);
+    advanceTurn(room, discarded);
+    room.updatedAt = new Date();
+    return { ok: true };
+  }
+
+  return { error: 'ไม่รู้จักคำสั่ง: ' + action };
+}
+
+function sanitizeRoomForSeat(room, mySeat) {
+  var n = room.players.length;
+  var leftSeat = n > 0 ? (mySeat - 1 + n) % n : 0;
+  var leftPlayer = room.players[leftSeat];
+  var myPlayer = room.players[mySeat];
+
+  var playersPublic = room.players.map(function (pl) {
+    var topDisc = pl.discard.length > 0 ? pl.discard[pl.discard.length - 1] : null;
+    return {
+      seat: pl.seat,
+      name: pl.name,
+      isHost: !!pl.isHost,
+      cash: pl.cash,
+      debt: pl.debt,
+      wins: pl.wins,
+      cardCount: pl.hand.length,
+      discardTop: topDisc,
+      discardCount: pl.discard.length,
+      hand: (pl.seat === mySeat || room.phase === 'ROUND_END') ? pl.hand : null
+    };
+  });
+
+  return {
+    code: room.code,
+    version: room.version,
+    status: room.status,
+    maxPlayers: room.maxPlayers,
+    settings: room.settings,
+    roundNum: room.roundNum,
+    nextStarterSeat: room.nextStarterSeat,
+    turnSeat: room.turnSeat,
+    phase: room.phase,
+    deckCount: room.deck.length,
+    jokerCard: room.jokerCard,
+    jokerRank: room.jokerRank,
+    deadRank: room.deadRank,
+    drawnCard: room.drawnCard,
+    drawnOwnerSeat: room.drawnOwnerSeat,
+    kinPromptSeat: (room.phase === 'STEAL_KIN' && room.kinQueue.length > 0) ? room.kinQueue[0] : null,
+    lastAction: room.lastAction,
+    lastResult: room.lastResult,
+    mySeat: mySeat,
+    leftSeat: leftSeat,
+    leftDiscardTop: (leftPlayer && leftPlayer.discard.length > 0) ? leftPlayer.discard[leftPlayer.discard.length - 1] : null,
+    leftDiscardCount: leftPlayer ? leftPlayer.discard.length : 0,
+    myDiscardTop: (myPlayer && myPlayer.discard.length > 0) ? myPlayer.discard[myPlayer.discard.length - 1] : null,
+    myDiscardCount: myPlayer ? myPlayer.discard.length : 0,
+    myHand: myPlayer ? myPlayer.hand : [],
+    players: playersPublic
+  };
+}
+
+module.exports = {
+  BET_RATES: BET_RATES,
+  getBetRate: getBetRate,
+  genRoomCode: genRoomCode,
+  getDeadRank: getDeadRank,
+  getRankStrength: getRankStrength,
+  findOpeningTong: findOpeningTong,
+  canPairStandard: canPairStandard,
+  evaluateWin: evaluateWin,
+  createRoomDoc: createRoomDoc,
+  joinRoom: joinRoom,
+  findPlayerByToken: findPlayerByToken,
+  applyAction: applyAction,
+  sanitizeRoomForSeat: sanitizeRoomForSeat
+};
