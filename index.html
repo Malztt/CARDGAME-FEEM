@@ -20,7 +20,7 @@
   <link rel="icon"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23124a32'/%3E%3Crect x='14' y='8' width='36' height='48' rx='6' fill='%23ffffff' stroke='%23d4af37' stroke-width='3'/%3E%3Ctext x='32' y='40' font-size='26' text-anchor='middle' fill='%23d62828'%3E%E2%99%A5%3C/text%3E%3C/svg%3E">
   <title>ไพ่ผสมสิบ (ฉบับคุณยาย)</title>
-  <link rel="stylesheet" href="style.css?v=338">
+  <link rel="stylesheet" href="style.css?v=346">
 </head>
 
 <body class="deck-1 back-red">
@@ -43,6 +43,11 @@
            STEP 0: TITLE SCREEN (CONTINUE / NEW GAME)
            =================================================== -->
       <div id="title-screen">
+        <button type="button" id="btn-title-senior" class="hud-btn title-senior-btn" title="โหมดผู้สูงวัย (ตัวหนังสือและไพ่ใหญ่พิเศษ)">
+          <span class="senior-tile-icon">&#128083;</span>
+          <span class="senior-tile-label">โหมดผู้สูงวัย</span>
+          <span id="title-senior-status" class="senior-tile-status">ปิด</span>
+        </button>
         <button type="button" id="btn-title-fullscreen" class="hud-btn title-fs-btn" title="โหมดเต็มจอ">เต็มจอ</button>
         <div class="title-hero">
           <div class="title-fan-art">
@@ -58,7 +63,7 @@
           </div>
 
           <h1 class="title-main-heading">ไพ่ผสมสิบ</h1>
-          <div class="title-edition-pill">ฉบับคุณยาย &bull; v3.3.8</div>
+          <div class="title-edition-pill">ฉบับคุณยาย &bull; v3.4.6</div>
         </div>
 
         <!-- Existing Save View (Continue vs New Game) -->
@@ -81,6 +86,10 @@
               <div class="save-stat">
                 <span class="save-stat-label">สูงสุด</span>
                 <strong id="title-best-val" class="save-stat-mint">100 ฿</strong>
+              </div>
+              <div class="save-stat hidden" id="title-trophy-wrap">
+                <span class="save-stat-label">แชมป์โต๊ะเดือด</span>
+                <strong id="title-trophy-val" class="save-stat-gold">&#127942; 0</strong>
               </div>
             </div>
           </div>
@@ -143,17 +152,26 @@
                   </div>
                 </div>
               </div>
-              <div class="wallet-divider"></div>
-              <div class="wallet-stat">
+              <div class="wallet-divider wallet-hide-senior"></div>
+              <div class="wallet-stat wallet-hide-senior">
                 <div class="wallet-label">ชนะ</div>
                 <div id="lobby-wins-val" class="wallet-val">0 ตา</div>
               </div>
-              <div class="wallet-divider"></div>
-              <div class="wallet-stat">
+              <div class="wallet-divider wallet-hide-senior"></div>
+              <div class="wallet-stat wallet-hide-senior">
                 <div class="wallet-label">สูงสุด</div>
                 <div id="lobby-best-val" class="wallet-val wallet-val-mint">100 ฿</div>
               </div>
+              <div class="wallet-divider hidden" id="lobby-trophy-sep"></div>
+              <div class="wallet-stat hidden" id="lobby-trophy-wrap">
+                <div class="wallet-label">แชมป์</div>
+                <div id="lobby-trophy-val" class="wallet-val wallet-val-gold">&#127942; 0</div>
+              </div>
             </div>
+            <button type="button" id="btn-lobby-senior" class="hud-btn lobby-back-btn senior-toggle-btn"
+              title="โหมดผู้สูงวัย (ตัวหนังสือและไพ่ใหญ่พิเศษ)">&#128083; ผู้สูงวัย</button>
+            <button type="button" id="btn-lobby-rules" class="hud-btn lobby-back-btn"
+              title="กติกาการเล่น">กติกา</button>
             <button type="button" id="btn-lobby-fullscreen" class="hud-btn lobby-back-btn"
               title="โหมดเต็มจอ">เต็มจอ</button>
             <button type="button" id="btn-lobby-title" class="hud-btn lobby-back-btn">หน้าหลัก</button>
@@ -256,15 +274,6 @@
           <!-- RIGHT COLUMN: Game Settings + Start CTA -->
           <div class="lobby-studio-right">
             <div class="studio-setting-block">
-              <div class="lobby-section-label">จำนวนคู่แข่ง</div>
-              <div class="studio-bot-pills" id="lobby-botcount-choices">
-                <button type="button" class="mp-pill active" data-botcount="1">1 บอท</button>
-                <button type="button" class="mp-pill" data-botcount="2">2 บอท</button>
-                <button type="button" class="mp-pill" data-botcount="3">3 บอท</button>
-              </div>
-            </div>
-
-            <div class="studio-setting-block">
               <div class="lobby-section-label">โหมดการเล่น</div>
               <div class="mode-choices" id="lobby-mode-choices">
                 <div class="mode-card active" data-mode="easy" role="button" tabindex="0">
@@ -273,12 +282,30 @@
                 </div>
                 <div class="mode-card" data-mode="normal" role="button" tabindex="0">
                   <div class="mode-title">โหมดปกติ</div>
-                  <div class="mode-sub">บอทลุ้น 4× / 5×</div>
+                  <div class="mode-sub">บอทลุ้นถก / 4× / 5×</div>
                 </div>
+              </div>
+              <div class="mode-card mode-card-knockout" id="mode-card-knockout" data-mode="knockout" role="button"
+                tabindex="0">
+                <div class="ko-mode-head">
+                  <span class="ko-mode-title">&#128293; โหมดโต๊ะเดือดคัดออก</span>
+                  <span id="lobby-ko-trophy-pill" class="ko-trophy-pill">&#127942; 0</span>
+                </div>
+                <div class="ko-mode-sub">วางเดิมพันเอง &bull; ที่ 1 รับ <strong>3×</strong> &#127942; &bull; ที่ 2
+                  คืนทุน <strong>1×</strong> &#129352; &bull; ห้ามกู้</div>
               </div>
             </div>
 
-            <div class="studio-setting-block">
+            <div class="studio-setting-block" id="lobby-botcount-block">
+              <div class="lobby-section-label">จำนวนคู่แข่ง</div>
+              <div class="studio-bot-pills" id="lobby-botcount-choices">
+                <button type="button" class="mp-pill active" data-botcount="1">1 บอท</button>
+                <button type="button" class="mp-pill" data-botcount="2">2 บอท</button>
+                <button type="button" class="mp-pill" data-botcount="3">3 บอท</button>
+              </div>
+            </div>
+
+            <div class="studio-setting-block" id="lobby-bet-block">
               <div class="lobby-section-label">เรทเดิมพัน</div>
               <div class="bet-choices" id="lobby-bet-choices">
                 <div class="bet-card active" data-bet="low" role="button" tabindex="0">
@@ -299,9 +326,39 @@
               </div>
             </div>
 
+            <div class="ko-lobby-info hidden" id="lobby-ko-info">
+              <div class="ko-stake-box">
+                <div class="ko-stake-top">
+                  <label for="ko-stake-input" class="ko-stake-lbl">เงินเดิมพันที่ลง</label>
+                  <strong id="ko-lobby-prize" class="ko-info-v ko-gold">ชนะรับ 3 เท่าของเงินเดิมพัน</strong>
+                </div>
+                <div class="ko-stake-input-row">
+                  <div class="ko-stake-field">
+                    <input type="number" id="ko-stake-input" class="ko-stake-input" min="1" step="1" inputmode="numeric"
+                      value="100" placeholder="กรอกจำนวนเงิน">
+                    <span class="ko-stake-unit">฿</span>
+                  </div>
+                  <div class="ko-stake-quick">
+                    <button type="button" id="btn-ko-q100" class="ko-q-btn">100</button>
+                    <button type="button" id="btn-ko-qhalf" class="ko-q-btn">ครึ่งนึง</button>
+                    <button type="button" id="btn-ko-qall" class="ko-q-btn ko-q-all">หมดตัว</button>
+                  </div>
+                </div>
+              </div>
+              <div class="ko-info-row">
+                <span class="ko-info-k">กติกา</span>
+                <span class="ko-info-v">เงินหมดคัดออก</span>
+              </div>
+              <div class="ko-info-row">
+                <span class="ko-info-k">เรทเดือดขึ้นทุก 3 ตา</span>
+                <span class="ko-info-v ko-fire">10/20 &rarr; 20/40 &rarr; 30/60 &rarr; 50/100 ฿</span>
+              </div>
+              <div id="ko-lobby-note" class="ko-info-note">ทุนโต๊ะคนละ 500 ฿ &bull; ที่ 1 รับ 3× &#127942; &bull; ที่ 2
+                คืนทุน 1× &#129352; (ห้ามกู้หนี้)</div>
+            </div>
+
             <div class="studio-cta-wrap">
-              <button type="button" id="btn-to-rules" class="btn btn-gold btn-xl btn-studio-next pulse-btn">ดูกติกา
-                &amp; เริ่มเล่น &rarr;</button>
+              <button type="button" id="btn-to-rules" class="btn btn-gold btn-xl btn-studio-next pulse-btn">เริ่มเล่น! &rarr;</button>
             </div>
           </div>
 
@@ -604,9 +661,10 @@
           </div>
 
           <div class="hud-center">
+            <div id="ko-hud-pill" class="ko-hud-pill hidden">&#128293; Lv.1 (10/20฿) &bull; เหลือ 4 คน</div>
             <div class="round-pill">
-              <span class="round-item">ตาที่ <strong id="round-num">1</strong></span>
-              <span class="round-sep">|</span>
+              <span class="round-item round-item-num">ตาที่ <strong id="round-num">1</strong></span>
+              <span class="round-sep round-sep-num">|</span>
               <span class="round-item joker-tag">โจ๊ก: <strong id="hud-joker">-</strong></span>
               <span class="round-sep">|</span>
               <span class="round-item dead-tag">ไพ่ขี้: <strong id="hud-dead">-</strong></span>
@@ -733,6 +791,7 @@
           <div id="result-badge" class="result-badge">ถก +2 ฿</div>
           <h2 id="result-title" class="result-title">คุณชนะตานี้!</h2>
           <p id="result-desc" class="result-desc"></p>
+          <div id="ko-result-banner" class="ko-result-banner hidden"></div>
 
           <div class="result-hands-wrap">
             <div class="result-hand-block">
@@ -875,6 +934,19 @@
           <div class="modal-actions">
             <button type="button" id="btn-borrow-home" class="btn btn-secondary">กลับหน้าแรก</button>
             <button type="button" id="btn-confirm-borrow" class="btn btn-gold btn-large">ยืมเงิน +100 ฿ เล่นต่อ</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Knockout Exit Confirmation Modal (prevents accidental forfeit of 100 Baht buy-in) -->
+      <div id="ko-exit-overlay" class="overlay hidden">
+        <div class="modal-card confirm-modal">
+          <h2>ออกจากโหมดโต๊ะเดือดคัดออก?</h2>
+          <p id="ko-exit-desc">คุณกำลังอยู่ใน <strong>โหมดโต๊ะเดือดคัดออก</strong><br>หากออกตอนนี้จะถือว่าสละสิทธิ์
+            (ไม่ได้คืนค่าสมัคร <strong>100 ฿</strong>) แน่ใจไหมครับ?</p>
+          <div class="modal-actions">
+            <button type="button" id="btn-ko-exit-cancel" class="btn btn-gold btn-large">เล่นต่อ</button>
+            <button type="button" id="btn-ko-exit-confirm" class="btn btn-danger">สละสิทธิ์ออก</button>
           </div>
         </div>
       </div>
@@ -1147,7 +1219,7 @@
     </div>
   </div>
 
-  <script src="game.js?v=338"></script>
+  <script src="game.js?v=346"></script>
   <!-- Online multiplayer paused for now: <script src="multiplayer.js?v=306"></script> -->
 </body>
 

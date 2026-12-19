@@ -1092,6 +1092,16 @@ body {
   animation: popIn 0.3s ease-out;
 }
 
+#rules-screen.rules-as-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 48;
+  background-color: #0e4a2d;
+  background-image: -webkit-radial-gradient(center, ellipse cover, #186640 0%, #0d452a 65%, #072919 100%);
+  background-image: radial-gradient(ellipse at center, #186640 0%, #0d452a 65%, #072919 100%);
+}
+
 .rules-screen-header {
   display: -webkit-flex;
   display: flex;
@@ -2910,8 +2920,8 @@ body {
   display: flex;
   -webkit-align-items: flex-end;
   align-items: flex-end;
-  padding: 6px 14px 24px 14px;
-  margin: 0 10px -18px 10px;
+  padding: 6px 14px 4px 14px;
+  margin: 0 10px 0 10px;
   border-radius: 16px;
   -webkit-border-radius: 16px;
   background-color: transparent;
@@ -2962,18 +2972,18 @@ body {
 
 .pair-v-base {
   position: absolute;
-  bottom: 2px;
+  bottom: 10px;
   left: 50%;
   width: 112px;
   margin-left: -56px;
-  height: 20px;
+  height: 24px;
   display: -webkit-flex;
   display: flex;
   -webkit-align-items: center;
   align-items: center;
   -webkit-justify-content: center;
   justify-content: center;
-  z-index: 8;
+  z-index: 10;
 }
 
 .pair-group-0 .btn-split-pair {
@@ -4337,39 +4347,33 @@ body {
 .solo-bot-panel .mp-opp-mid {
   -webkit-justify-content: flex-start;
   justify-content: flex-start;
+  -webkit-align-items: center;
+  align-items: center;
+  margin-top: 4px;
 }
 
 .solo-bot-panel .mp-mini-back {
-  width: 31px;
-  height: 44px;
-  margin-right: -8px;
-}
-
-.solo-bot-hand-count {
-  font-size: 11px;
-  font-weight: bold;
-  color: #b7dcc6;
-  margin-left: 14px;
-  white-space: nowrap;
-}
-
-.solo-bot-panel.active-turn .solo-bot-hand-count {
-  color: #ffe285;
+  width: 33px;
+  height: 47px;
+  margin-right: -11px;
 }
 
 .solo-bot-speech {
-  font-size: 12px;
+  -webkit-flex: 1 1 auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: 17px;
+  font-size: 13px;
   font-weight: bold;
   color: #ffe285;
-  height: 17px;
-  line-height: 17px;
-  white-space: nowrap;
+  line-height: 1.25;
+  max-height: 36px;
   overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
 }
 
 .solo-bot-speech.is-idle {
-  color: rgba(215, 240, 224, 0.62);
+  color: rgba(215, 240, 224, 0.58);
   font-weight: normal;
 }
 
@@ -4606,4 +4610,829 @@ body {
   top: 18px;
   right: 22px;
   z-index: 5;
+}
+
+/* ================= KNOCKOUT MODE (โหมดโต๊ะเดือดคัดออก) ================= */
+.mode-card.mode-card-knockout {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 13px;
+  text-align: left;
+  background-color: rgba(74, 22, 10, 0.56);
+  border-color: rgba(255, 138, 61, 0.52);
+}
+
+.mode-card.mode-card-knockout.active {
+  border-color: #ff9f43;
+  background-color: rgba(138, 36, 12, 0.72);
+  -webkit-box-shadow: 0 0 18px rgba(255, 118, 45, 0.42), 0 6px 14px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 0 18px rgba(255, 118, 45, 0.42), 0 6px 14px rgba(0, 0, 0, 0.4);
+}
+
+.ko-mode-head {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+  margin-bottom: 3px;
+}
+
+.ko-mode-title {
+  font-size: 16px;
+  font-weight: bold;
+  color: #ffd08a;
+}
+
+.mode-card.mode-card-knockout.active .ko-mode-title {
+  color: #ffe8a3;
+}
+
+.ko-trophy-pill {
+  font-size: 12px;
+  font-weight: bold;
+  color: #ffe285;
+  background-color: rgba(0, 0, 0, 0.36);
+  border: 1px solid rgba(255, 213, 79, 0.48);
+  padding: 2px 8px;
+  border-radius: 999px;
+  -webkit-border-radius: 999px;
+  white-space: nowrap;
+}
+
+.ko-mode-sub {
+  font-size: 12px;
+  color: #f6cfb8;
+  line-height: 1.3;
+}
+
+.ko-lobby-info {
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 14px;
+  -webkit-border-radius: 14px;
+  background-color: rgba(48, 16, 8, 0.62);
+  border: 1.5px solid rgba(255, 159, 67, 0.46);
+}
+
+.ko-stake-box {
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 180, 110, 0.22);
+}
+
+.ko-stake-top {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.ko-stake-lbl {
+  font-size: 13px;
+  font-weight: bold;
+  color: #f3d7c3;
+}
+
+.ko-stake-input-row {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+}
+
+.ko-stake-field {
+  position: relative;
+  -webkit-flex: 1 1 auto;
+  flex: 1 1 auto;
+  margin-right: 8px;
+}
+
+.ko-stake-input {
+  width: 100%;
+  padding: 7px 28px 7px 11px;
+  border-radius: 10px;
+  -webkit-border-radius: 10px;
+  border: 2px solid rgba(255, 213, 79, 0.62);
+  background-color: rgba(9, 24, 15, 0.85);
+  color: #ffe27a;
+  font-size: 18px;
+  font-weight: bold;
+  font-family: inherit;
+  outline: none;
+  -webkit-appearance: none;
+}
+
+.ko-stake-input:focus {
+  border-color: #ffd54f;
+  -webkit-box-shadow: 0 0 10px rgba(255, 213, 79, 0.35);
+  box-shadow: 0 0 10px rgba(255, 213, 79, 0.35);
+}
+
+.ko-stake-unit {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  margin-top: -10px;
+  font-size: 15px;
+  font-weight: bold;
+  color: #ffd54f;
+  pointer-events: none;
+}
+
+.ko-stake-quick {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+
+.ko-q-btn {
+  padding: 7px 8px;
+  margin-left: 4px;
+  border-radius: 8px;
+  -webkit-border-radius: 8px;
+  border: 1px solid rgba(255, 196, 120, 0.42);
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #fff3da;
+  font-size: 12px;
+  font-weight: bold;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ko-q-btn:active {
+  background-color: rgba(255, 159, 67, 0.35);
+}
+
+.ko-q-btn.ko-q-all {
+  background-color: rgba(216, 67, 21, 0.55);
+  border-color: #ffab66;
+  color: #ffe8a3;
+}
+
+.ko-info-row {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+}
+
+.ko-info-row:last-of-type {
+  border-bottom: none;
+}
+
+.ko-info-k {
+  color: #e6c6b5;
+  white-space: nowrap;
+  margin-right: 8px;
+}
+
+.ko-info-v {
+  color: #ffffff;
+  font-weight: bold;
+  text-align: right;
+}
+
+.ko-info-v.ko-gold {
+  color: #ffd54f;
+}
+
+.ko-info-v.ko-fire {
+  color: #ffab66;
+}
+
+.ko-info-note {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed rgba(255, 180, 110, 0.28);
+  font-size: 12px;
+  color: #f3d7c3;
+  text-align: center;
+  line-height: 1.35;
+}
+
+.ko-info-note.is-warn {
+  color: #ffb4a9;
+  font-weight: bold;
+}
+
+.btn-ko-locked {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.btn-ko-fire {
+  background-color: #e65100;
+  background-image: -webkit-linear-gradient(top, #ff9800, #d84315);
+  background-image: linear-gradient(to bottom, #ff9800, #d84315);
+  border-color: #ffcc80;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.ko-hud-pill {
+  padding: 4px 10px;
+  margin-right: 7px;
+  border-radius: 999px;
+  -webkit-border-radius: 999px;
+  background-color: rgba(154, 38, 12, 0.88);
+  border: 1.5px solid #ffab66;
+  color: #fff2d6;
+  font-size: 12px;
+  font-weight: bold;
+  white-space: nowrap;
+  -webkit-box-shadow: 0 0 10px rgba(255, 118, 45, 0.4);
+  box-shadow: 0 0 10px rgba(255, 118, 45, 0.4);
+}
+
+.ko-hud-pill.ko-final {
+  background-color: rgba(178, 114, 0, 0.92);
+  border-color: #ffe285;
+  color: #fffbe6;
+}
+
+.ko-result-banner {
+  margin: 0 auto 8px auto;
+  padding: 7px 14px;
+  border-radius: 11px;
+  -webkit-border-radius: 11px;
+  background-color: rgba(154, 38, 12, 0.72);
+  border: 1.5px solid #ffab66;
+  color: #fff3da;
+  font-size: 14px;
+  font-weight: bold;
+  text-align: center;
+  line-height: 1.35;
+}
+
+.ko-result-banner.is-champion {
+  background-color: rgba(164, 112, 0, 0.78);
+  border-color: #ffd54f;
+  color: #fffbe0;
+  font-size: 16px;
+}
+
+.ko-result-banner.is-eliminated {
+  background-color: rgba(128, 20, 20, 0.8);
+  border-color: #ff8a80;
+  color: #ffebee;
+}
+
+.ko-result-banner.is-runnerup {
+  background-color: rgba(34, 72, 108, 0.82);
+  border-color: #90caf9;
+  color: #e3f2fd;
+  font-size: 15px;
+}
+
+.result-bot-chip.is-out {
+  opacity: 0.55;
+  border-color: rgba(255, 120, 120, 0.45);
+}
+
+.result-bot-chip.is-out .result-bot-chip-cash {
+  color: #ff9c9c;
+}
+
+/* Slightly tighten lobby-studio-right padding so 3 mode cards fit cleanly at 768px */
+.lobby-studio-right {
+  padding: 14px 18px;
+}
+
+.lobby-studio-right .mode-card {
+  padding: 10px 10px;
+}
+
+.lobby-studio-right .bet-card {
+  padding: 10px 6px;
+}
+
+.lobby-studio-right .studio-bot-pills .mp-pill {
+  padding: 9px 8px;
+}
+
+/* ================= SENIOR / ELDERLY MODE (โหมดผู้สูงวัย) ================= */
+.title-senior-btn {
+  position: absolute;
+  top: 20px;
+  left: 22px;
+  z-index: 5;
+  width: 132px;
+  height: 132px;
+  padding: 10px 8px;
+  border-radius: 20px;
+  -webkit-border-radius: 20px;
+  border-width: 2px;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+  line-height: 1.2;
+}
+
+.senior-tile-icon {
+  font-size: 38px;
+  line-height: 1;
+  margin-bottom: 6px;
+}
+
+.senior-tile-label {
+  font-size: 16px;
+  font-weight: bold;
+  color: #ffffff;
+  margin-bottom: 6px;
+}
+
+.senior-tile-status {
+  font-size: 14px;
+  font-weight: bold;
+  padding: 2px 12px;
+  border-radius: 999px;
+  -webkit-border-radius: 999px;
+  background-color: rgba(0, 0, 0, 0.35);
+  color: #cfe6d8;
+}
+
+.title-senior-btn.senior-on .senior-tile-status {
+  background-color: #ffd54f;
+  color: #1f1600;
+}
+
+.title-senior-btn.senior-on,
+.senior-toggle-btn.senior-on {
+  background-color: #2e7d32;
+  border-color: #ffe27a;
+  color: #fffbe6;
+  -webkit-box-shadow: 0 0 16px rgba(255, 226, 122, 0.5);
+  box-shadow: 0 0 16px rgba(255, 226, 122, 0.5);
+}
+
+/* --- Senior Mode: Title Screen --- */
+body.senior-mode .title-edition-pill {
+  display: none !important;
+}
+
+body.senior-mode .title-main-heading {
+  font-size: 56px;
+}
+
+body.senior-mode .save-stat-label {
+  font-size: 16px;
+}
+
+body.senior-mode .save-stat strong {
+  font-size: 32px;
+}
+
+body.senior-mode .start-money-heading {
+  font-size: 24px;
+}
+
+body.senior-mode .bankroll-val {
+  font-size: 26px;
+}
+
+body.senior-mode .bankroll-sub {
+  font-size: 15px;
+}
+
+body.senior-mode .title-senior-btn {
+  width: 144px;
+  height: 144px;
+  padding: 10px 8px;
+  border-radius: 22px;
+  -webkit-border-radius: 22px;
+}
+
+body.senior-mode .senior-tile-icon {
+  font-size: 44px;
+}
+
+body.senior-mode .senior-tile-label {
+  font-size: 18px;
+}
+
+body.senior-mode .senior-tile-status {
+  font-size: 15px;
+  padding: 3px 14px;
+}
+
+body.senior-mode .title-fs-btn {
+  font-size: 20px;
+  padding: 10px 20px;
+  min-height: 48px;
+  border-radius: 12px;
+  -webkit-border-radius: 12px;
+}
+
+body.senior-mode .title-btn-row .btn-xl {
+  font-size: 28px;
+  padding: 17px 44px;
+  min-height: 64px;
+}
+
+body.senior-mode .title-btn-row .btn-large {
+  font-size: 24px;
+  padding: 16px 32px;
+  min-height: 60px;
+}
+
+/* --- Senior Mode: Lobby Screen (Simplified & Huge) --- */
+body.senior-mode .lobby-sub-badge,
+body.senior-mode .wallet-hide-senior,
+body.senior-mode .lobby-studio-right .mode-sub,
+body.senior-mode .lobby-studio-right .bet-sub {
+  display: none !important;
+}
+
+body.senior-mode .lobby-title {
+  font-size: 32px;
+}
+
+body.senior-mode .wallet-label {
+  font-size: 14px;
+}
+
+body.senior-mode .wallet-val-gold {
+  font-size: 32px;
+}
+
+body.senior-mode .lobby-back-btn {
+  font-size: 20px;
+  padding: 10px 18px;
+  min-height: 48px;
+  border-radius: 12px;
+  -webkit-border-radius: 12px;
+}
+
+body.senior-mode .lobby-section-label {
+  font-size: 17px;
+  margin-bottom: 8px;
+}
+
+body.senior-mode .studio-preview-title {
+  font-size: 23px;
+}
+
+body.senior-mode .studio-preview-desc {
+  font-size: 16px;
+}
+
+body.senior-mode .swatch-label,
+body.senior-mode .back-choice span {
+  font-size: 15px;
+}
+
+body.senior-mode .lobby-studio-right .mode-title {
+  font-size: 23px;
+  margin-bottom: 0;
+}
+
+body.senior-mode .lobby-studio-right .mode-card {
+  padding: 14px 10px;
+}
+
+body.senior-mode .lobby-studio-right .ko-mode-title {
+  font-size: 20px;
+}
+
+body.senior-mode .lobby-studio-right .ko-mode-sub {
+  font-size: 14px;
+}
+
+body.senior-mode .ko-stake-input {
+  font-size: 22px;
+  padding: 9px 30px 9px 12px;
+}
+
+body.senior-mode .ko-q-btn {
+  font-size: 16px;
+  padding: 9px 11px;
+}
+
+body.senior-mode .lobby-studio-right .studio-bot-pills .mp-pill {
+  font-size: 22px;
+  padding: 13px 8px;
+}
+
+body.senior-mode .lobby-studio-right .bet-title {
+  font-size: 22px;
+}
+
+body.senior-mode .btn-studio-next {
+  font-size: 26px;
+  padding: 16px 20px;
+  min-height: 60px;
+}
+
+/* --- Senior Mode: Rules Book --- */
+body.senior-mode .rules-tab-btn {
+  font-size: 19px;
+  padding: 10px 16px;
+}
+
+body.senior-mode .rules-screen-footer .btn {
+  font-size: 22px;
+  padding: 12px 24px;
+  min-height: 52px;
+}
+
+body.senior-mode .rules-page-indicator {
+  font-size: 20px;
+}
+
+body.senior-mode .rule-panel h3,
+body.senior-mode .rule-win-title,
+body.senior-mode .rule-ban-title {
+  font-size: 21px;
+}
+
+body.senior-mode .rule-compact-list li,
+body.senior-mode .rule-visual-note,
+body.senior-mode .rule-win-desc,
+body.senior-mode .rule-ban-desc,
+body.senior-mode .score-rule-row {
+  font-size: 17px;
+}
+
+body.senior-mode .card.card-rule {
+  width: 60px;
+  height: 85px;
+}
+
+/* --- Senior Mode: Game Table (Giant Cards & Buttons, Keep Cash Mats with Big Numbers!) --- */
+body.senior-mode .round-item-num,
+body.senior-mode .round-sep-num,
+body.senior-mode #btn-fullscreen,
+body.senior-mode .pile-count,
+body.senior-mode .zone-hint,
+body.senior-mode .spotlight-sub {
+  display: none !important;
+}
+
+body.senior-mode .bot-cash-mat {
+  top: 4px;
+  height: 104px;
+}
+
+body.senior-mode .player-cash-mat {
+  width: 212px;
+}
+
+body.senior-mode .cash-mat-header {
+  -webkit-align-items: center;
+  align-items: center;
+}
+
+body.senior-mode .cash-owner {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+body.senior-mode .cash-amount {
+  font-size: 30px;
+  line-height: 1.05;
+  color: #ffe57f;
+  white-space: nowrap;
+}
+
+body.senior-mode #top-bar {
+  height: 58px;
+  padding: 0 14px;
+}
+
+body.senior-mode .money-pill {
+  padding: 4px 13px;
+  font-size: 19px;
+}
+
+body.senior-mode .money-pill .score-value {
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+body.senior-mode .round-pill {
+  padding: 5px 12px;
+  font-size: 17px;
+}
+
+body.senior-mode .round-pill strong {
+  font-size: 20px;
+}
+
+body.senior-mode .ko-hud-pill {
+  font-size: 13px;
+  padding: 4px 9px;
+  margin-right: 6px;
+}
+
+body.senior-mode #top-bar .hud-btn {
+  font-size: 18px;
+  padding: 8px 13px;
+  min-height: 44px;
+  border-radius: 11px;
+  -webkit-border-radius: 11px;
+}
+
+body.senior-mode #bot-area {
+  height: 112px;
+}
+
+body.senior-mode #bot-hand .card.card-sm {
+  width: 66px;
+  height: 94px;
+}
+
+body.senior-mode .solo-bot-panel {
+  height: 106px;
+}
+
+body.senior-mode .solo-bot-panel .mp-opp-name {
+  font-size: 17px;
+}
+
+body.senior-mode .solo-bot-panel .mp-opp-cash {
+  font-size: 20px;
+  padding: 2px 9px;
+}
+
+body.senior-mode .solo-bot-speech {
+  font-size: 15px;
+  max-height: 42px;
+}
+
+body.senior-mode .solo-bot-speech.is-idle {
+  visibility: hidden;
+}
+
+body.senior-mode #table-center {
+  height: 270px;
+}
+
+body.senior-mode .zone-title {
+  font-size: 18px;
+  margin-bottom: 5px;
+}
+
+body.senior-mode .pile-slot {
+  width: 126px;
+  height: 178px;
+}
+
+body.senior-mode .card.card-md {
+  width: 122px;
+  height: 172px;
+  border-radius: 11px;
+  -webkit-border-radius: 11px;
+}
+
+body.senior-mode .empty-slot-label {
+  font-size: 17px;
+}
+
+body.senior-mode .dead-note {
+  font-size: 16px;
+  padding: 3px 12px;
+  margin-top: 6px;
+}
+
+body.senior-mode #action-bar {
+  height: 68px;
+  padding: 0 18px;
+}
+
+body.senior-mode .status-banner {
+  font-size: 21px;
+  padding: 10px 18px;
+}
+
+body.senior-mode #action-buttons .btn {
+  font-size: 22px;
+  padding: 12px 24px;
+  min-height: 54px;
+}
+
+body.senior-mode #player-area {
+  height: 262px;
+  padding: 20px 14px 8px 232px;
+}
+
+body.senior-mode #player-hand .card {
+  width: 120px;
+  height: 170px;
+  border-radius: 11px;
+  -webkit-border-radius: 11px;
+}
+
+body.senior-mode #player-hand > .card-wrap {
+  margin: 0 5px;
+}
+
+body.senior-mode #player-hand .hand-pair-group .card-wrap {
+  margin: 0;
+}
+
+body.senior-mode #player-hand .hand-pair-group .card-wrap.v-right {
+  margin-left: -60px;
+}
+
+body.senior-mode #stage.widescreen-stage #player-area {
+  padding: 20px 224px 8px 224px;
+}
+
+body.senior-mode #stage.widescreen-stage #player-hand .card {
+  width: 132px;
+  height: 186px;
+}
+
+body.senior-mode #stage.widescreen-stage #player-hand > .card-wrap {
+  margin: 0 7px;
+}
+
+body.senior-mode #stage.widescreen-stage #player-hand .hand-pair-group .card-wrap {
+  margin: 0;
+}
+
+body.senior-mode #stage.widescreen-stage #player-hand .hand-pair-group .card-wrap.v-right {
+  margin-left: -66px;
+}
+
+body.senior-mode .card-badge {
+  top: -15px;
+  width: 92px;
+  margin-left: -46px;
+  font-size: 16px;
+  padding: 2px 6px;
+}
+
+body.senior-mode .btn-split-pair {
+  font-size: 16px;
+  padding: 5px 18px;
+}
+
+/* --- Senior Mode: Result Modal --- */
+body.senior-mode .result-badge {
+  font-size: 18px;
+  padding: 6px 18px;
+}
+
+body.senior-mode .result-title {
+  font-size: 27px;
+}
+
+body.senior-mode .result-desc {
+  font-size: 17px;
+}
+
+body.senior-mode .result-hand-label {
+  font-size: 17px;
+}
+
+body.senior-mode .result-modal .card.card-sm {
+  width: 78px;
+  height: 110px;
+}
+
+body.senior-mode .result-cards-row .card-badge {
+  top: -13px;
+  width: 74px;
+  margin-left: -37px;
+  font-size: 13px;
+}
+
+body.senior-mode .result-score-item strong {
+  font-size: 34px;
+}
+
+body.senior-mode .modal-actions .btn {
+  font-size: 24px;
+  padding: 15px 30px;
+  min-height: 58px;
+}
+
+body.senior-mode .btn-close {
+  font-size: 32px;
+  width: 46px;
+  height: 46px;
 }

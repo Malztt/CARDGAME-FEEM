@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.3.8 - Cap random bot starting bankroll strictly to 100-500 Baht
+# Version 3.4.6 - Move illustrated 4-page Rules Book into กติกา button; Start enters table directly
 
 CACHE:
 index.html
-style.css?v=338
-game.js?v=338
+style.css?v=346
+game.js?v=346
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg

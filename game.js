@@ -45,9 +45,21 @@
     mid:  { key: 'mid',  label: 'กิน 5฿ / ถก 10฿',  kin: 5,  thok: 10, tong: 15, flush: 20, court: 25 },
     high: { key: 'high', label: 'กิน 20฿ / ถก 40฿', kin: 20, thok: 40, tong: 60, flush: 80, court: 100 }
   };
+  var KO_START_CHIPS = 500;
+  var KO_MIN_STAKE = 1;
+  var KO_MULTIPLIER = 3;
+  var KO_LEVELS = [
+    { level: 1, name: 'Lv.1',        label: 'กิน 10 / ถก 20 ฿',  shortLabel: '10/20฿',  kin: 10, thok: 20,  tong: 30,  flush: 40,  court: 50 },
+    { level: 2, name: 'Lv.2',        label: 'กิน 20 / ถก 40 ฿',  shortLabel: '20/40฿',  kin: 20, thok: 40,  tong: 60,  flush: 80,  court: 100 },
+    { level: 3, name: 'Lv.3',        label: 'กิน 30 / ถก 60 ฿',  shortLabel: '30/60฿',  kin: 30, thok: 60,  tong: 90,  flush: 120, court: 150 },
+    { level: 4, name: 'Lv.4 เดือด!', label: 'กิน 50 / ถก 100 ฿', shortLabel: '50/100฿', kin: 50, thok: 100, tong: 150, flush: 200, court: 250 }
+  ];
   var STORAGE_KEY = 'phasomsip_grandma_v6';
 
   function getBetRate() {
+    if (state.ko && state.ko.active) {
+      return KO_LEVELS[state.ko.levelIdx] || KO_LEVELS[0];
+    }
     return BET_RATES[state.settings.bet] || BET_RATES.low;
   }
 
@@ -64,9 +76,21 @@
     activeBotIdx: 0,
     drawnBotIdx: 0,
     totalWins: 0,
+    trophies: 0,       // Knockout mode championships won!
     bestNetWorth: 100,
     roundNum: 1,
     nextStarter: 'player', // 'player' | 'bot_0' | 'bot_1' | 'bot_2' — winner of previous round goes first next round
+    ko: {
+      active: false,
+      buyIn: 100,
+      prizePool: 400,
+      roundNum: 1,
+      levelIdx: 0,
+      eliminated: [],
+      savedWallet: null,
+      finished: false,
+      playerPlace: 0
+    },
     deck: [],
     jokerCard: null,
     jokerRank: null,
@@ -96,7 +120,9 @@
       back: 'red',             // 'red' | 'blue' | 'green' | 'gold' | 'sun' | 'purple'
       mode: 'easy',            // 'easy' (มีตัวช่วย) | 'normal' (โหมดปกติ)
       bet: 'low',              // 'low' (1/2) | 'mid' (5/10) | 'high' (20/40)
-      botCount: 1              // 1 | 2 | 3 bots (2..4 players total)
+      botCount: 1,             // 1 | 2 | 3 bots (2..4 players total)
+      koStake: 100,            // Custom wager for Knockout Mode (wins 4x!)
+      seniorMode: false        // Elderly/Senior Mode: giant cards & fonts, zero clutter
     }
   };
 
@@ -191,7 +217,11 @@
 
     dom.btnFullscreen = $('btn-fullscreen');
     dom.btnTitleFullscreen = $('btn-title-fullscreen');
+    dom.btnTitleSenior = $('btn-title-senior');
+    dom.titleSeniorStatus = $('title-senior-status');
     dom.btnLobbyFullscreen = $('btn-lobby-fullscreen');
+    dom.btnLobbySenior = $('btn-lobby-senior');
+    dom.btnLobbyRules = $('btn-lobby-rules');
     dom.btnSound = $('btn-sound');
     dom.btnRules = $('btn-rules');
     dom.btnHome = $('btn-home');
@@ -269,6 +299,30 @@
 
     dom.fullscreenOverlay = $('fullscreen-overlay');
     dom.btnCloseFsGuide = $('btn-close-fs-guide');
+
+    // Knockout mode (โหมดโต๊ะเดือดคัดออก) DOM elements
+    dom.titleTrophyWrap = $('title-trophy-wrap');
+    dom.titleTrophyVal = $('title-trophy-val');
+    dom.lobbyTrophySep = $('lobby-trophy-sep');
+    dom.lobbyTrophyWrap = $('lobby-trophy-wrap');
+    dom.lobbyTrophyVal = $('lobby-trophy-val');
+    dom.modeCardKnockout = $('mode-card-knockout');
+    dom.lobbyKoTrophyPill = $('lobby-ko-trophy-pill');
+    dom.lobbyBotcountBlock = $('lobby-botcount-block');
+    dom.lobbyBetBlock = $('lobby-bet-block');
+    dom.lobbyKoInfo = $('lobby-ko-info');
+    dom.koLobbyPrize = $('ko-lobby-prize');
+    dom.koLobbyNote = $('ko-lobby-note');
+    dom.koStakeInput = $('ko-stake-input');
+    dom.btnKoQ100 = $('btn-ko-q100');
+    dom.btnKoQHalf = $('btn-ko-qhalf');
+    dom.btnKoQAll = $('btn-ko-qall');
+    dom.koHudPill = $('ko-hud-pill');
+    dom.koResultBanner = $('ko-result-banner');
+    dom.koExitOverlay = $('ko-exit-overlay');
+    dom.koExitDesc = $('ko-exit-desc');
+    dom.btnKoExitCancel = $('btn-ko-exit-cancel');
+    dom.btnKoExitConfirm = $('btn-ko-exit-confirm');
   }
 
   /* ---------------- STORAGE (Single Persistent Wallet, Safe for iOS 9) ---------------- */
@@ -291,6 +345,7 @@
       if (typeof parsed.playerDebt === 'number') { state.playerDebt = Math.max(0, parsed.playerDebt); }
       if (typeof parsed.botScore === 'number') { state.botScore = Math.max(0, parsed.botScore); }
       if (typeof parsed.totalWins === 'number') { state.totalWins = Math.max(0, parsed.totalWins); }
+      if (typeof parsed.trophies === 'number') { state.trophies = Math.max(0, parsed.trophies); }
       if (typeof parsed.bestNetWorth === 'number') {
         state.bestNetWorth = Math.max(parsed.bestNetWorth, state.playerScore - state.playerDebt);
       } else {
@@ -305,10 +360,16 @@
         if (typeof parsed.settings.sound === 'boolean') { state.settings.sound = parsed.settings.sound; }
         if (parsed.settings.deck) { state.settings.deck = parsed.settings.deck; }
         if (parsed.settings.back) { state.settings.back = parsed.settings.back; }
-        if (parsed.settings.mode === 'easy' || parsed.settings.mode === 'normal') { state.settings.mode = parsed.settings.mode; }
+        if (parsed.settings.mode === 'easy' || parsed.settings.mode === 'normal' || parsed.settings.mode === 'knockout') { state.settings.mode = parsed.settings.mode; }
         if (parsed.settings.bet && BET_RATES[parsed.settings.bet]) { state.settings.bet = parsed.settings.bet; }
         if (parsed.settings.botCount === 1 || parsed.settings.botCount === 2 || parsed.settings.botCount === 3) {
           state.settings.botCount = parsed.settings.botCount;
+        }
+        if (typeof parsed.settings.koStake === 'number' && parsed.settings.koStake >= KO_MIN_STAKE) {
+          state.settings.koStake = Math.floor(parsed.settings.koStake);
+        }
+        if (typeof parsed.settings.seniorMode === 'boolean') {
+          state.settings.seniorMode = parsed.settings.seniorMode;
         }
       }
       if (parsed.botsMeta && parsed.botsMeta.length > 0) {
@@ -335,23 +396,41 @@
 
   function saveData() {
     try {
+      var sw = (state.ko && state.ko.active && state.ko.savedWallet) ? state.ko.savedWallet : null;
+      var botsSource = sw ? sw.bots : state.bots;
       var botsMeta = [];
       var bi;
-      for (bi = 0; bi < state.bots.length; bi++) {
-        botsMeta.push({ name: state.bots[bi].name, score: state.bots[bi].score });
+      for (bi = 0; bi < botsSource.length; bi++) {
+        botsMeta.push({ name: botsSource[bi].name, score: botsSource[bi].score });
       }
+      var savePlayerScore = sw ? sw.playerScore : state.playerScore;
+      var savePlayerDebt = sw ? sw.playerDebt : state.playerDebt;
+      var saveBotScore = sw ? sw.botScore : state.botScore;
+      var saveRoundNum = sw ? sw.roundNum : state.roundNum;
+      var saveNextStarter = sw ? sw.nextStarter : state.nextStarter;
+      var saveSettings = {
+        sound: state.settings.sound,
+        deck: state.settings.deck,
+        back: state.settings.back,
+        mode: state.settings.mode,
+        bet: sw ? sw.bet : state.settings.bet,
+        botCount: sw ? sw.botCount : state.settings.botCount,
+        koStake: state.settings.koStake,
+        seniorMode: !!state.settings.seniorMode
+      };
       var payload = {
         hasSave: state.hasSave,
         startingMoney: state.startingMoney,
-        playerScore: state.playerScore,
-        playerDebt: state.playerDebt,
-        botScore: state.botScore,
+        playerScore: savePlayerScore,
+        playerDebt: savePlayerDebt,
+        botScore: saveBotScore,
         botsMeta: botsMeta,
         totalWins: state.totalWins,
-        bestNetWorth: Math.max(state.bestNetWorth, state.playerScore - state.playerDebt),
-        roundNum: state.roundNum,
-        nextStarter: state.nextStarter,
-        settings: state.settings
+        trophies: state.trophies,
+        bestNetWorth: Math.max(state.bestNetWorth, savePlayerScore - savePlayerDebt),
+        roundNum: saveRoundNum,
+        nextStarter: saveNextStarter,
+        settings: saveSettings
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch (e) {
@@ -802,7 +881,7 @@
           }
         }
       }
-      var isNormalMode = (state.settings.mode === 'normal');
+      var isNormalMode = (state.settings.mode === 'normal' || state.settings.mode === 'knockout');
       var earlyDeck = (state.deck.length >= 12);
       if (courtReady >= 5) { score += isNormalMode ? 260 : 120; }
       else if (courtReady >= 4) { score += isNormalMode ? 100 : 55; }
@@ -818,8 +897,8 @@
   }
 
   function shouldBotPassForJackpot(bot, flipped, winInfo, isDrawer) {
-    // Only in Normal Mode: Bots sometimes Pass on ordinary 1x/2x wins to chase 5x Court, 4x Flush, or 2x Thok!
-    if (state.settings.mode !== 'normal') { return null; }
+    // Only in Normal or Knockout Mode: Bots sometimes Pass on ordinary 1x/2x wins to chase 5x Court, 4x Flush, or 2x Thok!
+    if (state.settings.mode !== 'normal' && state.settings.mode !== 'knockout') { return null; }
     if (!bot || !winInfo || winInfo.isCourtWin || winInfo.isFlush) { return null; }
 
     var bc = getBotCount();
@@ -945,12 +1024,17 @@
     return (scoreFiveCardHand(next5) >= currentScore + 75);
   }
 
-  /* ---------------- MULTI-BOT ROSTER HELPERS (1-3 BOTS + RANDOM NAME & 70-100% BANKROLL) ---------------- */
+  /* ---------------- MULTI-BOT ROSTER HELPERS (36 THAI CHARACTERS + RANDOM 100-500 BANKROLL) ---------------- */
   var BOT_NAME_POOL = [
     'บอทคุณยาย', 'บอทคุณตา', 'บอทป้าแจ่ม', 'บอทลุงสมชาย',
     'บอทป้าศรี', 'บอทลุงเปี๊ยก', 'บอทอาแปะ', 'บอทเจ๊หมวย',
     'บอทน้าต้อย', 'บอทป้าแมว', 'บอทลุงดำ', 'บอทยายสำรวย',
-    'บอทตาชม', 'บอทพี่อ้วน', 'บอทน้าแดง', 'บอทอาซิ้ม'
+    'บอทตาชม', 'บอทพี่อ้วน', 'บอทน้าแดง', 'บอทอาซิ้ม',
+    'บอทเจ๊ง้อ', 'บอทลุงตุ๋ย', 'บอทป้าติ๋ม', 'บอทเฮียฮ้อ',
+    'บอทอาม่า', 'บอทลุงช้าง', 'บอทป้าอ้อย', 'บอทพี่กบ',
+    'บอทน้าหมู', 'บอทยายละมัย', 'บอทตาอิน', 'บอทเจ๊หงส์',
+    'บอทลุงหนวด', 'บอทป้าเพ็ญ', 'บอทเฮียตี๋', 'บอทพี่บอย',
+    'บอทลุงเสือ', 'บอทน้าเล็ก', 'บอทเจ๊แต๋ว', 'บอทลุงหมึก'
   ];
 
   function getBotCount() {
@@ -1159,7 +1243,8 @@
 
   function flyCard(card, fromRect, toRect, opts, onDone) {
     var options = opts || {};
-    var duration = options.duration || 360;
+    var baseDuration = options.duration || 360;
+    var duration = state.settings.seniorMode ? Math.round(baseDuration * 1.18) : baseDuration;
     var flipToFace = !!options.flipToFace;
     var faceDown = !!options.faceDown;
     var fadeOut = !!options.fadeOut;
@@ -1482,6 +1567,7 @@
     state.botScore = cash;
     ensureBotsArray(true);
     state.totalWins = 0;
+    state.trophies = 0;
     state.bestNetWorth = cash;
     state.roundNum = 1;
     state.nextStarter = 'player';
@@ -1503,7 +1589,23 @@
     }
   }
 
+  function syncSeniorModeUI() {
+    var on = !!state.settings.seniorMode;
+    document.body.className = 'deck-' + state.settings.deck + ' back-' + state.settings.back + (on ? ' senior-mode' : '');
+    if (dom.btnTitleSenior) {
+      dom.btnTitleSenior.className = 'hud-btn title-senior-btn' + (on ? ' senior-on' : '');
+      if (dom.titleSeniorStatus) {
+        dom.titleSeniorStatus.textContent = on ? 'เปิดอยู่' : 'ปิด';
+      }
+    }
+    if (dom.btnLobbySenior) {
+      dom.btnLobbySenior.className = 'hud-btn lobby-back-btn senior-toggle-btn' + (on ? ' senior-on' : '');
+      dom.btnLobbySenior.textContent = on ? '\uD83D\uDC53 ผู้สูงวัย: เปิด' : '\uD83D\uDC53 ผู้สูงวัย';
+    }
+  }
+
   function syncTitleUI() {
+    syncSeniorModeUI();
     syncBankrollCardsUI();
     if (state.hasSave) {
       dom.titleContinuePanel.className = 'title-panel';
@@ -1520,19 +1622,211 @@
       }
       dom.titleWinsVal.textContent = state.totalWins + ' ตา';
       dom.titleBestVal.textContent = state.bestNetWorth + ' ฿';
+      if (dom.titleTrophyWrap && dom.titleTrophyVal) {
+        if (state.trophies > 0) {
+          dom.titleTrophyWrap.className = 'save-stat';
+          dom.titleTrophyVal.textContent = '\uD83C\uDFC6 ' + state.trophies;
+        } else {
+          dom.titleTrophyWrap.className = 'save-stat hidden';
+        }
+      }
     } else {
       dom.titleContinuePanel.className = 'title-panel hidden';
       dom.titleFirstPanel.className = 'title-panel';
     }
   }
 
+  function exitKnockoutMode(silent) {
+    if (!state.ko || !state.ko.active) { return; }
+    var sw = state.ko.savedWallet;
+    if (sw) {
+      state.playerScore = sw.playerScore;
+      state.playerDebt = sw.playerDebt;
+      state.botScore = sw.botScore;
+      state.roundNum = sw.roundNum;
+      state.nextStarter = sw.nextStarter;
+      state.settings.botCount = sw.botCount;
+      state.settings.bet = sw.bet;
+      state.bots = [];
+      var i;
+      for (i = 0; i < sw.bots.length; i++) {
+        state.bots.push({
+          index: i,
+          name: sw.bots[i].name,
+          score: sw.bots[i].score,
+          hand: [],
+          discard: [],
+          speech: ''
+        });
+      }
+    }
+    state.ko.active = false;
+    state.ko.savedWallet = null;
+    state.ko.finished = false;
+    state.ko.eliminated = [];
+    state.ko.playerPlace = 0;
+    ensureBotsArray(false);
+    if (!silent) {
+      saveData();
+    }
+  }
+
+  function getParsedKoStake() {
+    var raw = dom.koStakeInput ? dom.koStakeInput.value : String(state.settings.koStake || 100);
+    var n = parseInt(String(raw).replace(/[^0-9]/g, ''), 10);
+    if (isNaN(n) || n < 0) { return 0; }
+    return n;
+  }
+
+  function syncKoStakeControls(updateInputValue) {
+    var cash = state.playerScore;
+    if (updateInputValue && dom.koStakeInput) {
+      var defStake = state.settings.koStake || 100;
+      if (cash > 0 && defStake > cash) { defStake = cash; }
+      if (defStake < KO_MIN_STAKE) { defStake = Math.min(cash, 100); }
+      dom.koStakeInput.value = cash > 0 ? String(defStake) : '0';
+      dom.koStakeInput.max = String(Math.max(0, cash));
+    }
+
+    var stake = getParsedKoStake();
+    var valid = (cash >= KO_MIN_STAKE && stake >= KO_MIN_STAKE && stake <= cash);
+    var prize = valid ? (stake * KO_MULTIPLIER) : 0;
+
+    if (dom.koLobbyPrize) {
+      dom.koLobbyPrize.textContent = valid
+        ? ('ชนะรับ 3 เท่าของเงินเดิมพัน (+' + prize + ' ฿)')
+        : 'ชนะรับ 3 เท่าของเงินเดิมพัน';
+    }
+    if (dom.koLobbyNote) {
+      if (cash <= 0) {
+        dom.koLobbyNote.className = 'ko-info-note is-warn';
+        dom.koLobbyNote.textContent = '\u26A0\uFE0F ไม่มีเงิน (0 ฿) — ไปเล่นโหมดปกติเก็บเงินก่อนนะ!';
+      } else if (stake < KO_MIN_STAKE) {
+        dom.koLobbyNote.className = 'ko-info-note is-warn';
+        dom.koLobbyNote.textContent = '\u26A0\uFE0F กรุณากรอกเงินเดิมพันตั้งแต่ 1 ถึง ' + cash + ' ฿';
+      } else if (stake > cash) {
+        dom.koLobbyNote.className = 'ko-info-note is-warn';
+        dom.koLobbyNote.textContent = '\u26A0\uFE0F เงินไม่พอ! คุณมีอยู่ ' + cash + ' ฿ (ขาดอีก ' + (stake - cash) + ' ฿)';
+      } else {
+        dom.koLobbyNote.className = 'ko-info-note';
+        dom.koLobbyNote.textContent = 'ทุนโต๊ะคนละ 500 ฿ \u2022 ที่ 1 รับ 3× \uD83C\uDFC6 \u2022 ที่ 2 คืนทุน 1× \uD83E\uDD48 (ห้ามกู้หนี้)';
+      }
+    }
+    if (dom.btnToRules && state.settings.mode === 'knockout') {
+      if (valid) {
+        dom.btnToRules.disabled = false;
+        dom.btnToRules.textContent = '\uD83D\uDD25 เดิมพัน ' + stake + ' ฿ (ชิง 3× = +' + prize + ' ฿)! \u2192';
+        dom.btnToRules.className = 'btn btn-ko-fire btn-xl btn-studio-next pulse-btn';
+      } else {
+        dom.btnToRules.disabled = true;
+        dom.btnToRules.textContent = (cash <= 0)
+          ? 'ไม่มีเงินเข้าโต๊ะเดือด (0 ฿)'
+          : ((stake > cash) ? ('เงินไม่พอ (มี ' + cash + ' ฿)') : 'กรอกเงินเดิมพันก่อนเข้าโต๊ะ');
+        dom.btnToRules.className = 'btn btn-secondary btn-xl btn-studio-next btn-ko-locked';
+      }
+    }
+  }
+
+  function startKnockoutMatch(overrideStake) {
+    unlockAudio();
+    var availableCash = (state.ko && state.ko.active && state.ko.savedWallet)
+      ? state.ko.savedWallet.playerScore
+      : state.playerScore;
+
+    var stake = (typeof overrideStake === 'number') ? Math.floor(overrideStake) : getParsedKoStake();
+    if (availableCash < KO_MIN_STAKE) {
+      sfxInvalid();
+      showDragToast('ไม่มีเงินเข้าโต๊ะเดือด (0 ฿) — ไปเล่นโหมดปกติเก็บเงินก่อนนะ!', 'error');
+      return;
+    }
+    if (stake < KO_MIN_STAKE || stake > availableCash) {
+      sfxInvalid();
+      showDragToast('กรุณาลงเดิมพันระหว่าง 1 – ' + availableCash + ' ฿ ครับ!', 'error');
+      return;
+    }
+
+    sfxSelect();
+    if (state.ko && state.ko.active) {
+      exitKnockoutMode(true);
+    }
+
+    state.settings.koStake = stake;
+    var buyIn = stake;
+    var prizePool = stake * KO_MULTIPLIER;
+    state.playerScore -= buyIn;
+
+    var savedBots = [];
+    var i;
+    for (i = 0; i < state.bots.length; i++) {
+      savedBots.push({ name: state.bots[i].name, score: state.bots[i].score });
+    }
+    state.ko.savedWallet = {
+      playerScore: state.playerScore,
+      playerDebt: state.playerDebt,
+      botScore: state.botScore,
+      bots: savedBots,
+      roundNum: state.roundNum,
+      nextStarter: state.nextStarter,
+      botCount: state.settings.botCount,
+      bet: state.settings.bet
+    };
+
+    state.ko.active = true;
+    state.ko.buyIn = buyIn;
+    state.ko.prizePool = prizePool;
+    state.ko.roundNum = 1;
+    state.ko.levelIdx = 0;
+    state.ko.eliminated = [];
+    state.ko.finished = false;
+    state.ko.playerPlace = 0;
+
+    // Setup fresh 4-player Knockout table (all 4 start equal at 300 Baht, no debt!)
+    state.playerScore = KO_START_CHIPS;
+    state.playerDebt = 0;
+    state.roundNum = 1;
+    state.nextStarter = 'player';
+    state.settings.botCount = 3;
+
+    var usedNames = {};
+    state.bots = [];
+    for (i = 0; i < 3; i++) {
+      var bn = pickFreshBotName(usedNames);
+      usedNames[bn] = true;
+      state.bots.push({
+        index: i,
+        name: bn,
+        score: KO_START_CHIPS,
+        hand: [],
+        discard: [],
+        speech: ''
+      });
+    }
+    state.botScore = state.bots[0].score;
+    state.botHand = state.bots[0].hand;
+    state.botDiscard = state.bots[2].discard;
+
+    saveData();
+
+    state.screen = 'game';
+    dom.titleScreen.className = 'hidden';
+    dom.lobbyScreen.className = 'hidden';
+    dom.rulesScreen.className = 'hidden';
+    dom.gameScreen.className = '';
+    startNewRound(false);
+
+    showDragToast('\uD83D\uDD25 โต๊ะเดือดคัดออก! เดิมพัน ' + buyIn + ' ฿ • ที่ 1 รับ 3× (+' + prizePool + ' ฿) • ที่ 2 คืนทุน!', 'ok');
+  }
+
   function showTitleScreen() {
     clearAllTimers();
+    exitKnockoutMode(false);
     state.screen = 'title';
     dom.newgameOverlay.className = 'overlay hidden';
     dom.resultOverlay.className = 'overlay hidden';
     dom.borrowOverlay.className = 'overlay hidden';
+    dom.rulesScreen.className = 'hidden';
     dom.rulesOverlay.className = 'overlay hidden';
+    if (dom.koExitOverlay) { dom.koExitOverlay.className = 'overlay hidden'; }
     dom.lobbyScreen.className = 'hidden';
     dom.rulesScreen.className = 'hidden';
     dom.gameScreen.className = 'hidden';
@@ -1542,25 +1836,41 @@
 
   /* ---------------- LOBBY & NAVIGATION FLOW ---------------- */
   function syncLobbyUI() {
+    var isKoActive = !!(state.ko && state.ko.active);
     var rate = getBetRate();
-    var net = getNetWorth();
-    if (net > state.bestNetWorth) {
+    var walletCash = (isKoActive && state.ko.savedWallet) ? state.ko.savedWallet.playerScore : state.playerScore;
+    var walletDebt = (isKoActive && state.ko.savedWallet) ? state.ko.savedWallet.playerDebt : state.playerDebt;
+    var net = walletCash - walletDebt;
+    if (!isKoActive && net > state.bestNetWorth) {
       state.bestNetWorth = net;
     }
     var iconSrc = getWealthIcon(net);
-    document.body.className = 'deck-' + state.settings.deck + ' back-' + state.settings.back;
+    syncSeniorModeUI();
     dom.btnSound.textContent = state.settings.sound ? 'เสียง' : 'ปิดเสียง';
     if (dom.lobbyWealthIcon) { dom.lobbyWealthIcon.src = iconSrc; }
 
-    dom.lobbyCashVal.textContent = state.playerScore + ' ฿';
-    if (state.playerDebt > 0) {
-      dom.lobbyDebtPill.textContent = 'หนี้ ' + state.playerDebt + '฿';
+    dom.lobbyCashVal.textContent = walletCash + ' ฿';
+    if (walletDebt > 0) {
+      dom.lobbyDebtPill.textContent = 'หนี้ ' + walletDebt + '฿';
       dom.lobbyDebtPill.className = 'wallet-debt-pill';
     } else {
       dom.lobbyDebtPill.className = 'wallet-debt-pill hidden';
     }
     dom.lobbyWinsVal.textContent = state.totalWins + ' ตา';
     dom.lobbyBestVal.textContent = state.bestNetWorth + ' ฿';
+    if (dom.lobbyTrophyWrap && dom.lobbyTrophyVal && dom.lobbyTrophySep) {
+      if (state.trophies > 0) {
+        dom.lobbyTrophySep.className = 'wallet-divider';
+        dom.lobbyTrophyWrap.className = 'wallet-stat';
+        dom.lobbyTrophyVal.textContent = '\uD83C\uDFC6 ' + state.trophies;
+      } else {
+        dom.lobbyTrophySep.className = 'wallet-divider hidden';
+        dom.lobbyTrophyWrap.className = 'wallet-stat hidden';
+      }
+    }
+    if (dom.lobbyKoTrophyPill) {
+      dom.lobbyKoTrophyPill.textContent = '\uD83C\uDFC6 ' + state.trophies;
+    }
 
     // Lobby 3 deck cards
     var deckCards = document.querySelectorAll('#lobby-deck-choices .deck-card');
@@ -1583,13 +1893,36 @@
       }
     }
 
-    // Lobby 2 mode cards (easy / normal)
+    // Lobby mode cards (easy / normal / knockout)
+    var isKoMode = (state.settings.mode === 'knockout');
     var modeCards = document.querySelectorAll('#lobby-mode-choices .mode-card');
     for (i = 0; i < modeCards.length; i++) {
       if (modeCards[i].getAttribute('data-mode') === state.settings.mode) {
         modeCards[i].className = 'mode-card active';
       } else {
         modeCards[i].className = 'mode-card';
+      }
+    }
+    if (dom.modeCardKnockout) {
+      dom.modeCardKnockout.className = 'mode-card mode-card-knockout' + (isKoMode ? ' active' : '');
+    }
+    if (dom.lobbyBotcountBlock && dom.lobbyBetBlock && dom.lobbyKoInfo) {
+      if (isKoMode) {
+        dom.lobbyBotcountBlock.className = 'studio-setting-block hidden';
+        dom.lobbyBetBlock.className = 'studio-setting-block hidden';
+        dom.lobbyKoInfo.className = 'ko-lobby-info';
+        if (!isKoActive) {
+          syncKoStakeControls(true);
+        }
+      } else {
+        dom.lobbyBotcountBlock.className = 'studio-setting-block';
+        dom.lobbyBetBlock.className = 'studio-setting-block';
+        dom.lobbyKoInfo.className = 'ko-lobby-info hidden';
+        if (dom.btnToRules) {
+          dom.btnToRules.disabled = false;
+          dom.btnToRules.textContent = 'เริ่มเล่น! \u2192';
+          dom.btnToRules.className = 'btn btn-gold btn-xl btn-studio-next pulse-btn';
+        }
       }
     }
 
@@ -1624,7 +1957,7 @@
     if (dom.lobbyPreviewTitle) { dom.lobbyPreviewTitle.textContent = deckLabel; }
     if (dom.lobbyPreviewDesc) { dom.lobbyPreviewDesc.textContent = deckDesc; }
 
-    var modeLabel = (state.settings.mode === 'easy') ? 'โหมดง่าย' : 'โหมดปกติ';
+    var modeLabel = (state.settings.mode === 'easy') ? 'โหมดง่าย' : ((state.settings.mode === 'knockout') ? 'โหมดโต๊ะเดือดคัดออก' : 'โหมดปกติ');
     var botLabel = curBotCount + ' บอท';
     dom.rulesSelectionSummary.textContent = deckLabel + ' \u2022 ' + botLabel + ' \u2022 ' + modeLabel + ' \u2022 ' + rate.label;
 
@@ -1711,11 +2044,14 @@
 
   function showLobby() {
     clearAllTimers();
+    exitKnockoutMode(false);
     state.screen = 'lobby';
     dom.newgameOverlay.className = 'overlay hidden';
     dom.resultOverlay.className = 'overlay hidden';
     dom.borrowOverlay.className = 'overlay hidden';
+    dom.rulesScreen.className = 'hidden';
     dom.rulesOverlay.className = 'overlay hidden';
+    if (dom.koExitOverlay) { dom.koExitOverlay.className = 'overlay hidden'; }
     dom.titleScreen.className = 'hidden';
     dom.rulesScreen.className = 'hidden';
     dom.gameScreen.className = 'hidden';
@@ -1723,22 +2059,42 @@
     syncLobbyUI();
   }
 
-  function showRulesScreen() {
+  var rulesReturnScreen = 'lobby';
+
+  function showRulesScreen(fromScreen) {
     unlockAudio();
     sfxSelect();
-    state.screen = 'rules';
+    rulesReturnScreen = (fromScreen === 'game') ? 'game' : 'lobby';
     syncLobbyUI();
     populateRulesVisuals();
     showRulesPage(1);
-    dom.titleScreen.className = 'hidden';
-    dom.lobbyScreen.className = 'hidden';
-    dom.gameScreen.className = 'hidden';
-    dom.rulesScreen.className = '';
+    if (dom.btnRulesBack) {
+      dom.btnRulesBack.textContent = (rulesReturnScreen === 'game') ? '\u2190 กลับไปเล่นต่อ' : '\u2190 กลับ';
+    }
+    if (dom.btnStartGame) {
+      var koInvalid = (state.settings.mode === 'knockout' && (state.playerScore < KO_MIN_STAKE || getParsedKoStake() < KO_MIN_STAKE || getParsedKoStake() > state.playerScore));
+      if (rulesReturnScreen === 'game' || koInvalid) {
+        dom.btnStartGame.className = 'btn btn-gold btn-large pulse-btn hidden';
+      } else {
+        dom.btnStartGame.className = 'btn btn-gold btn-large pulse-btn';
+      }
+    }
+    // Render as full-stage overlay so active game table underneath stays intact (never breaks getStageRect)
+    dom.rulesScreen.className = 'rules-as-overlay';
+  }
+
+  function closeRulesScreen() {
+    dom.rulesScreen.className = 'hidden';
   }
 
   function enterGameFromRules() {
     unlockAudio();
     sfxSelect();
+    if (state.settings.mode === 'knockout') {
+      closeRulesScreen();
+      startKnockoutMatch();
+      return;
+    }
     state.screen = 'game';
     dom.titleScreen.className = 'hidden';
     dom.lobbyScreen.className = 'hidden';
@@ -2003,6 +2359,19 @@
     dom.hudJoker.textContent = state.jokerRank !== null ? RANK_LABELS[state.jokerRank] : '-';
     dom.hudDead.textContent = state.deadRank !== null ? RANK_LABELS[state.deadRank] : 'ไม่มี';
     dom.hudDeck.textContent = String(state.deck.length);
+
+    if (dom.koHudPill) {
+      if (state.ko && state.ko.active) {
+        var koLv = KO_LEVELS[state.ko.levelIdx] || KO_LEVELS[0];
+        var isFinal = (bc === 1);
+        dom.koHudPill.className = 'ko-hud-pill' + (isFinal ? ' ko-final' : '');
+        dom.koHudPill.textContent = isFinal
+          ? ('\uD83C\uDFC6 ชิง 1v1 • ' + koLv.name + ' (' + koLv.shortLabel + ') • ชิง ' + state.ko.prizePool + '฿')
+          : ('\uD83D\uDD25 ' + koLv.name + ' (' + koLv.shortLabel + ') • ชิง ' + state.ko.prizePool + '฿');
+      } else {
+        dom.koHudPill.className = 'ko-hud-pill hidden';
+      }
+    }
   }
 
   function renderBotHand(hiddenCount) {
@@ -2071,16 +2440,11 @@
       }
       mid.appendChild(cardsWrap);
 
-      var cnt = document.createElement('span');
-      cnt.className = 'solo-bot-hand-count';
-      cnt.textContent = isActive ? 'กำลังเล่น...' : (bot.hand.length + ' ใบ');
-      mid.appendChild(cnt);
-      mainCol.appendChild(mid);
-
       var sp = document.createElement('div');
-      sp.className = 'solo-bot-speech' + (bot.speech ? '' : ' is-idle');
-      sp.textContent = bot.speech || (isActive ? 'กำลังคิด...' : 'รอตาเล่น');
-      mainCol.appendChild(sp);
+      sp.className = 'solo-bot-speech' + (bot.speech ? '' : (isActive ? '' : ' is-idle'));
+      sp.textContent = bot.speech || (isActive ? 'กำลังเล่น...' : 'รอตาเล่น');
+      mid.appendChild(sp);
+      mainCol.appendChild(mid);
 
       panel.appendChild(mainCol);
 
@@ -3133,58 +3497,134 @@
   /* ---------------- ROUND LIFECYCLE + STAGGERED DEAL ANIMATION ---------------- */
   function startNewRound(incrementRound) {
     clearAllTimers();
-    var rate = getBetRate();
+    var isKo = !!(state.ko && state.ko.active);
+    var koToasts = [];
 
-    // If Player has 0 Baht cash on table, prompt to borrow +100 Baht first!
-    if (state.playerScore <= 0) {
-      dom.resultOverlay.className = 'overlay hidden';
-      renderHud();
-      dom.borrowOverlay.className = 'overlay';
-      return;
-    }
-
-    // Ensure 1..3 bots exist; if ANY bot ran out of cash (0 ฿), swap in a brand-new bot with a fresh name & random 100-500 Baht bankroll!
-    ensureBotsArray(false);
-    var bc = getBotCount();
-    var botSwapped = false;
-    var swapNotices = [];
-    var activeNames = {};
-    var bIdx;
-    for (bIdx = 0; bIdx < bc; bIdx++) {
-      activeNames[state.bots[bIdx].name] = true;
-    }
-    for (bIdx = 0; bIdx < bc; bIdx++) {
-      state.bots[bIdx].hand = [];
-      state.bots[bIdx].discard = [];
-      state.bots[bIdx].skipThokOnce = false;
-      state.bots[bIdx].speech = '';
-      if (state.bots[bIdx].score <= 0) {
-        var oldName = state.bots[bIdx].name;
-        var newName = pickFreshBotName(activeNames);
-        var newBankroll = randomBotBankroll();
-        activeNames[newName] = true;
-        state.bots[bIdx].name = newName;
-        state.bots[bIdx].score = newBankroll;
-        state.bots[bIdx].speech = 'มานั่งแทน ' + oldName + ' (พกมา ' + newBankroll + ' ฿)';
-        swapNotices.push(oldName + ' หมดตัว! ' + newName + ' นั่งแทน (' + newBankroll + ' ฿)');
-        botSwapped = true;
+    if (isKo) {
+      if (incrementRound) {
+        state.ko.roundNum += 1;
+        state.roundNum = state.ko.roundNum;
+        var nextLvIdx = Math.min(KO_LEVELS.length - 1, Math.floor((state.ko.roundNum - 1) / 3));
+        if (nextLvIdx > state.ko.levelIdx) {
+          state.ko.levelIdx = nextLvIdx;
+          var upLv = KO_LEVELS[nextLvIdx];
+          koToasts.push('\uD83D\uDD25 อัปเรทเดือด! ' + upLv.name + ' (' + upLv.label + ')');
+        }
       }
-    }
-    state.botScore = state.bots[0].score;
 
-    if (incrementRound) {
-      state.roundNum += 1;
-      saveData();
-    } else if (botSwapped) {
-      saveData();
+      // Filter out any eliminated bots (score <= 0) — they stay OUT in Knockout Mode!
+      var prevCount = state.bots.length;
+      var starterBotName = null;
+      if (state.nextStarter !== 'player') {
+        var oldStarterIdx = parseBotKeyIndex(state.nextStarter);
+        if (oldStarterIdx >= 0 && state.bots[oldStarterIdx]) {
+          starterBotName = state.bots[oldStarterIdx].name;
+        }
+      }
+
+      var aliveBots = [];
+      var k;
+      for (k = 0; k < state.bots.length; k++) {
+        if (state.bots[k].score > 0) {
+          state.bots[k].index = aliveBots.length;
+          state.bots[k].hand = [];
+          state.bots[k].discard = [];
+          state.bots[k].skipThokOnce = false;
+          state.bots[k].speech = '';
+          aliveBots.push(state.bots[k]);
+        }
+      }
+
+      if (aliveBots.length === 0 || state.playerScore <= 0) {
+        // Safety guard: should already be finished in endRoundWin
+        showLobby();
+        return;
+      }
+
+      state.bots = aliveBots;
+      state.settings.botCount = aliveBots.length;
+      state.botScore = state.bots[0].score;
+      state.botHand = state.bots[0].hand;
+      state.botDiscard = state.bots[aliveBots.length - 1].discard;
+
+      // Remap nextStarter cleanly after removing eliminated bots
+      if (starterBotName) {
+        var remapped = -1;
+        for (k = 0; k < state.bots.length; k++) {
+          if (state.bots[k].name === starterBotName) {
+            remapped = k;
+            break;
+          }
+        }
+        state.nextStarter = (remapped >= 0) ? ('bot_' + remapped) : 'player';
+      }
+
+      if (aliveBots.length < prevCount) {
+        if (aliveBots.length === 1) {
+          koToasts.push('\uD83C\uDFC6 รอบชิง 1v1 กับ ' + state.bots[0].name + '! การันตีคืนทุนแล้ว — ชนะรับ 3× (+' + state.ko.prizePool + ' ฿)!');
+        } else if (aliveBots.length === 2) {
+          koToasts.push('เหลือ 3 คน! ไพ่ 10 กลับเป็นไพ่ธรรมดา');
+        }
+      }
+
+      var bc = getBotCount();
+      var botSwapped = false;
+      var swapNotices = [];
+    } else {
+      // If Player has 0 Baht cash on table, prompt to borrow +100 Baht first!
+      if (state.playerScore <= 0) {
+        dom.resultOverlay.className = 'overlay hidden';
+        renderHud();
+        dom.borrowOverlay.className = 'overlay';
+        return;
+      }
+
+      // Ensure 1..3 bots exist; if ANY bot ran out of cash (0 ฿), swap in a brand-new bot with a fresh name & random 100-500 Baht bankroll!
+      ensureBotsArray(false);
+      var bc = getBotCount();
+      var botSwapped = false;
+      var swapNotices = [];
+      var activeNames = {};
+      var bIdx;
+      for (bIdx = 0; bIdx < bc; bIdx++) {
+        activeNames[state.bots[bIdx].name] = true;
+      }
+      for (bIdx = 0; bIdx < bc; bIdx++) {
+        state.bots[bIdx].hand = [];
+        state.bots[bIdx].discard = [];
+        state.bots[bIdx].skipThokOnce = false;
+        state.bots[bIdx].speech = '';
+        if (state.bots[bIdx].score <= 0) {
+          var oldName = state.bots[bIdx].name;
+          var newName = pickFreshBotName(activeNames);
+          var newBankroll = randomBotBankroll();
+          activeNames[newName] = true;
+          state.bots[bIdx].name = newName;
+          state.bots[bIdx].score = newBankroll;
+          state.bots[bIdx].speech = 'มานั่งแทน ' + oldName + ' (พกมา ' + newBankroll + ' ฿)';
+          swapNotices.push(oldName + ' หมดตัว! ' + newName + ' นั่งแทน (' + newBankroll + ' ฿)');
+          botSwapped = true;
+        }
+      }
+      state.botScore = state.bots[0].score;
+
+      if (incrementRound) {
+        state.roundNum += 1;
+        saveData();
+      } else if (botSwapped) {
+        saveData();
+      }
     }
 
     dom.resultOverlay.className = 'overlay hidden';
     dom.borrowOverlay.className = 'overlay hidden';
+    dom.rulesScreen.className = 'hidden';
     dom.playerChipDelta.className = 'chip-delta hidden';
     dom.botChipDelta.className = 'chip-delta hidden';
     showBotSpeech(botSwapped ? swapNotices[0] : '');
-    if (botSwapped) {
+    if (koToasts.length > 0) {
+      showDragToast(koToasts.join(' • '), 'ok');
+    } else if (botSwapped) {
       showDragToast(swapNotices.join(' • '), 'ok');
     }
 
@@ -3346,15 +3786,17 @@
       }
       state.botScore = state.bots[0].score;
       var cashAfterDebt = totalWon;
-      if (state.playerDebt > 0 && cashAfterDebt > 0) {
+      if (!state.ko.active && state.playerDebt > 0 && cashAfterDebt > 0) {
         var repaid = Math.min(state.playerDebt, cashAfterDebt);
         state.playerDebt -= repaid;
         cashAfterDebt -= repaid;
         if (state.playerDebt === 0) { debtCleared = true; }
       }
       state.playerScore += cashAfterDebt;
-      var curNet = getNetWorth();
-      if (curNet > state.bestNetWorth) { state.bestNetWorth = curNet; }
+      if (!state.ko.active) {
+        var curNet = getNetWorth();
+        if (curNet > state.bestNetWorth) { state.bestNetWorth = curNet; }
+      }
 
       sfxWin();
       sfxCoinClink();
@@ -3389,6 +3831,22 @@
 
     saveData();
     renderAll();
+
+    // In Knockout Mode, if Opening Tong bonus drained Player to 0 or drained ALL remaining bots to 0, end tournament cleanly!
+    if (state.ko && state.ko.active) {
+      var aliveAfterTong = 0;
+      for (i = 0; i < bc; i++) {
+        if (state.bots[i].score > 0) { aliveAfterTong++; }
+      }
+      if (state.playerScore <= 0 || aliveAfterTong === 0) {
+        schedule(function () {
+          dom.playerChipDelta.className = 'chip-delta hidden';
+          dom.botChipDelta.className = 'chip-delta hidden';
+          finishKnockoutFromTong(tw.key, tw.tong.label);
+        }, 1800);
+        return true;
+      }
+    }
 
     schedule(function () {
       dom.playerChipDelta.className = 'chip-delta hidden';
@@ -4055,9 +4513,10 @@
       renderTableCenter();
 
       // Rule: If the drawn card is a Joker, ONLY the drawer has rights to it (nobody can steal-กิน!)
+      var seniorExtraHold = state.settings.seniorMode ? 550 : 0;
       if (isJoker(flipped)) {
         setStatus(bot.name + ' เปิดได้ไพ่โจ๊ก ' + cardText(flipped) + ' — คนอื่นไม่มีสิทธิ์กินใบนี้!', false);
-        schedule(function () { continueBotAfterDraw(idx); }, bc > 1 ? 1350 : 1600);
+        schedule(function () { continueBotAfterDraw(idx); }, (bc > 1 ? 1350 : 1600) + seniorExtraHold);
         return;
       }
 
@@ -4066,7 +4525,7 @@
       state.drawWinQueue = buildDrawWinCandidates('bot_' + idx, flipped);
       resolveNextDrawWinCandidate('bot_' + idx, flipped, function () {
         // Hold opened card clearly so Player can read it before Bot takes it!
-        schedule(function () { continueBotAfterDraw(idx); }, bc > 1 ? 1350 : 1600);
+        schedule(function () { continueBotAfterDraw(idx); }, (bc > 1 ? 1350 : 1600) + seniorExtraHold);
       });
     });
   }
@@ -4317,13 +4776,14 @@
       var i;
       for (i = 0; i < bc; i++) {
         var chip = document.createElement('div');
-        chip.className = 'result-bot-chip' + (i === winIdx ? ' is-winner' : '');
+        var isOut = !!(state.ko && state.ko.active && state.bots[i].score <= 0);
+        chip.className = 'result-bot-chip' + (i === winIdx ? ' is-winner' : '') + (isOut ? ' is-out' : '');
         var nameEl = document.createElement('span');
         nameEl.className = 'result-bot-chip-name';
         nameEl.textContent = state.bots[i].name;
         var cashEl = document.createElement('span');
         cashEl.className = 'result-bot-chip-cash';
-        cashEl.textContent = state.bots[i].score + ' ฿';
+        cashEl.textContent = isOut ? 'ตกรอบ' : (state.bots[i].score + ' ฿');
         chip.appendChild(nameEl);
         chip.appendChild(cashEl);
         dom.resultMultiBotsSummary.appendChild(chip);
@@ -4332,9 +4792,125 @@
     }
   }
 
+  function creditKnockoutChampionPrize() {
+    state.trophies += 1;
+    var prize = state.ko.prizePool || ((state.ko.buyIn || 100) * KO_MULTIPLIER);
+    var sw = state.ko.savedWallet;
+    if (sw) {
+      var repaid = Math.min(sw.playerDebt || 0, prize);
+      var cashGain = prize - repaid;
+      sw.playerDebt = (sw.playerDebt || 0) - repaid;
+      sw.playerScore = (sw.playerScore || 0) + cashGain;
+      var newNet = sw.playerScore - sw.playerDebt;
+      if (newNet > state.bestNetWorth) {
+        state.bestNetWorth = newNet;
+      }
+    }
+    saveData();
+  }
+
+  function creditKnockoutRunnerUpRefund() {
+    var refund = state.ko.buyIn || 0;
+    var sw = state.ko.savedWallet;
+    if (sw && refund > 0) {
+      sw.playerScore = (sw.playerScore || 0) + refund;
+      var newNet = sw.playerScore - (sw.playerDebt || 0);
+      if (newNet > state.bestNetWorth) {
+        state.bestNetWorth = newNet;
+      }
+    }
+    saveData();
+  }
+
+  function applyKoRematchButton() {
+    var mainCash = (state.ko && state.ko.savedWallet) ? state.ko.savedWallet.playerScore : state.playerScore;
+    var lastStake = (state.ko && state.ko.buyIn) ? state.ko.buyIn : (state.settings.koStake || 100);
+    if (mainCash >= lastStake && lastStake >= KO_MIN_STAKE) {
+      dom.btnNextRound.disabled = false;
+      dom.btnNextRound.textContent = '\uD83D\uDD25 ลุยอีกรอบ (-' + lastStake + ' ฿ ชิง +' + (lastStake * KO_MULTIPLIER) + ' ฿)';
+      dom.btnNextRound.className = 'btn btn-ko-fire btn-large';
+    } else if (mainCash > 0) {
+      dom.btnNextRound.disabled = true;
+      dom.btnNextRound.textContent = 'เงินหลักเหลือ ' + mainCash + ' ฿ (เปลี่ยนยอดที่หน้าตั้งค่า)';
+      dom.btnNextRound.className = 'btn btn-secondary btn-large btn-ko-locked';
+    } else {
+      dom.btnNextRound.disabled = true;
+      dom.btnNextRound.textContent = 'ไม่มีเงินลงรอบใหม่ (0 ฿)';
+      dom.btnNextRound.className = 'btn btn-secondary btn-large btn-ko-locked';
+    }
+  }
+
+  function finishKnockoutFromTong(winnerKey, tongLabel) {
+    clearAllTimers();
+    dom.rulesScreen.className = 'hidden';
+    state.phase = 'ROUND_END';
+    var bc = getBotCount();
+    var aliveBots = 0;
+    var i;
+    for (i = 0; i < bc; i++) {
+      if (state.bots[i].score > 0) { aliveBots++; }
+    }
+    state.ko.finished = true;
+    dom.resultWinnerLabel.textContent = 'ไพ่ในมือคุณ';
+    dom.resultOtherLabel.textContent = 'ไพ่ในมือ ' + state.bots[0].name;
+    renderResultCards(dom.resultWinnerCards, state.playerHand, null);
+    renderResultCards(dom.resultOtherCards, state.bots[0].hand, null);
+    if (dom.resultPlayerIcon) { dom.resultPlayerIcon.src = getWealthIcon(state.playerScore); }
+    dom.resultPlayerScore.textContent = state.playerScore + ' ฿';
+    renderMultiBotsResultSummary(winnerKey);
+    dom.resultDebtNote.className = 'result-debt-note hidden';
+    dom.resultBotNote.className = 'result-bot-note hidden';
+    dom.btnBorrowInResult.className = 'btn btn-emerald hidden';
+
+    if (state.playerScore <= 0) {
+      var place = aliveBots + 1;
+      state.ko.playerPlace = place;
+      if (place === 2) {
+        creditKnockoutRunnerUpRefund();
+        sfxSelect();
+        dom.resultBadge.className = 'result-badge';
+        dom.resultBadge.textContent = '\uD83E\uDD48 รองแชมป์! คืนทุน +' + state.ko.buyIn + ' ฿';
+        dom.resultTitle.textContent = 'รองแชมป์โต๊ะเดือด (อันดับ 2 / 4)';
+        dom.resultDesc.textContent = 'พ่ายจากโบนัส' + tongLabel + ' ในรอบชิง 1v1 แต่ได้เงินเดิมพันคืนครบ!';
+        if (dom.koResultBanner) {
+          dom.koResultBanner.className = 'ko-result-banner is-runnerup';
+          dom.koResultBanner.textContent = '\uD83E\uDD48 รองแชมป์ (อันดับ 2 / 4)! คืนเงินเดิมพัน +' + state.ko.buyIn + ' ฿ กลับกระเป๋าหลักแล้ว';
+        }
+      } else {
+        sfxLose();
+        dom.resultBadge.className = 'result-badge badge-lose';
+        dom.resultBadge.textContent = 'ตกรอบจากโบนัส' + tongLabel + '!';
+        dom.resultTitle.textContent = 'จบอันดับที่ ' + place + ' / 4';
+        dom.resultDesc.textContent = 'โบนัสตองตอนแจกทำให้เงินโต๊ะเดือดของคุณหมดพอดี';
+        if (dom.koResultBanner) {
+          dom.koResultBanner.className = 'ko-result-banner is-eliminated';
+          dom.koResultBanner.textContent = '\uD83D\uDC80 คุณหมดตัว ตกรอบโต๊ะเดือดคัดออก! (อันดับ ' + place + ' / 4)';
+        }
+      }
+    } else {
+      state.ko.playerPlace = 1;
+      creditKnockoutChampionPrize();
+      sfxWin();
+      dom.resultBadge.className = 'result-badge';
+      dom.resultBadge.textContent = '\uD83C\uDFC6 แชมป์โต๊ะเดือดคัดออก! (+' + state.ko.prizePool + ' ฿)';
+      dom.resultTitle.textContent = 'คุณคว้าแชมป์ด้วยโบนัส' + tongLabel + '!';
+      dom.resultDesc.textContent = 'บอทหมดตัวตกรอบทั้งหมด!';
+      if (dom.koResultBanner) {
+        dom.koResultBanner.className = 'ko-result-banner is-champion';
+        dom.koResultBanner.textContent = '\uD83C\uDFC6 ยินดีด้วย! รับเงินรางวัล +' + state.ko.prizePool + ' ฿ เข้ากระเป๋าหลัก (สะสม ' + state.trophies + ' ถ้วย)';
+      }
+    }
+    applyKoRematchButton();
+    dom.btnResultLobby.textContent = 'กลับหน้าตั้งค่า';
+    renderAll();
+    dom.resultOverlay.className = 'overlay';
+  }
+
   function endRoundWin(winner, winType, winInfo, descText, feederKey) {
     clearAllTimers();
-    ensureBotsArray(false);
+    dom.rulesScreen.className = 'hidden';
+    var isKo = !!(state.ko && state.ko.active);
+    if (!isKo) { ensureBotsArray(false); }
     state.phase = 'ROUND_END';
     var rate = getBetRate();
     var bc = getBotCount();
@@ -4354,35 +4930,43 @@
       var totalWon = 0;
       if (isAllPayWin) {
         for (i = 0; i < bc; i++) {
-          state.bots[i].score = Math.max(0, state.bots[i].score - baseBaht);
-          totalWon += baseBaht;
+          var bPayAll = isKo ? Math.min(state.bots[i].score, baseBaht) : baseBaht;
+          state.bots[i].score = Math.max(0, state.bots[i].score - bPayAll);
+          totalWon += bPayAll;
         }
       } else {
         var fIdx = parseBotKeyIndex(feederKey);
         if (fIdx < 0 || fIdx >= bc) { fIdx = 0; }
-        state.bots[fIdx].score = Math.max(0, state.bots[fIdx].score - baseBaht);
-        totalWon = baseBaht;
+        var bPayOne = isKo ? Math.min(state.bots[fIdx].score, baseBaht) : baseBaht;
+        state.bots[fIdx].score = Math.max(0, state.bots[fIdx].score - bPayOne);
+        totalWon = bPayOne;
       }
       state.botScore = state.bots[0].score;
       paidAnimAmount = totalWon;
       playerCashMoved = totalWon;
 
-      // Auto-repay outstanding loan debt first from winnings!
-      var repaid = Math.min(state.playerDebt, totalWon);
-      var cashGain = totalWon - repaid;
-      state.playerDebt -= repaid;
-      state.playerScore += cashGain;
+      var repaid = 0;
+      var cashGain = totalWon;
+      if (!isKo) {
+        // Auto-repay outstanding loan debt first from winnings!
+        repaid = Math.min(state.playerDebt, totalWon);
+        cashGain = totalWon - repaid;
+        state.playerDebt -= repaid;
+        state.playerScore += cashGain;
 
-      var curNet = getNetWorth();
-      if (curNet > state.bestNetWorth) {
-        state.bestNetWorth = curNet;
-      }
+        var curNet = getNetWorth();
+        if (curNet > state.bestNetWorth) {
+          state.bestNetWorth = curNet;
+        }
 
-      if (repaid > 0 && state.playerDebt === 0) {
-        debtCleared = true;
-        debtNoteText = 'ปลดหนี้สำเร็จ! หักคืนหนี้ -' + repaid + ' ฿' + (cashGain > 0 ? (' (เข้ากระเป๋า +' + cashGain + ' ฿)') : '');
-      } else if (repaid > 0) {
-        debtNoteText = 'หักใช้หนี้อัตโนมัติ -' + repaid + ' ฿ (เหลือหนี้ ' + state.playerDebt + ' ฿)';
+        if (repaid > 0 && state.playerDebt === 0) {
+          debtCleared = true;
+          debtNoteText = 'ปลดหนี้สำเร็จ! หักคืนหนี้ -' + repaid + ' ฿' + (cashGain > 0 ? (' (เข้ากระเป๋า +' + cashGain + ' ฿)') : '');
+        } else if (repaid > 0) {
+          debtNoteText = 'หักใช้หนี้อัตโนมัติ -' + repaid + ' ฿ (เหลือหนี้ ' + state.playerDebt + ' ฿)';
+        }
+      } else {
+        state.playerScore += totalWon;
       }
 
       var playerDeltaText = (repaid > 0)
@@ -4408,22 +4992,24 @@
 
       if (isAllPayWin) {
         playerOwes = baseBaht;
-        botTotalWon += baseBaht;
+        botTotalWon += isKo ? Math.min(state.playerScore, baseBaht) : baseBaht;
         for (i = 0; i < bc; i++) {
           if (i !== wIdx) {
-            state.bots[i].score = Math.max(0, state.bots[i].score - baseBaht);
-            botTotalWon += baseBaht;
+            var obPayAll = isKo ? Math.min(state.bots[i].score, baseBaht) : baseBaht;
+            state.bots[i].score = Math.max(0, state.bots[i].score - obPayAll);
+            botTotalWon += obPayAll;
           }
         }
       } else {
         var fBotIdx = parseBotKeyIndex(feederKey);
         if (feederKey === 'player' || fBotIdx === -1) {
           playerOwes = baseBaht;
-          botTotalWon = baseBaht;
+          botTotalWon = isKo ? Math.min(state.playerScore, baseBaht) : baseBaht;
         } else {
           // Bot stole Kin from another Bot -> Player pays 0!
-          state.bots[fBotIdx].score = Math.max(0, state.bots[fBotIdx].score - baseBaht);
-          botTotalWon = baseBaht;
+          var obPayOne = isKo ? Math.min(state.bots[fBotIdx].score, baseBaht) : baseBaht;
+          state.bots[fBotIdx].score = Math.max(0, state.bots[fBotIdx].score - obPayOne);
+          botTotalWon = obPayOne;
         }
       }
 
@@ -4431,19 +5017,21 @@
         var paidFromCash = Math.min(state.playerScore, playerOwes);
         var shortfall = playerOwes - paidFromCash;
         state.playerScore -= paidFromCash;
-        state.playerDebt += shortfall;
-        paidAnimAmount = Math.max(1, paidFromCash);
-        playerCashMoved = -playerOwes;
-        if (shortfall > 0) {
-          debtNoteText = 'เงินไม่พอจ่าย ทบเข้าหนี้ +' + shortfall + ' ฿ (รวมหนี้ ' + state.playerDebt + ' ฿)';
-        } else if (state.playerDebt > 0) {
-          debtNoteText = 'ติดหนี้อยู่ ' + state.playerDebt + ' ฿ (สุทธิ ' + getNetWorth() + ' ฿)';
+        if (!isKo) {
+          state.playerDebt += shortfall;
+          if (shortfall > 0) {
+            debtNoteText = 'เงินไม่พอจ่าย ทบเข้าหนี้ +' + shortfall + ' ฿ (รวมหนี้ ' + state.playerDebt + ' ฿)';
+          } else if (state.playerDebt > 0) {
+            debtNoteText = 'ติดหนี้อยู่ ' + state.playerDebt + ' ฿ (สุทธิ ' + getNetWorth() + ' ฿)';
+          }
         }
-        showChipDelta(-playerOwes, botTotalWon);
+        paidAnimAmount = Math.max(1, paidFromCash);
+        playerCashMoved = isKo ? -paidFromCash : -playerOwes;
+        showChipDelta(isKo ? -paidFromCash : -playerOwes, botTotalWon);
       } else {
         paidAnimAmount = 0;
         playerCashMoved = 0;
-        if (state.playerDebt > 0) {
+        if (!isKo && state.playerDebt > 0) {
           debtNoteText = 'ตานี้คุณไม่เสียเงิน (หนี้ค้าง ' + state.playerDebt + ' ฿)';
         }
       }
@@ -4454,7 +5042,8 @@
       sfxLose();
       dom.resultBadge.className = 'result-badge badge-lose';
       var botWinWord = isCourtWin ? 'ไพ่ขอบ 5 เท่า' : (isFlushWin ? 'ดอกล้วน 4 เท่า' : ((winType === 'tong') ? 'ตอง' : ((winType === 'thok') ? 'ถก' : 'กิน')));
-      dom.resultBadge.textContent = winBot.name + ' ' + botWinWord + (playerOwes > 0 ? (' (-' + playerOwes + ' ฿)') : ' (คุณไม่เสียเงิน)');
+      var lostDisplay = isKo ? Math.min(playerOwes, Math.abs(playerCashMoved)) : playerOwes;
+      dom.resultBadge.textContent = winBot.name + ' ' + botWinWord + (playerOwes > 0 ? (' (-' + lostDisplay + ' ฿)') : ' (คุณไม่เสียเงิน)');
       dom.resultTitle.textContent = winBot.name + ' ชนะตานี้ (' + winInfo.label + ')';
       dom.resultWinnerLabel.textContent = ((winType === 'tong') ? 'ไพ่ตองตอนแจกของ ' : 'ไพ่ที่น็อคชนะของ ') + winBot.name + (winType === 'tong' ? ' (5 ใบ)' : ' (6 ใบ)');
       dom.resultOtherLabel.textContent = 'ไพ่ในมือคุณ';
@@ -4463,43 +5052,116 @@
       state.nextStarter = 'bot_' + wIdx;
     }
 
-    // Notify if ANY bot went broke (0 ฿) -> new bot will replace them next round!
+    // Notify if ANY bot went broke (0 ฿)
     var brokeNames = [];
+    var aliveBotsCount = 0;
     for (i = 0; i < bc; i++) {
-      if (state.bots[i].score === 0) { brokeNames.push(state.bots[i].name); }
-    }
-    if (brokeNames.length > 0) {
-      botNoteText = brokeNames.join(', ') + ' หมดตัวลุกหนีแล้ว! ตาหน้าบอทคนใหม่จะมานั่งแทน';
+      if (state.bots[i].score <= 0) {
+        brokeNames.push(state.bots[i].name);
+      } else {
+        aliveBotsCount++;
+      }
     }
 
     var nextStarterName = (state.nextStarter === 'player') ? 'คุณ' : (state.bots[parseBotKeyIndex(state.nextStarter)] ? state.bots[parseBotKeyIndex(state.nextStarter)].name : 'บอท');
     var jokerNote = (state.jokerRank !== null && RANK_LABELS[state.jokerRank]) ? (' • โจ๊กตานี้: ' + RANK_LABELS[state.jokerRank]) : '';
     dom.resultDesc.textContent = descText + jokerNote + ' • ตาหน้า ' + nextStarterName + ' ได้เริ่มก่อน';
-    if (dom.resultPlayerIcon) { dom.resultPlayerIcon.src = getWealthIcon(getNetWorth()); }
+    if (dom.resultPlayerIcon) { dom.resultPlayerIcon.src = getWealthIcon(isKo ? state.playerScore : getNetWorth()); }
     dom.resultPlayerScore.textContent = state.playerScore + ' ฿';
     renderMultiBotsResultSummary(winner);
 
-    if (debtNoteText) {
-      dom.resultDebtNote.textContent = debtNoteText;
-      dom.resultDebtNote.className = 'result-debt-note' + (debtCleared ? ' debt-cleared' : '');
-    } else {
+    if (isKo) {
       dom.resultDebtNote.className = 'result-debt-note hidden';
-    }
-
-    if (botNoteText) {
-      dom.resultBotNote.textContent = botNoteText;
-      dom.resultBotNote.className = 'result-bot-note';
-    } else {
       dom.resultBotNote.className = 'result-bot-note hidden';
-    }
-
-    // If Player hit 0 Baht, show convenient Borrow button right on Result Modal
-    if (state.playerScore <= 0) {
-      dom.btnBorrowInResult.className = 'btn btn-emerald';
-      dom.btnNextRound.className = 'btn btn-gold btn-large hidden';
-    } else {
       dom.btnBorrowInResult.className = 'btn btn-emerald hidden';
-      dom.btnNextRound.className = 'btn btn-gold btn-large';
+      dom.btnResultLobby.textContent = 'กลับหน้าตั้งค่า';
+
+      if (state.playerScore <= 0) {
+        var koPlace = aliveBotsCount + 1;
+        state.ko.finished = true;
+        state.ko.playerPlace = koPlace;
+        dom.resultDesc.textContent = descText + jokerNote;
+        if (koPlace === 2) {
+          creditKnockoutRunnerUpRefund();
+          dom.resultBadge.className = 'result-badge';
+          dom.resultBadge.textContent = '\uD83E\uDD48 รองแชมป์ (อันดับ 2) คืนทุน +' + state.ko.buyIn + ' ฿';
+          if (dom.koResultBanner) {
+            dom.koResultBanner.className = 'ko-result-banner is-runnerup';
+            dom.koResultBanner.textContent = '\uD83E\uDD48 รองแชมป์โต๊ะเดือด (อันดับ 2 / 4)! คืนเงินเดิมพัน +' + state.ko.buyIn + ' ฿ กลับกระเป๋าหลักแล้ว';
+          }
+        } else {
+          if (dom.koResultBanner) {
+            dom.koResultBanner.className = 'ko-result-banner is-eliminated';
+            dom.koResultBanner.textContent = '\uD83D\uDC80 คุณหมดตัว ตกรอบโต๊ะเดือดคัดออก! จบอันดับที่ ' + koPlace + ' / 4';
+          }
+        }
+        applyKoRematchButton();
+      } else if (aliveBotsCount === 0) {
+        state.ko.finished = true;
+        state.ko.playerPlace = 1;
+        creditKnockoutChampionPrize();
+        dom.resultBadge.className = 'result-badge';
+        dom.resultBadge.textContent = '\uD83C\uDFC6 แชมป์โต๊ะเดือดคัดออก! (+' + state.ko.prizePool + ' ฿)';
+        dom.resultTitle.textContent = 'คุณคว้าแชมป์โต๊ะเดือดคัดออก!';
+        dom.resultDesc.textContent = descText + jokerNote;
+        if (dom.koResultBanner) {
+          dom.koResultBanner.className = 'ko-result-banner is-champion';
+          dom.koResultBanner.textContent = '\uD83C\uDFC6 ยินดีด้วย! รับเงินรางวัล +' + state.ko.prizePool + ' ฿ เข้ากระเป๋าหลัก (สะสม ' + state.trophies + ' ถ้วย)';
+        }
+        applyKoRematchButton();
+      } else {
+        var koBannerParts = [];
+        if (brokeNames.length > 0) {
+          koBannerParts.push('\uD83D\uDC80 ' + brokeNames.join(', ') + ' ตกรอบ! (เหลือ ' + (aliveBotsCount + 1) + ' คนในโต๊ะ)');
+        }
+        var nextRoundNum = state.ko.roundNum + 1;
+        var nextLvIdx = Math.min(KO_LEVELS.length - 1, Math.floor((nextRoundNum - 1) / 3));
+        if (nextLvIdx > state.ko.levelIdx) {
+          koBannerParts.push('\uD83D\uDD25 ตาหน้าอัปเรท: ' + KO_LEVELS[nextLvIdx].name + ' (' + KO_LEVELS[nextLvIdx].label + ')');
+        }
+        if (dom.koResultBanner) {
+          if (koBannerParts.length > 0) {
+            dom.koResultBanner.className = 'ko-result-banner';
+            dom.koResultBanner.textContent = koBannerParts.join(' • ');
+          } else {
+            dom.koResultBanner.className = 'ko-result-banner hidden';
+          }
+        }
+        dom.btnNextRound.disabled = false;
+        dom.btnNextRound.textContent = (aliveBotsCount === 1 && brokeNames.length > 0) ? '\uD83C\uDFC6 เข้าสู่รอบชิง 1v1!' : 'เริ่มตาต่อไป';
+        dom.btnNextRound.className = 'btn btn-gold btn-large';
+      }
+    } else {
+      if (dom.koResultBanner) { dom.koResultBanner.className = 'ko-result-banner hidden'; }
+      dom.btnResultLobby.textContent = 'กลับหน้าแรก';
+      dom.btnNextRound.disabled = false;
+      dom.btnNextRound.textContent = 'เริ่มตาต่อไป';
+      if (brokeNames.length > 0) {
+        botNoteText = brokeNames.join(', ') + ' หมดตัวลุกหนีแล้ว! ตาหน้าบอทคนใหม่จะมานั่งแทน';
+      }
+
+      if (debtNoteText) {
+        dom.resultDebtNote.textContent = debtNoteText;
+        dom.resultDebtNote.className = 'result-debt-note' + (debtCleared ? ' debt-cleared' : '');
+      } else {
+        dom.resultDebtNote.className = 'result-debt-note hidden';
+      }
+
+      if (botNoteText) {
+        dom.resultBotNote.textContent = botNoteText;
+        dom.resultBotNote.className = 'result-bot-note';
+      } else {
+        dom.resultBotNote.className = 'result-bot-note hidden';
+      }
+
+      // If Player hit 0 Baht, show convenient Borrow button right on Result Modal
+      if (state.playerScore <= 0) {
+        dom.btnBorrowInResult.className = 'btn btn-emerald';
+        dom.btnNextRound.className = 'btn btn-gold btn-large hidden';
+      } else {
+        dom.btnBorrowInResult.className = 'btn btn-emerald hidden';
+        dom.btnNextRound.className = 'btn btn-gold btn-large';
+      }
     }
 
     saveData();
@@ -4532,7 +5194,9 @@
 
   function endRoundDraw() {
     clearAllTimers();
-    ensureBotsArray(false);
+    dom.rulesScreen.className = 'hidden';
+    var isKo = !!(state.ko && state.ko.active);
+    if (!isKo) { ensureBotsArray(false); }
     state.phase = 'ROUND_END';
     sfxSelect();
 
@@ -4546,13 +5210,29 @@
     dom.resultOtherLabel.textContent = (bc > 1) ? ('ไพ่ในมือ ' + state.bots[0].name) : 'ไพ่ในมือบอท';
     renderResultCards(dom.resultWinnerCards, state.playerHand, null);
     renderResultCards(dom.resultOtherCards, state.bots[0].hand, null);
-    if (dom.resultPlayerIcon) { dom.resultPlayerIcon.src = getWealthIcon(getNetWorth()); }
+    if (dom.resultPlayerIcon) { dom.resultPlayerIcon.src = getWealthIcon(isKo ? state.playerScore : getNetWorth()); }
     dom.resultPlayerScore.textContent = state.playerScore + ' ฿';
     renderMultiBotsResultSummary(null);
     dom.resultBotNote.className = 'result-bot-note hidden';
     dom.btnBorrowInResult.className = 'btn btn-emerald hidden';
+    dom.btnNextRound.disabled = false;
+    dom.btnNextRound.textContent = 'เริ่มตาต่อไป';
     dom.btnNextRound.className = 'btn btn-gold btn-large';
-    if (state.playerDebt > 0) {
+    dom.btnResultLobby.textContent = isKo ? 'กลับหน้าตั้งค่า' : 'กลับหน้าแรก';
+    if (dom.koResultBanner) {
+      if (isKo) {
+        var drawNextLv = Math.min(KO_LEVELS.length - 1, Math.floor(state.ko.roundNum / 3));
+        if (drawNextLv > state.ko.levelIdx) {
+          dom.koResultBanner.className = 'ko-result-banner';
+          dom.koResultBanner.textContent = '\uD83D\uDD25 ตาหน้าอัปเรท: ' + KO_LEVELS[drawNextLv].name + ' (' + KO_LEVELS[drawNextLv].label + ')';
+        } else {
+          dom.koResultBanner.className = 'ko-result-banner hidden';
+        }
+      } else {
+        dom.koResultBanner.className = 'ko-result-banner hidden';
+      }
+    }
+    if (!isKo && state.playerDebt > 0) {
       dom.resultDebtNote.textContent = 'ติดหนี้อยู่ ' + state.playerDebt + ' ฿ (สุทธิ ' + getNetWorth() + ' ฿)';
       dom.resultDebtNote.className = 'result-debt-note';
     } else {
@@ -4776,6 +5456,46 @@
         };
       })(modeCards[i]);
     }
+    if (dom.modeCardKnockout) {
+      dom.modeCardKnockout.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        state.settings.mode = 'knockout';
+        saveData();
+        syncLobbyUI();
+      };
+    }
+    if (dom.koStakeInput) {
+      dom.koStakeInput.oninput = function () {
+        var val = getParsedKoStake();
+        if (val >= KO_MIN_STAKE && val <= state.playerScore) {
+          state.settings.koStake = val;
+        }
+        syncKoStakeControls(false);
+      };
+    }
+    function setQuickKoStake(amount) {
+      unlockAudio();
+      sfxSelect();
+      var clamped = Math.max(0, Math.min(state.playerScore, Math.floor(amount)));
+      if (dom.koStakeInput) {
+        dom.koStakeInput.value = String(clamped);
+      }
+      if (clamped >= KO_MIN_STAKE) {
+        state.settings.koStake = clamped;
+        saveData();
+      }
+      syncKoStakeControls(false);
+    }
+    if (dom.btnKoQ100) {
+      dom.btnKoQ100.onclick = function () { setQuickKoStake(100); };
+    }
+    if (dom.btnKoQHalf) {
+      dom.btnKoQHalf.onclick = function () { setQuickKoStake(Math.max(1, Math.floor(state.playerScore / 2))); };
+    }
+    if (dom.btnKoQAll) {
+      dom.btnKoQAll.onclick = function () { setQuickKoStake(state.playerScore); };
+    }
 
     var betCards = document.querySelectorAll('#lobby-bet-choices .bet-card');
     for (i = 0; i < betCards.length; i++) {
@@ -4810,11 +5530,22 @@
       })(botPills[i]);
     }
 
-    dom.btnToRules.onclick = showRulesScreen;
+    dom.btnToRules.onclick = function () {
+      if (state.settings.mode === 'knockout') {
+        startKnockoutMatch();
+        return;
+      }
+      enterGameFromRules();
+    };
+    if (dom.btnLobbyRules) {
+      dom.btnLobbyRules.onclick = function () {
+        showRulesScreen('lobby');
+      };
+    }
     dom.btnRulesBack.onclick = function () {
       unlockAudio();
       sfxSelect();
-      showLobby();
+      closeRulesScreen();
     };
     if (dom.btnRulesPrev) {
       dom.btnRulesPrev.onclick = function () {
@@ -4895,11 +5626,50 @@
     dom.btnNextRound.onclick = function () {
       unlockAudio();
       sfxSelect();
+      if (state.ko && state.ko.active && state.ko.finished) {
+        startKnockoutMatch(state.ko.buyIn);
+        return;
+      }
       startNewRound(true);
     };
+    function openKoExitConfirm() {
+      if (!dom.koExitOverlay) {
+        showLobby();
+        return;
+      }
+      if (dom.koExitDesc) {
+        dom.koExitDesc.innerHTML = 'คุณกำลังอยู่ใน <strong>โหมดโต๊ะเดือดคัดออก</strong><br>หากออกตอนนี้จะถือว่าสละสิทธิ์ (ไม่ได้คืนเงินเดิมพัน <strong>' + (state.ko.buyIn || 0) + ' ฿</strong>) แน่ใจไหมครับ?';
+      }
+      dom.koExitOverlay.className = 'overlay';
+    }
+
+    if (dom.btnKoExitCancel) {
+      dom.btnKoExitCancel.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        if (dom.koExitOverlay) { dom.koExitOverlay.className = 'overlay hidden'; }
+      };
+    }
+    if (dom.btnKoExitConfirm) {
+      dom.btnKoExitConfirm.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        if (dom.koExitOverlay) { dom.koExitOverlay.className = 'overlay hidden'; }
+        showLobby();
+      };
+    }
+
     dom.btnResultLobby.onclick = function () {
       unlockAudio();
       sfxSelect();
+      if (state.ko && state.ko.active) {
+        if (!state.ko.finished) {
+          openKoExitConfirm();
+          return;
+        }
+        showLobby();
+        return;
+      }
       state.roundNum += 1;
       saveData();
       showLobby();
@@ -4994,6 +5764,24 @@
       }
     }
 
+    function handleSeniorModeToggle() {
+      unlockAudio();
+      sfxSelect();
+      state.settings.seniorMode = !state.settings.seniorMode;
+      saveData();
+      syncLobbyUI();
+      syncTitleUI();
+      fitStage();
+      showDragToast(
+        state.settings.seniorMode
+          ? '\uD83D\uDC53 เปิดโหมดผู้สูงวัยแล้ว — ไพ่ใหญ่ ตัวหนังสือโต ดูสบายตา!'
+          : 'ปิดโหมดผู้สูงวัยแล้ว (กลับสู่ขนาดปกติ)',
+        'ok'
+      );
+    }
+    if (dom.btnTitleSenior) { dom.btnTitleSenior.onclick = handleSeniorModeToggle; }
+    if (dom.btnLobbySenior) { dom.btnLobbySenior.onclick = handleSeniorModeToggle; }
+
     if (dom.btnFullscreen) { dom.btnFullscreen.onclick = handleFullscreenToggle; }
     if (dom.btnTitleFullscreen) { dom.btnTitleFullscreen.onclick = handleFullscreenToggle; }
     if (dom.btnLobbyFullscreen) { dom.btnLobbyFullscreen.onclick = handleFullscreenToggle; }
@@ -5013,9 +5801,7 @@
     };
 
     dom.btnRules.onclick = function () {
-      unlockAudio();
-      sfxSelect();
-      dom.rulesOverlay.className = 'overlay';
+      showRulesScreen('game');
     };
     dom.btnCloseRules.onclick = function () {
       dom.rulesOverlay.className = 'overlay hidden';
@@ -5027,6 +5813,10 @@
     dom.btnHome.onclick = function () {
       unlockAudio();
       sfxSelect();
+      if (state.ko && state.ko.active && !state.ko.finished) {
+        openKoExitConfirm();
+        return;
+      }
       showLobby();
     };
   }
