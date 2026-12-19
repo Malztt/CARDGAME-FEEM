@@ -3979,8 +3979,7 @@
     var candBot = state.bots[cand.botIdx];
     var passDecision = shouldBotPassForJackpot(candBot, flipped, cand.winInfo, cand.isDrawer);
     if (passDecision && passDecision.pass) {
-      setSingleBotSpeech(cand.botIdx, 'ผ่าน! ลุ้น' + passDecision.reason + '!');
-      showDragToast(candBot.name + ' กดผ่าน! ลุ้น' + passDecision.reason, 'normal');
+      setSingleBotSpeech(cand.botIdx, 'ผ่าน');
       if (cand.isDrawer) {
         candBot.skipThokOnce = true;
       }

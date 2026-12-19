@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.4.6 - Move illustrated 4-page Rules Book into กติกา button; Start enters table directly
+# Version 3.4.7 - Hide bot pass reason (no longer reveals hand strategy on pass)
 
 CACHE:
 index.html
-style.css?v=346
-game.js?v=346
+style.css?v=347
+game.js?v=347
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg
