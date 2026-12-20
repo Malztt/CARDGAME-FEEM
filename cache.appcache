@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.5.0 - Multi-player local profiles (up to 6 saves on one device, safe non-destructive migration)
+# Version 3.5.1 - Prohibit re-discarding picked discard card on same turn + fix touchscreen single-tap buttons
 
 CACHE:
 index.html
-style.css?v=350
-game.js?v=350
+style.css?v=351
+game.js?v=351
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg

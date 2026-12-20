@@ -35,6 +35,27 @@ body {
   touch-action: none;
 }
 
+button,
+[role="button"],
+.btn,
+.hud-btn,
+.mp-pill,
+.pile-slot,
+.deck-card,
+.back-choice,
+.mode-card,
+.bet-card,
+.bankroll-card,
+.profile-slot-card,
+.profile-add-card,
+.profile-slot-edit,
+.avatar-opt,
+.ko-q-btn,
+.rules-tab-btn,
+.btn-split-pair {
+  touch-action: manipulation;
+}
+
 .hidden {
   display: none !important;
 }
@@ -3122,6 +3143,7 @@ body {
   font-weight: bold;
   text-align: center;
   z-index: 5;
+  pointer-events: none;
   -webkit-box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
   white-space: nowrap;

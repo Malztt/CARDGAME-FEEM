@@ -128,6 +128,7 @@
     playerDiscard: [], // Right pile (Player discards here)
     botDiscard: [],    // Left pile (Last bot's discard; Player can pick up)
     turnKnockBlocked: false,  // True when turn card came from discard pile or player chose to Pass knock
+    pickedCardId: null,       // Card ID picked from left discard this turn (cannot re-discard same card)
     drawWinQueue: [],         // Priority-sorted simultaneous win candidates on current drawn card
     drawnCard: null,   // Face-up card currently in center spotlight
     drawnOwner: null,  // 'player' or 'bot'
@@ -1183,12 +1184,15 @@
     return null;
   }
 
-  function chooseBotDiscardIndex(hand6, preferLastOnTie) {
-    var bestIdx = 0;
+  function chooseBotDiscardIndex(hand6, preferLastOnTie, excludeCardId) {
+    var bestIdx = -1;
     var bestScore = -999999;
     var i, j, sub, sc;
 
     for (i = 0; i < hand6.length; i++) {
+      if (excludeCardId && hand6[i] && hand6[i].id === excludeCardId) {
+        continue;
+      }
       sub = [];
       for (j = 0; j < hand6.length; j++) {
         if (j !== i) { sub.push(hand6[j]); }
@@ -1207,7 +1211,7 @@
         bestIdx = i;
       }
     }
-    return bestIdx;
+    return (bestIdx === -1) ? 0 : bestIdx;
   }
 
   function shouldBotPickDiscard(topCard, handOverride) {
@@ -3634,10 +3638,17 @@
 
     if (overDiscard) {
       drag.hoverOverDiscard = true;
-      dom.rightZone.className = 'table-zone can-discard discard-hover';
-      dom.playerDiscardSlot.className = 'pile-slot glow-action';
-      dom.playerDiscardHint.textContent = 'ปล่อยเพื่อทิ้งใบนี้!';
-      dom.playerDiscardHint.className = 'zone-hint';
+      if (drag.source === 'hand' && state.pickedCardId && drag.cardId === state.pickedCardId) {
+        dom.rightZone.className = 'table-zone';
+        dom.playerDiscardSlot.className = 'pile-slot';
+        dom.playerDiscardHint.textContent = 'ห้ามทิ้งใบที่เพิ่งเก็บ!';
+        dom.playerDiscardHint.className = 'zone-hint';
+      } else {
+        dom.rightZone.className = 'table-zone can-discard discard-hover';
+        dom.playerDiscardSlot.className = 'pile-slot glow-action';
+        dom.playerDiscardHint.textContent = 'ปล่อยเพื่อทิ้งใบนี้!';
+        dom.playerDiscardHint.className = 'zone-hint';
+      }
       return;
     }
 
@@ -3804,6 +3815,19 @@
 
     // Outcome 1: Dropped onto Right Discard Zone during discard phase!
     if (hoverOverDiscard) {
+      if (state.pickedCardId && cardId === state.pickedCardId) {
+        if (dragNode) {
+          dragNode.className = dragNode.className.replace(' is-dragging', '');
+          dragNode.style.webkitTransform = '';
+          dragNode.style.transform = '';
+        }
+        sfxInvalid();
+        showDragToast('ห้ามทิ้งไพ่ที่เพิ่งเก็บจากกองทิ้งในรอบนี้! (กันส่งไพ่ต่อ)', 'error');
+        renderPlayerHand();
+        renderTableCenter();
+        renderActionButtons();
+        return;
+      }
       var fromRect = {
         left: selfRect.left + dx,
         top: selfRect.top + dy,
@@ -3943,9 +3967,12 @@
     }
 
     var showDiscardBtn = (!state.busy && state.selectedIndex !== -1 && (state.phase === 'PLAYER_DISCARD' || (state.phase === 'PLAYER_CAN_THOK' && !state.drawnCard)));
-    dom.btnDiscardSelected.className = 'btn btn-danger' + (showDiscardBtn ? '' : ' hidden');
+    var isPickedLocked = (showDiscardBtn && state.playerHand[state.selectedIndex] && state.pickedCardId && state.playerHand[state.selectedIndex].id === state.pickedCardId);
+    dom.btnDiscardSelected.className = 'btn ' + (isPickedLocked ? 'btn-secondary btn-ko-locked' : 'btn-danger') + (showDiscardBtn ? '' : ' hidden');
     if (showDiscardBtn && state.playerHand[state.selectedIndex]) {
-      dom.btnDiscardSelected.textContent = 'ทิ้ง ' + cardText(state.playerHand[state.selectedIndex]);
+      dom.btnDiscardSelected.textContent = isPickedLocked
+        ? 'ห้ามทิ้งใบที่เพิ่งเก็บ'
+        : ('ทิ้ง ' + cardText(state.playerHand[state.selectedIndex]));
     }
     var showSortBtn = !isWinPrompt;
     dom.btnSortHand.className = 'btn btn-subtle' + (showSortBtn ? '' : ' hidden');
@@ -4162,6 +4189,7 @@
     state.manualPairs = [];
     state.playerDiscard = [];
     state.turnKnockBlocked = false;
+    state.pickedCardId = null;
     state.drawWinQueue = [];
     state.botHand = state.bots[0].hand;
     state.botDiscard = state.bots[bc - 1].discard;
@@ -4667,6 +4695,7 @@
     state.drawnOwner = null;
     state.lastAcquireSource = null;
     state.turnKnockBlocked = false;
+    state.pickedCardId = null;
     state.drawnCardHidden = false;
     state.selectedIndex = -1;
     state.newlyAddedId = null;
@@ -4711,6 +4740,7 @@
     var picked = state.botDiscard.pop();
     state.lastAcquireSource = 'pick';
     state.turnKnockBlocked = true; // Rule: Cannot knock from a discard pile!
+    state.pickedCardId = picked.id; // Rule: Cannot discard the exact card picked from discard pile on the same turn!
     state.playerHand.push(picked);
     state.newlyAddedId = picked.id;
     state.selectedIndex = -1;
@@ -4872,6 +4902,7 @@
     }, function () {
       state.playerDiscard.push(cardObj);
       state.turnKnockBlocked = false;
+      state.pickedCardId = null;
       state.busy = false;
       state.phase = 'BOT_TURN';
       state.activeBotIdx = 0;
@@ -4937,11 +4968,18 @@
       return;
     }
 
+    var cardObj = state.playerHand[state.selectedIndex];
+    if (state.pickedCardId && cardObj.id === state.pickedCardId) {
+      unlockAudio();
+      sfxInvalid();
+      showDragToast('ห้ามทิ้งไพ่ที่เพิ่งเก็บจากกองทิ้งในรอบนี้! (กันส่งไพ่ต่อ)', 'error');
+      return;
+    }
+
     unlockAudio();
     sfxCard();
     state.busy = true;
 
-    var cardObj = state.playerHand[state.selectedIndex];
     var cardNode = dom.playerHand.querySelector('[data-card-id="' + cardObj.id + '"]');
     var fromRect = overrideFromRect || getStageRect(cardNode);
     var toRect = getStageRect(dom.playerDiscardSlot);
@@ -4950,6 +4988,7 @@
     state.playerHand.splice(state.selectedIndex, 1);
     state.selectedIndex = -1;
     state.newlyAddedId = null;
+    state.pickedCardId = null;
     state.drawnCard = null;
     state.drawnOwner = null;
 
@@ -4963,6 +5002,7 @@
     }, function () {
       state.playerDiscard.push(cardObj);
       state.turnKnockBlocked = false;
+      state.pickedCardId = null;
       state.busy = false;
       state.phase = 'BOT_TURN';
       state.activeBotIdx = 0;
@@ -5110,8 +5150,8 @@
       }, function () {
         state.busy = false;
         renderBotHand();
-        // Rule: Cannot knock from a discard pile — bot must discard 1 card and end its turn!
-        schedule(function () { botDiscardAndFinishTurn(idx); }, 1100);
+        // Rule: Cannot knock from a discard pile & cannot re-discard the exact picked card!
+        schedule(function () { botDiscardAndFinishTurn(idx, undefined, picked.id); }, 1100);
       });
       return;
     }
@@ -5278,16 +5318,18 @@
     });
   }
 
-  function botDiscardAndFinishTurn(botIdx, forcedDiscardIdx) {
+  function botDiscardAndFinishTurn(botIdx, forcedDiscardIdx, excludeCardId) {
     var bc = getBotCount();
     var idx = (typeof botIdx === 'number') ? botIdx : (state.activeBotIdx || 0);
     var bot = state.bots[idx];
     if (!bot) { return; }
 
     state.busy = true;
-    var discardIdx = (typeof forcedDiscardIdx === 'number' && forcedDiscardIdx >= 0 && forcedDiscardIdx < bot.hand.length)
+    var hasValidForced = (typeof forcedDiscardIdx === 'number' && forcedDiscardIdx >= 0 && forcedDiscardIdx < bot.hand.length &&
+      !(excludeCardId && bot.hand[forcedDiscardIdx] && bot.hand[forcedDiscardIdx].id === excludeCardId));
+    var discardIdx = hasValidForced
       ? forcedDiscardIdx
-      : chooseBotDiscardIndex(bot.hand);
+      : chooseBotDiscardIndex(bot.hand, false, excludeCardId);
     var isLastBot = (idx === bc - 1);
     var fromRect;
     if (bc === 1) {
@@ -5964,17 +6006,52 @@
     document.addEventListener('touchend', onGlobalDragEnd, false);
     document.addEventListener('touchcancel', cancelActiveDrag, false);
 
-    // Prevent bounce scrolling / pull-to-refresh / accidental swipe while dragging on iPhone & iPad!
+    // Prevent bounce scrolling / pull-to-refresh on iPhone & iPad WITHOUT killing taps on buttons!
+    // (Calling preventDefault() on tiny 1-20px fingertip touchmove cancels synthetic click on iOS/Android!)
+    var docTapStartX = 0;
+    var docTapStartY = 0;
+    var docTapActive = false;
+    var passiveOpt = supportsPassive ? { passive: true } : false;
+
+    document.addEventListener('touchstart', function (e) {
+      if (e.touches && e.touches.length === 1) {
+        docTapStartX = e.touches[0].clientX;
+        docTapStartY = e.touches[0].clientY;
+        docTapActive = true;
+      } else {
+        docTapActive = false;
+      }
+    }, passiveOpt);
+
+    document.addEventListener('touchend', function () {
+      docTapActive = false;
+    }, passiveOpt);
+
+    document.addEventListener('touchcancel', function () {
+      docTapActive = false;
+    }, passiveOpt);
+
     document.addEventListener('touchmove', function (e) {
+      // Let card drag engine manage its own preventDefault() once drag exceeds 12px threshold
+      if (drag.tracking) { return; }
       var target = e.target;
       while (target && target !== document.body) {
         if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
           return;
         }
-        if (target.className && (target.className.indexOf('modal-body') !== -1 || target.className.indexOf('mp-result-modal') !== -1)) {
+        if (typeof target.className === 'string' &&
+            (target.className.indexOf('modal-body') !== -1 || target.className.indexOf('mp-result-modal') !== -1)) {
           return;
         }
         target = target.parentNode;
+      }
+      // Allow natural micro-wiggle (<22px) during button taps so synthetic click ALWAYS fires on first tap!
+      if (docTapActive && e.touches && e.touches.length === 1) {
+        var tdx = e.touches[0].clientX - docTapStartX;
+        var tdy = e.touches[0].clientY - docTapStartY;
+        if ((tdx * tdx + tdy * tdy) < 484) {
+          return;
+        }
       }
       if (e.cancelable) {
         e.preventDefault();
@@ -6124,12 +6201,15 @@
       syncKoStakeControls(false);
     }
     if (dom.btnKoQ100) {
+      dom.btnKoQ100.onmousedown = function (e) { e.preventDefault(); };
       dom.btnKoQ100.onclick = function () { setQuickKoStake(100); };
     }
     if (dom.btnKoQHalf) {
+      dom.btnKoQHalf.onmousedown = function (e) { e.preventDefault(); };
       dom.btnKoQHalf.onclick = function () { setQuickKoStake(Math.max(1, Math.floor(state.playerScore / 2))); };
     }
     if (dom.btnKoQAll) {
+      dom.btnKoQAll.onmousedown = function (e) { e.preventDefault(); };
       dom.btnKoQAll.onclick = function () { setQuickKoStake(state.playerScore); };
     }
 
