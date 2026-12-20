@@ -3392,7 +3392,7 @@
     var isPreviewCourt = !!(previewWin && previewWin.isCourtWin);
     var isPreviewFlush = !!(previewWin && previewWin.isFlush);
     var thokPayout = (isPreviewCourt ? rate.court : (isPreviewFlush ? rate.flush : rate.thok)) * bcThok;
-    var kinPayout = isPreviewCourt ? rate.court : (isPreviewFlush ? rate.flush : rate.kin);
+    var kinPayout = (isPreviewCourt ? rate.court : (isPreviewFlush ? rate.flush : rate.kin)) * bcThok;
 
     dom.btnKnockThok.textContent = (isPreviewCourt ? 'ถก! ไพ่ขอบ (+' : (isPreviewFlush ? 'ถก! ดอกล้วน (+' : 'ถก! (+')) + thokPayout + ' ฿)';
     dom.btnKnockKin.textContent = (isPreviewCourt ? 'กิน! ไพ่ขอบ (+' : (isPreviewFlush ? 'กิน! ดอกล้วน (+' : 'กิน! (+')) + kinPayout + ' ฿)';
@@ -3895,7 +3895,8 @@
     var perPerson = winInfo.isCourtWin
       ? rate.court
       : (winInfo.isFlush ? rate.flush : (isDrawer ? rate.thok : rate.kin));
-    return isDrawer ? (perPerson * bc) : perPerson;
+    // Every win (กิน, ถก, ตอง, ดอกล้วน 4x, ไพ่ขอบ 5x) collects perPerson from EVERY other player at the table!
+    return perPerson * bc;
   }
 
   function buildDrawWinCandidates(drawerKey, flipped) {
@@ -4916,7 +4917,8 @@
     var isCourtWin = !!(winInfo && winInfo.isCourtWin);
     var isFlushWin = !!(winInfo && winInfo.isFlush);
     var baseBaht = isCourtWin ? rate.court : (isFlushWin ? rate.flush : ((winType === 'tong') ? rate.tong : ((winType === 'thok') ? rate.thok : rate.kin)));
-    var isAllPayWin = (winType === 'thok' || winType === 'tong');
+    // Rule: Winner collects the full rate from EVERY other player at the table (both กิน & ถก & 4x & 5x!)
+    var isAllPayWin = true;
     var debtNoteText = '';
     var debtCleared = false;
     var botNoteText = '';
