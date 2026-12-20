@@ -4927,14 +4927,24 @@ body {
 }
 
 /* ================= SENIOR / ELDERLY MODE (โหมดผู้สูงวัย) ================= */
-.title-senior-btn {
+.title-top-tiles {
   position: absolute;
   top: 20px;
   left: 22px;
   z-index: 5;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: stretch;
+  align-items: stretch;
+}
+
+.title-senior-btn,
+.title-profile-tile {
+  position: relative;
   width: 132px;
   height: 132px;
   padding: 10px 8px;
+  margin-right: 12px;
   border-radius: 20px;
   -webkit-border-radius: 20px;
   border-width: 2px;
@@ -4949,6 +4959,28 @@ body {
   text-align: center;
   white-space: normal;
   line-height: 1.2;
+}
+
+.title-profile-tile {
+  margin-right: 0;
+  border-color: rgba(255, 213, 79, 0.58);
+  background-color: rgba(7, 34, 21, 0.84);
+}
+
+.title-profile-tile .avatar-medallion {
+  margin-bottom: 6px;
+}
+
+.profile-tile-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-tile-sub {
+  background-color: rgba(255, 213, 79, 0.22);
+  color: #ffe27a;
 }
 
 .senior-tile-icon {
@@ -5017,12 +5049,19 @@ body.senior-mode .bankroll-sub {
   font-size: 15px;
 }
 
-body.senior-mode .title-senior-btn {
+body.senior-mode .title-senior-btn,
+body.senior-mode .title-profile-tile {
   width: 144px;
   height: 144px;
   padding: 10px 8px;
   border-radius: 22px;
   -webkit-border-radius: 22px;
+}
+
+body.senior-mode .title-profile-tile .avatar-medallion.av-md {
+  width: 46px;
+  height: 46px;
+  font-size: 25px;
 }
 
 body.senior-mode .senior-tile-icon {
@@ -5751,4 +5790,467 @@ body.senior-mode #btn-tong-continue {
   font-size: 24px;
   padding: 14px 32px;
   min-height: 58px;
+}
+
+/* ================= MULTI-PLAYER LOCAL PROFILES (สลับเซฟหลายคนในเครื่องเดียว) ================= */
+.profile-switcher-pill {
+  margin-top: 10px;
+  padding: 7px 16px 7px 12px;
+  border-radius: 999px;
+  -webkit-border-radius: 999px;
+  border: 2px solid rgba(255, 213, 79, 0.58);
+  background-color: rgba(7, 32, 20, 0.82);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  display: -webkit-inline-flex;
+  display: inline-flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.profile-switcher-pill:active {
+  -webkit-transform: scale(0.97);
+  transform: scale(0.97);
+}
+
+.avatar-medallion {
+  display: -webkit-inline-flex;
+  display: inline-flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  border-radius: 50%;
+  -webkit-border-radius: 50%;
+  border: 2px solid #ffd54f;
+  color: #fff6d6;
+  font-weight: bold;
+  line-height: 1;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  -webkit-box-shadow: inset 0 2px 5px rgba(255, 255, 255, 0.25), 0 3px 8px rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 2px 5px rgba(255, 255, 255, 0.25), 0 3px 8px rgba(0, 0, 0, 0.45);
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+
+.avatar-medallion.av-xs {
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+  margin-right: 6px;
+}
+
+.avatar-medallion.av-sm {
+  width: 30px;
+  height: 30px;
+  font-size: 17px;
+  margin-right: 9px;
+}
+
+.avatar-medallion.av-md {
+  width: 40px;
+  height: 40px;
+  font-size: 22px;
+}
+
+.avatar-medallion.av-lg {
+  width: 56px;
+  height: 56px;
+  font-size: 30px;
+  border-width: 2.5px;
+  margin-top: 12px;
+  margin-bottom: 8px;
+}
+
+.avatar-medallion.av-spade {
+  background-color: #1f2633;
+  background-image: -webkit-radial-gradient(35% 30%, circle, #434d63 0%, #1c222e 65%, #0e1219 100%);
+  background-image: radial-gradient(circle at 35% 30%, #434d63 0%, #1c222e 65%, #0e1219 100%);
+  color: #ffe285;
+}
+
+.avatar-medallion.av-heart {
+  background-color: #a31820;
+  background-image: -webkit-radial-gradient(35% 30%, circle, #e8434a 0%, #9c161d 65%, #5c0a10 100%);
+  background-image: radial-gradient(circle at 35% 30%, #e8434a 0%, #9c161d 65%, #5c0a10 100%);
+}
+
+.avatar-medallion.av-diamond {
+  background-color: #b85308;
+  background-image: -webkit-radial-gradient(35% 30%, circle, #f39c38 0%, #b55206 65%, #692b00 100%);
+  background-image: radial-gradient(circle at 35% 30%, #f39c38 0%, #b55206 65%, #692b00 100%);
+}
+
+.avatar-medallion.av-club {
+  background-color: #126137;
+  background-image: -webkit-radial-gradient(35% 30%, circle, #2ca361 0%, #125c34 65%, #07331b 100%);
+  background-image: radial-gradient(circle at 35% 30%, #2ca361 0%, #125c34 65%, #07331b 100%);
+}
+
+.avatar-medallion.av-king {
+  background-color: #6e1226;
+  background-image: -webkit-radial-gradient(35% 30%, circle, #b32642 0%, #661022 65%, #380611 100%);
+  background-image: radial-gradient(circle at 35% 30%, #b32642 0%, #661022 65%, #380611 100%);
+  color: #ffe57f;
+}
+
+.avatar-medallion.av-queen {
+  background-color: #5b2875;
+  background-image: -webkit-radial-gradient(35% 30%, circle, #9b59b6 0%, #582572 65%, #2f1040 100%);
+  background-image: radial-gradient(circle at 35% 30%, #9b59b6 0%, #582572 65%, #2f1040 100%);
+  color: #ffe57f;
+}
+
+.avatar-medallion.av-star {
+  background-color: #163a5f;
+  background-image: -webkit-radial-gradient(35% 30%, circle, #2e6da4 0%, #15385c 65%, #091a2e 100%);
+  background-image: radial-gradient(circle at 35% 30%, #2e6da4 0%, #15385c 65%, #091a2e 100%);
+  color: #ffd54f;
+}
+
+.avatar-medallion.av-baht {
+  background-color: #0f5c54;
+  background-image: -webkit-radial-gradient(35% 30%, circle, #22a395 0%, #0e5951 65%, #05302b 100%);
+  background-image: radial-gradient(circle at 35% 30%, #22a395 0%, #0e5951 65%, #05302b 100%);
+  color: #ffe57f;
+}
+
+.profile-pill-name {
+  font-weight: bold;
+  color: #ffe27a;
+  margin-right: 10px;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-pill-action {
+  font-size: 13px;
+  font-weight: bold;
+  color: #cbe8d7;
+  padding-left: 10px;
+  border-left: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.lobby-title-wrap {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+}
+
+.lobby-profile-chip {
+  margin-left: 12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  -webkit-border-radius: 999px;
+  border: 1.5px solid rgba(255, 213, 79, 0.55);
+  background-color: rgba(8, 36, 22, 0.8);
+  color: #ffe27a;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+  display: -webkit-inline-flex;
+  display: inline-flex;
+  -webkit-align-items: center;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.lobby-profile-chip span {
+  margin-right: 5px;
+}
+
+.lobby-profile-chip .lobby-profile-caret {
+  margin-right: 0;
+  font-size: 12px;
+  color: #cde6d8;
+}
+
+.profile-modal {
+  width: 720px;
+  max-width: 94%;
+  padding: 20px 24px 22px 24px;
+}
+
+.profile-modal-sub {
+  margin: 0 0 14px 0;
+  font-size: 14px;
+  color: #cde6d8;
+  text-align: center;
+}
+
+.profile-cards-grid {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+  -webkit-justify-content: center;
+  justify-content: center;
+  margin: -6px;
+}
+
+.profile-slot-card {
+  width: 212px;
+  margin: 6px;
+  padding: 13px 12px 11px 12px;
+  border-radius: 16px;
+  -webkit-border-radius: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  background-color: rgba(6, 28, 17, 0.78);
+  text-align: center;
+  cursor: pointer;
+  position: relative;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+}
+
+.profile-slot-card.is-active {
+  border-color: #ffd54f;
+  background-color: rgba(28, 78, 48, 0.85);
+  -webkit-box-shadow: 0 0 18px rgba(255, 213, 79, 0.36);
+  box-shadow: 0 0 18px rgba(255, 213, 79, 0.36);
+}
+
+.profile-slot-card.is-add-card {
+  border-style: dashed;
+  border-color: rgba(255, 213, 79, 0.5);
+  background-color: rgba(12, 46, 28, 0.5);
+  -webkit-justify-content: center;
+  justify-content: center;
+  min-height: 150px;
+}
+
+.profile-add-plus {
+  font-size: 36px;
+  line-height: 1;
+  color: #ffd54f;
+  margin-bottom: 6px;
+}
+
+.profile-add-label {
+  font-size: 16px;
+  font-weight: bold;
+  color: #ffe27a;
+}
+
+.profile-active-tag {
+  position: absolute;
+  top: 8px;
+  left: 9px;
+  font-size: 11px;
+  font-weight: bold;
+  padding: 2px 8px;
+  border-radius: 999px;
+  -webkit-border-radius: 999px;
+  background-color: #ffd54f;
+  color: #1f1600;
+}
+
+.profile-edit-btn {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  -webkit-border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background-color: rgba(0, 0, 0, 0.35);
+  color: #e4f5eb;
+  font-size: 12px;
+  font-weight: bold;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.profile-card-avatar {
+  font-size: 40px;
+  line-height: 1.1;
+  margin-top: 10px;
+  margin-bottom: 4px;
+}
+
+.profile-card-name {
+  font-size: 18px;
+  font-weight: bold;
+  color: #ffffff;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-bottom: 4px;
+}
+
+.profile-card-cash {
+  font-size: 18px;
+  font-weight: bold;
+  color: #ffe27a;
+  margin-bottom: 4px;
+}
+
+.profile-card-meta {
+  font-size: 12px;
+  color: #b9deca;
+}
+
+.profile-form-group {
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.profile-form-label {
+  display: block;
+  font-size: 15px;
+  font-weight: bold;
+  color: #ffe27a;
+  margin-bottom: 6px;
+}
+
+.profile-name-input {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  -webkit-border-radius: 12px;
+  border: 2px solid rgba(255, 213, 79, 0.55);
+  background-color: rgba(5, 22, 13, 0.85);
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: bold;
+  font-family: inherit;
+  outline: none;
+}
+
+.profile-avatar-choices {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+  margin: -4px;
+}
+
+.avatar-opt {
+  width: 58px;
+  height: 58px;
+  margin: 4px;
+  padding: 0;
+  border-radius: 14px;
+  -webkit-border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  background-color: rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+}
+
+.avatar-opt.active {
+  border-color: #ffd54f;
+  background-color: rgba(255, 213, 79, 0.24);
+  -webkit-transform: scale(1.06);
+  transform: scale(1.06);
+}
+
+.profile-cash-choices {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: stretch;
+  align-items: stretch;
+}
+
+.profile-cash-choices .mp-pill {
+  -webkit-flex: 1 1 auto;
+  flex: 1 1 auto;
+  margin: 0 5px;
+  padding: 10px 8px;
+  font-size: 16px;
+  text-align: center;
+}
+
+.profile-cash-choices .mp-pill:first-child {
+  margin-left: 0;
+}
+
+.profile-cash-choices .mp-pill:last-child {
+  margin-right: 0;
+}
+
+.profile-senior-toggle {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 12px;
+  -webkit-border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  background-color: rgba(0, 0, 0, 0.3);
+  color: #e4f5eb;
+  font-family: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.profile-senior-toggle.is-on {
+  border-color: #ffe27a;
+  background-color: rgba(46, 125, 50, 0.68);
+  color: #fffbe6;
+}
+
+.profile-form-actions {
+  margin-top: 16px;
+}
+
+.profile-form-actions .btn {
+  min-width: 118px;
+  padding: 11px 22px;
+  font-size: 17px;
+}
+
+body.senior-mode .profile-form-actions .btn {
+  padding: 13px 24px;
+  font-size: 21px;
+  min-height: 54px;
+}
+
+body.senior-mode .profile-switcher-pill {
+  font-size: 20px;
+  padding: 10px 20px 10px 16px;
+}
+
+body.senior-mode .avatar-medallion.av-sm {
+  width: 34px;
+  height: 34px;
+  font-size: 20px;
+}
+
+body.senior-mode .profile-pill-action {
+  font-size: 16px;
+}
+
+body.senior-mode .lobby-profile-chip {
+  font-size: 18px;
+  padding: 8px 14px;
+}
+
+body.senior-mode .profile-card-name,
+body.senior-mode .profile-card-cash {
+  font-size: 21px;
+}
+
+body.senior-mode .profile-edit-btn {
+  font-size: 14px;
+  padding: 4px 11px;
 }

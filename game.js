@@ -54,7 +54,34 @@
     { level: 3, name: 'Lv.3',        label: 'กิน 30 / ถก 60 ฿',  shortLabel: '30/60฿',  kin: 30, thok: 60,  tong: 90,  flush: 120, court: 150 },
     { level: 4, name: 'Lv.4 เดือด!', label: 'กิน 50 / ถก 100 ฿', shortLabel: '50/100฿', kin: 50, thok: 100, tong: 150, flush: 200, court: 250 }
   ];
-  var STORAGE_KEY = 'phasomsip_grandma_v6';
+  var STORAGE_KEY = 'phasomsip_grandma_v6'; // Legacy single-save key (kept untouched as backup!)
+  var PROFILES_STORAGE_KEY = 'phasomsip_grandma_profiles_v1';
+  var MAX_PROFILES = 6;
+  var PROFILE_AVATARS = ['spade', 'heart', 'diamond', 'club', 'king', 'queen', 'star', 'baht'];
+  var AVATAR_SYMBOLS = {
+    spade: '\u2660',
+    heart: '\u2665',
+    diamond: '\u2666',
+    club: '\u2663',
+    king: '\u265A',
+    queen: '\u265B',
+    star: '\u2605',
+    baht: '\u0E3F'
+  };
+  function normalizeAvatarKey(val) {
+    if (val && AVATAR_SYMBOLS[val]) { return val; }
+    return 'spade';
+  }
+  function applyAvatarMedallion(el, avatarKey, sizeClass) {
+    if (!el) { return; }
+    var key = normalizeAvatarKey(avatarKey);
+    el.className = 'avatar-medallion ' + (sizeClass || 'av-sm') + ' av-' + key;
+    el.textContent = AVATAR_SYMBOLS[key];
+  }
+  var profileStore = {
+    activeId: 'p_1',
+    profiles: []
+  };
 
   function getBetRate() {
     if (state.ko && state.ko.active) {
@@ -334,119 +361,258 @@
     dom.koExitDesc = $('ko-exit-desc');
     dom.btnKoExitCancel = $('btn-ko-exit-cancel');
     dom.btnKoExitConfirm = $('btn-ko-exit-confirm');
+
+    // Local Multi-Player Profile DOM elements
+    dom.btnTitleProfile = $('btn-title-profile');
+    dom.titleProfileAvatar = $('title-profile-avatar');
+    dom.titleProfileName = $('title-profile-name');
+    dom.btnLobbyProfile = $('btn-lobby-profile');
+    dom.lobbyProfileAvatar = $('lobby-profile-avatar');
+    dom.lobbyProfileName = $('lobby-profile-name');
+    dom.profileOverlay = $('profile-overlay');
+    dom.profileModalHeading = $('profile-modal-heading');
+    dom.btnCloseProfile = $('btn-close-profile');
+    dom.profileListView = $('profile-list-view');
+    dom.profileCardsGrid = $('profile-cards-grid');
+    dom.profileFormView = $('profile-form-view');
+    dom.profileNameInput = $('profile-name-input');
+    dom.btnProfileSeniorOpt = $('btn-profile-senior-opt');
+    dom.btnProfileFormBack = $('btn-profile-form-back');
+    dom.btnProfileDelete = $('btn-profile-delete');
+    dom.btnProfileSave = $('btn-profile-save');
   }
 
-  /* ---------------- STORAGE (Single Persistent Wallet, Safe for iOS 9) ---------------- */
+  /* ---------------- MULTI-PLAYER LOCAL STORAGE (Non-Destructive Migration, Safe for iOS 9) ---------------- */
+  function buildDefaultProfileData(startCash, seniorModeOn) {
+    var cash = (typeof startCash === 'number' && startCash > 0) ? startCash : 100;
+    return {
+      hasSave: (typeof startCash === 'number' && startCash > 0),
+      startingMoney: cash,
+      playerScore: cash,
+      playerDebt: 0,
+      botScore: cash,
+      botsMeta: [],
+      totalWins: 0,
+      trophies: 0,
+      bestNetWorth: cash,
+      roundNum: 1,
+      nextStarter: 'player',
+      settings: {
+        sound: true,
+        deck: 'deck1',
+        back: 'red',
+        mode: 'easy',
+        bet: 'low',
+        botCount: 1,
+        koStake: Math.min(cash, 100),
+        seniorMode: !!seniorModeOn
+      }
+    };
+  }
+
+  function extractCurrentStatePayload() {
+    var sw = (state.ko && state.ko.active && state.ko.savedWallet) ? state.ko.savedWallet : null;
+    var botsSource = sw ? sw.bots : state.bots;
+    var botsMeta = [];
+    var bi;
+    for (bi = 0; bi < botsSource.length; bi++) {
+      botsMeta.push({ name: botsSource[bi].name, score: botsSource[bi].score });
+    }
+    var savePlayerScore = sw ? sw.playerScore : state.playerScore;
+    var savePlayerDebt = sw ? sw.playerDebt : state.playerDebt;
+    var saveBotScore = sw ? sw.botScore : state.botScore;
+    var saveRoundNum = sw ? sw.roundNum : state.roundNum;
+    var saveNextStarter = sw ? sw.nextStarter : state.nextStarter;
+    var saveSettings = {
+      sound: state.settings.sound,
+      deck: state.settings.deck,
+      back: state.settings.back,
+      mode: state.settings.mode,
+      bet: sw ? sw.bet : state.settings.bet,
+      botCount: sw ? sw.botCount : state.settings.botCount,
+      koStake: state.settings.koStake,
+      seniorMode: !!state.settings.seniorMode
+    };
+    return {
+      hasSave: state.hasSave,
+      startingMoney: state.startingMoney,
+      playerScore: savePlayerScore,
+      playerDebt: savePlayerDebt,
+      botScore: saveBotScore,
+      botsMeta: botsMeta,
+      totalWins: state.totalWins,
+      trophies: state.trophies,
+      bestNetWorth: Math.max(state.bestNetWorth, savePlayerScore - savePlayerDebt),
+      roundNum: saveRoundNum,
+      nextStarter: saveNextStarter,
+      settings: saveSettings
+    };
+  }
+
+  function applyProfileDataToState(parsed) {
+    // Reset all per-profile fields cleanly first so zero fields ever leak across profiles!
+    state.hasSave = false;
+    state.startingMoney = 100;
+    state.pickedStartCash = 100;
+    state.playerScore = 100;
+    state.playerDebt = 0;
+    state.botScore = 100;
+    state.bots = [];
+    state.totalWins = 0;
+    state.trophies = 0;
+    state.bestNetWorth = 100;
+    state.roundNum = 1;
+    state.nextStarter = 'player';
+    state.settings = {
+      sound: true,
+      deck: 'deck1',
+      back: 'red',
+      mode: 'easy',
+      bet: 'low',
+      botCount: 1,
+      koStake: 100,
+      seniorMode: false
+    };
+
+    if (!parsed) { return; }
+    if (parsed.hasSave) { state.hasSave = true; }
+    if (typeof parsed.startingMoney === 'number' && parsed.startingMoney > 0) {
+      state.startingMoney = parsed.startingMoney;
+      state.pickedStartCash = parsed.startingMoney;
+    }
+    if (typeof parsed.playerScore === 'number') { state.playerScore = Math.max(0, parsed.playerScore); }
+    if (typeof parsed.playerDebt === 'number') { state.playerDebt = Math.max(0, parsed.playerDebt); }
+    if (typeof parsed.botScore === 'number') { state.botScore = Math.max(0, parsed.botScore); }
+    if (typeof parsed.totalWins === 'number') { state.totalWins = Math.max(0, parsed.totalWins); }
+    if (typeof parsed.trophies === 'number') { state.trophies = Math.max(0, parsed.trophies); }
+    if (typeof parsed.bestNetWorth === 'number') {
+      state.bestNetWorth = Math.max(parsed.bestNetWorth, state.playerScore - state.playerDebt);
+    } else {
+      state.bestNetWorth = Math.max(state.startingMoney, state.playerScore - state.playerDebt);
+    }
+    if (typeof parsed.roundNum === 'number' && parsed.roundNum >= 1) { state.roundNum = parsed.roundNum; }
+    if (parsed.nextStarter === 'player' || parsed.nextStarter === 'bot' ||
+        parsed.nextStarter === 'bot_0' || parsed.nextStarter === 'bot_1' || parsed.nextStarter === 'bot_2') {
+      state.nextStarter = parsed.nextStarter;
+    }
+    if (parsed.settings) {
+      if (typeof parsed.settings.sound === 'boolean') { state.settings.sound = parsed.settings.sound; }
+      if (parsed.settings.deck) { state.settings.deck = parsed.settings.deck; }
+      if (parsed.settings.back) { state.settings.back = parsed.settings.back; }
+      if (parsed.settings.mode === 'easy' || parsed.settings.mode === 'normal' || parsed.settings.mode === 'knockout') { state.settings.mode = parsed.settings.mode; }
+      if (parsed.settings.bet && BET_RATES[parsed.settings.bet]) { state.settings.bet = parsed.settings.bet; }
+      if (parsed.settings.botCount === 1 || parsed.settings.botCount === 2 || parsed.settings.botCount === 3) {
+        state.settings.botCount = parsed.settings.botCount;
+      }
+      if (typeof parsed.settings.koStake === 'number' && parsed.settings.koStake >= KO_MIN_STAKE) {
+        state.settings.koStake = Math.floor(parsed.settings.koStake);
+      }
+      if (typeof parsed.settings.seniorMode === 'boolean') {
+        state.settings.seniorMode = parsed.settings.seniorMode;
+      }
+    }
+    if (parsed.botsMeta && parsed.botsMeta.length > 0) {
+      state.bots = [];
+      var bm;
+      for (bm = 0; bm < parsed.botsMeta.length; bm++) {
+        var meta = parsed.botsMeta[bm];
+        if (meta && meta.name && typeof meta.score === 'number') {
+          state.bots.push({
+            index: bm,
+            name: meta.name,
+            score: Math.max(0, meta.score),
+            hand: [],
+            discard: [],
+            speech: ''
+          });
+        }
+      }
+    }
+  }
+
+  function getActiveProfile() {
+    var i;
+    for (i = 0; i < profileStore.profiles.length; i++) {
+      if (profileStore.profiles[i].id === profileStore.activeId) {
+        return profileStore.profiles[i];
+      }
+    }
+    if (profileStore.profiles.length > 0) {
+      profileStore.activeId = profileStore.profiles[0].id;
+      return profileStore.profiles[0];
+    }
+    return null;
+  }
+
+  function writeProfileStore() {
+    try {
+      window.localStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(profileStore));
+    } catch (e) {
+      // Ignore storage quota errors
+    }
+  }
+
   function loadSavedData() {
     try {
-      var raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        state.hasSave = false;
-        return;
-      }
-      var parsed = JSON.parse(raw);
-      if (parsed.hasSave) {
-        state.hasSave = true;
-      }
-      if (typeof parsed.startingMoney === 'number' && parsed.startingMoney > 0) {
-        state.startingMoney = parsed.startingMoney;
-        state.pickedStartCash = parsed.startingMoney;
-      }
-      if (typeof parsed.playerScore === 'number') { state.playerScore = Math.max(0, parsed.playerScore); }
-      if (typeof parsed.playerDebt === 'number') { state.playerDebt = Math.max(0, parsed.playerDebt); }
-      if (typeof parsed.botScore === 'number') { state.botScore = Math.max(0, parsed.botScore); }
-      if (typeof parsed.totalWins === 'number') { state.totalWins = Math.max(0, parsed.totalWins); }
-      if (typeof parsed.trophies === 'number') { state.trophies = Math.max(0, parsed.trophies); }
-      if (typeof parsed.bestNetWorth === 'number') {
-        state.bestNetWorth = Math.max(parsed.bestNetWorth, state.playerScore - state.playerDebt);
-      } else {
-        state.bestNetWorth = Math.max(state.startingMoney, state.playerScore - state.playerDebt);
-      }
-      if (typeof parsed.roundNum === 'number' && parsed.roundNum >= 1) { state.roundNum = parsed.roundNum; }
-      if (parsed.nextStarter === 'player' || parsed.nextStarter === 'bot' ||
-          parsed.nextStarter === 'bot_0' || parsed.nextStarter === 'bot_1' || parsed.nextStarter === 'bot_2') {
-        state.nextStarter = parsed.nextStarter;
-      }
-      if (parsed.settings) {
-        if (typeof parsed.settings.sound === 'boolean') { state.settings.sound = parsed.settings.sound; }
-        if (parsed.settings.deck) { state.settings.deck = parsed.settings.deck; }
-        if (parsed.settings.back) { state.settings.back = parsed.settings.back; }
-        if (parsed.settings.mode === 'easy' || parsed.settings.mode === 'normal' || parsed.settings.mode === 'knockout') { state.settings.mode = parsed.settings.mode; }
-        if (parsed.settings.bet && BET_RATES[parsed.settings.bet]) { state.settings.bet = parsed.settings.bet; }
-        if (parsed.settings.botCount === 1 || parsed.settings.botCount === 2 || parsed.settings.botCount === 3) {
-          state.settings.botCount = parsed.settings.botCount;
-        }
-        if (typeof parsed.settings.koStake === 'number' && parsed.settings.koStake >= KO_MIN_STAKE) {
-          state.settings.koStake = Math.floor(parsed.settings.koStake);
-        }
-        if (typeof parsed.settings.seniorMode === 'boolean') {
-          state.settings.seniorMode = parsed.settings.seniorMode;
+      var rawStore = window.localStorage.getItem(PROFILES_STORAGE_KEY);
+      if (rawStore) {
+        var parsedStore = JSON.parse(rawStore);
+        if (parsedStore && parsedStore.profiles && parsedStore.profiles.length > 0) {
+          profileStore.activeId = parsedStore.activeId || parsedStore.profiles[0].id;
+          profileStore.profiles = parsedStore.profiles;
+          var act = getActiveProfile();
+          applyProfileDataToState(act ? act.data : null);
+          return;
         }
       }
-      if (parsed.botsMeta && parsed.botsMeta.length > 0) {
-        state.bots = [];
-        var bm;
-        for (bm = 0; bm < parsed.botsMeta.length; bm++) {
-          var meta = parsed.botsMeta[bm];
-          if (meta && meta.name && typeof meta.score === 'number') {
-            state.bots.push({
-              index: bm,
-              name: meta.name,
-              score: Math.max(0, meta.score),
-              hand: [],
-              discard: [],
-              speech: ''
-            });
-          }
+
+      // First run after upgrade: NON-DESTRUCTIVE migration from legacy STORAGE_KEY (never deletes legacy key!)
+      var legacyData = null;
+      var rawLegacy = window.localStorage.getItem(STORAGE_KEY);
+      if (rawLegacy) {
+        try {
+          legacyData = JSON.parse(rawLegacy);
+        } catch (eLegacy) {
+          legacyData = null;
         }
       }
+      var firstData = legacyData || buildDefaultProfileData();
+      profileStore.activeId = 'p_1';
+      profileStore.profiles = [{
+        id: 'p_1',
+        name: 'ผู้เล่น 1',
+        avatar: PROFILE_AVATARS[0],
+        data: firstData
+      }];
+      writeProfileStore();
+      applyProfileDataToState(firstData);
     } catch (e) {
-      state.hasSave = false;
+      profileStore.activeId = 'p_1';
+      profileStore.profiles = [{
+        id: 'p_1',
+        name: 'ผู้เล่น 1',
+        avatar: PROFILE_AVATARS[0],
+        data: buildDefaultProfileData()
+      }];
+      applyProfileDataToState(null);
     }
   }
 
   function saveData() {
-    try {
-      var sw = (state.ko && state.ko.active && state.ko.savedWallet) ? state.ko.savedWallet : null;
-      var botsSource = sw ? sw.bots : state.bots;
-      var botsMeta = [];
-      var bi;
-      for (bi = 0; bi < botsSource.length; bi++) {
-        botsMeta.push({ name: botsSource[bi].name, score: botsSource[bi].score });
-      }
-      var savePlayerScore = sw ? sw.playerScore : state.playerScore;
-      var savePlayerDebt = sw ? sw.playerDebt : state.playerDebt;
-      var saveBotScore = sw ? sw.botScore : state.botScore;
-      var saveRoundNum = sw ? sw.roundNum : state.roundNum;
-      var saveNextStarter = sw ? sw.nextStarter : state.nextStarter;
-      var saveSettings = {
-        sound: state.settings.sound,
-        deck: state.settings.deck,
-        back: state.settings.back,
-        mode: state.settings.mode,
-        bet: sw ? sw.bet : state.settings.bet,
-        botCount: sw ? sw.botCount : state.settings.botCount,
-        koStake: state.settings.koStake,
-        seniorMode: !!state.settings.seniorMode
-      };
-      var payload = {
-        hasSave: state.hasSave,
-        startingMoney: state.startingMoney,
-        playerScore: savePlayerScore,
-        playerDebt: savePlayerDebt,
-        botScore: saveBotScore,
-        botsMeta: botsMeta,
-        totalWins: state.totalWins,
-        trophies: state.trophies,
-        bestNetWorth: Math.max(state.bestNetWorth, savePlayerScore - savePlayerDebt),
-        roundNum: saveRoundNum,
-        nextStarter: saveNextStarter,
-        settings: saveSettings
-      };
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    } catch (e) {
-      // Ignore storage errors
+    var payload = extractCurrentStatePayload();
+    var act = getActiveProfile();
+    if (act) {
+      act.data = payload;
+    } else {
+      profileStore.activeId = 'p_1';
+      profileStore.profiles = [{
+        id: 'p_1',
+        name: 'ผู้เล่น 1',
+        avatar: PROFILE_AVATARS[0],
+        data: payload
+      }];
     }
+    writeProfileStore();
   }
 
   /* ---------------- AUDIO (Web Audio API, Unlocked on Gesture) ---------------- */
@@ -1647,8 +1813,322 @@
     }
   }
 
+  function syncProfileHeaderBadges() {
+    var act = getActiveProfile();
+    var av = normalizeAvatarKey(act ? act.avatar : PROFILE_AVATARS[0]);
+    var nm = act ? act.name : 'ผู้เล่น 1';
+    applyAvatarMedallion(dom.titleProfileAvatar, av, 'av-md');
+    if (dom.titleProfileName) { dom.titleProfileName.textContent = nm; }
+    applyAvatarMedallion(dom.lobbyProfileAvatar, av, 'av-xs');
+    if (dom.lobbyProfileName) { dom.lobbyProfileName.textContent = nm; }
+  }
+
+  /* ---------------- LOCAL PROFILE SWITCHER & MANAGER ---------------- */
+  var profileFormState = {
+    mode: 'add', // 'add' | 'edit'
+    editingId: null,
+    avatar: PROFILE_AVATARS[0],
+    startCash: 100,
+    seniorMode: false,
+    confirmDelete: false
+  };
+
+  function closeProfileModal() {
+    if (dom.profileOverlay) {
+      dom.profileOverlay.className = 'overlay hidden';
+    }
+    profileFormState.confirmDelete = false;
+  }
+
+  function showProfileListView() {
+    profileFormState.confirmDelete = false;
+    if (dom.profileModalHeading) {
+      dom.profileModalHeading.textContent = '\uD83D\uDC65 เลือกผู้เล่น (เครื่องนี้)';
+    }
+    if (dom.profileListView) { dom.profileListView.className = ''; }
+    if (dom.profileFormView) { dom.profileFormView.className = 'hidden'; }
+    renderProfileCards();
+  }
+
+  function openProfileModal() {
+    unlockAudio();
+    sfxSelect();
+    saveData();
+    showProfileListView();
+    if (dom.profileOverlay) {
+      dom.profileOverlay.className = 'overlay';
+    }
+  }
+
+  function switchActiveProfile(profileId) {
+    var i, target = null;
+    for (i = 0; i < profileStore.profiles.length; i++) {
+      if (profileStore.profiles[i].id === profileId) {
+        target = profileStore.profiles[i];
+        break;
+      }
+    }
+    if (!target) { return; }
+    if (profileStore.activeId === profileId) {
+      closeProfileModal();
+      return;
+    }
+    saveData();
+    profileStore.activeId = profileId;
+    writeProfileStore();
+    applyProfileDataToState(target.data);
+    closeProfileModal();
+    syncTitleUI();
+    syncLobbyUI();
+    fitStage();
+    if (state.screen === 'lobby' && !state.hasSave) {
+      showTitleScreen();
+    }
+    showDragToast('สลับเป็น ' + target.name + ' แล้ว!', 'ok');
+  }
+
+  function syncProfileFormUI() {
+    var avBtns = document.querySelectorAll('#profile-avatar-choices .avatar-opt');
+    var i;
+    for (i = 0; i < avBtns.length; i++) {
+      avBtns[i].className = 'avatar-opt' + (avBtns[i].getAttribute('data-avatar') === profileFormState.avatar ? ' active' : '');
+    }
+    if (dom.btnProfileSeniorOpt) {
+      dom.btnProfileSeniorOpt.className = 'profile-senior-toggle' + (profileFormState.seniorMode ? ' is-on' : '');
+      dom.btnProfileSeniorOpt.innerHTML = '\uD83D\uDC53 โหมดผู้สูงวัย (ไพ่และตัวหนังสือใหญ่พิเศษ): <strong>' + (profileFormState.seniorMode ? 'เปิด' : 'ปิด') + '</strong>';
+    }
+    if (dom.btnProfileDelete) {
+      if (profileFormState.mode === 'edit' && profileStore.profiles.length > 1) {
+        dom.btnProfileDelete.className = 'btn btn-danger';
+        dom.btnProfileDelete.textContent = profileFormState.confirmDelete ? 'ยืนยันลบโปรไฟล์นี้?' : 'ลบโปรไฟล์';
+      } else {
+        dom.btnProfileDelete.className = 'btn btn-danger hidden';
+      }
+    }
+  }
+
+  function openProfileForm(mode, profileId) {
+    profileFormState.mode = mode;
+    profileFormState.editingId = profileId || null;
+    profileFormState.confirmDelete = false;
+
+    if (mode === 'edit') {
+      var i, p = null;
+      for (i = 0; i < profileStore.profiles.length; i++) {
+        if (profileStore.profiles[i].id === profileId) { p = profileStore.profiles[i]; break; }
+      }
+      if (!p) { showProfileListView(); return; }
+      if (dom.profileModalHeading) { dom.profileModalHeading.textContent = 'แก้ไขโปรไฟล์'; }
+      if (dom.profileNameInput) { dom.profileNameInput.value = p.name; }
+      profileFormState.avatar = normalizeAvatarKey(p.avatar);
+      profileFormState.seniorMode = !!(p.data && p.data.settings && p.data.settings.seniorMode);
+      if (dom.btnProfileSave) { dom.btnProfileSave.textContent = 'บันทึก'; }
+    } else {
+      var usedAv = {};
+      var j;
+      for (j = 0; j < profileStore.profiles.length; j++) {
+        usedAv[normalizeAvatarKey(profileStore.profiles[j].avatar)] = true;
+      }
+      var pickedAv = PROFILE_AVATARS[0];
+      for (j = 0; j < PROFILE_AVATARS.length; j++) {
+        if (!usedAv[PROFILE_AVATARS[j]]) { pickedAv = PROFILE_AVATARS[j]; break; }
+      }
+      if (dom.profileModalHeading) { dom.profileModalHeading.textContent = 'เพิ่มผู้เล่นใหม่'; }
+      if (dom.profileNameInput) { dom.profileNameInput.value = 'ผู้เล่น ' + (profileStore.profiles.length + 1); }
+      profileFormState.avatar = pickedAv;
+      profileFormState.seniorMode = false;
+      if (dom.btnProfileSave) { dom.btnProfileSave.textContent = 'สร้างโปรไฟล์'; }
+    }
+
+    if (dom.profileListView) { dom.profileListView.className = 'hidden'; }
+    if (dom.profileFormView) { dom.profileFormView.className = ''; }
+    syncProfileFormUI();
+  }
+
+  function renderProfileCards() {
+    if (!dom.profileCardsGrid) { return; }
+    dom.profileCardsGrid.innerHTML = '';
+    var i;
+    for (i = 0; i < profileStore.profiles.length; i++) {
+      (function (prof) {
+        var isAct = (prof.id === profileStore.activeId);
+        var d = prof.data || buildDefaultProfileData();
+        var cash = (typeof d.playerScore === 'number') ? d.playerScore : 100;
+        var wins = (typeof d.totalWins === 'number') ? d.totalWins : 0;
+        var trophies = (typeof d.trophies === 'number') ? d.trophies : 0;
+        var isSenior = !!(d.settings && d.settings.seniorMode);
+
+        var card = document.createElement('div');
+        card.className = 'profile-slot-card' + (isAct ? ' is-active' : '');
+        card.setAttribute('role', 'button');
+        card.setAttribute('tabindex', '0');
+
+        if (isAct) {
+          var actTag = document.createElement('span');
+          actTag.className = 'profile-active-tag';
+          actTag.textContent = 'กำลังเล่น';
+          card.appendChild(actTag);
+        }
+
+        var editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'profile-edit-btn';
+        editBtn.textContent = 'แก้ไข';
+        editBtn.onclick = function (e) {
+          if (e && e.stopPropagation) { e.stopPropagation(); }
+          unlockAudio();
+          sfxSelect();
+          openProfileForm('edit', prof.id);
+        };
+        card.appendChild(editBtn);
+
+        var av = document.createElement('div');
+        applyAvatarMedallion(av, prof.avatar, 'av-lg');
+        card.appendChild(av);
+
+        var nm = document.createElement('div');
+        nm.className = 'profile-card-name';
+        nm.textContent = prof.name;
+        card.appendChild(nm);
+
+        var cashEl = document.createElement('div');
+        cashEl.className = 'profile-card-cash';
+        cashEl.textContent = d.hasSave ? (cash + ' ฿') : 'ยังไม่เริ่มเล่น';
+        card.appendChild(cashEl);
+
+        var metaParts = ['ชนะ ' + wins + ' ตา'];
+        if (trophies > 0) { metaParts.push('\uD83C\uDFC6 ' + trophies); }
+        if (isSenior) { metaParts.push('\uD83D\uDC53 ผู้สูงวัย'); }
+        var metaEl = document.createElement('div');
+        metaEl.className = 'profile-card-meta';
+        metaEl.textContent = metaParts.join(' \u2022 ');
+        card.appendChild(metaEl);
+
+        card.onclick = function () {
+          unlockAudio();
+          sfxSelect();
+          switchActiveProfile(prof.id);
+        };
+        dom.profileCardsGrid.appendChild(card);
+      })(profileStore.profiles[i]);
+    }
+
+    if (profileStore.profiles.length < MAX_PROFILES) {
+      var addCard = document.createElement('div');
+      addCard.className = 'profile-slot-card is-add-card';
+      addCard.setAttribute('role', 'button');
+      addCard.setAttribute('tabindex', '0');
+      var plus = document.createElement('div');
+      plus.className = 'profile-add-plus';
+      plus.textContent = '+';
+      var lbl = document.createElement('div');
+      lbl.className = 'profile-add-label';
+      lbl.textContent = 'เพิ่มผู้เล่นใหม่';
+      addCard.appendChild(plus);
+      addCard.appendChild(lbl);
+      addCard.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        openProfileForm('add');
+      };
+      dom.profileCardsGrid.appendChild(addCard);
+    }
+  }
+
+  function saveProfileForm() {
+    var rawName = dom.profileNameInput ? dom.profileNameInput.value : '';
+    var cleanName = rawName.replace(/^\s+|\s+$/g, '');
+    if (!cleanName) {
+      sfxInvalid();
+      showDragToast('กรุณาใส่ชื่อผู้เล่นครับ!', 'error');
+      return;
+    }
+    if (cleanName.length > 14) { cleanName = cleanName.slice(0, 14); }
+
+    if (profileFormState.mode === 'edit') {
+      var i, p = null;
+      for (i = 0; i < profileStore.profiles.length; i++) {
+        if (profileStore.profiles[i].id === profileFormState.editingId) { p = profileStore.profiles[i]; break; }
+      }
+      if (!p) { showProfileListView(); return; }
+      p.name = cleanName;
+      p.avatar = profileFormState.avatar;
+      if (!p.data) { p.data = buildDefaultProfileData(); }
+      if (!p.data.settings) { p.data.settings = buildDefaultProfileData().settings; }
+      p.data.settings.seniorMode = !!profileFormState.seniorMode;
+
+      if (p.id === profileStore.activeId) {
+        state.settings.seniorMode = !!profileFormState.seniorMode;
+        saveData();
+        syncTitleUI();
+        syncLobbyUI();
+        fitStage();
+      } else {
+        writeProfileStore();
+      }
+      sfxSelect();
+      showDragToast('บันทึกโปรไฟล์ ' + p.name + ' แล้ว!', 'ok');
+      showProfileListView();
+    } else {
+      if (profileStore.profiles.length >= MAX_PROFILES) {
+        sfxInvalid();
+        showDragToast('เพิ่มได้สูงสุด ' + MAX_PROFILES + ' คนครับ!', 'error');
+        return;
+      }
+      saveData();
+      var newId = 'p_' + String(Date.now()) + '_' + Math.floor(Math.random() * 1000);
+      var newData = buildDefaultProfileData(null, profileFormState.seniorMode);
+      var newProf = {
+        id: newId,
+        name: cleanName,
+        avatar: profileFormState.avatar,
+        data: newData
+      };
+      profileStore.profiles.push(newProf);
+      profileStore.activeId = newId;
+      writeProfileStore();
+      applyProfileDataToState(newData);
+      closeProfileModal();
+      showTitleScreen();
+      syncLobbyUI();
+      fitStage();
+      sfxWin();
+      showDragToast('สร้างโปรไฟล์ ' + newProf.name + ' แล้ว — เลือกเงินตั้งต้นเริ่มเล่นได้เลย!', 'ok');
+    }
+  }
+
+  function deleteEditingProfile() {
+    if (profileStore.profiles.length <= 1) { return; }
+    if (!profileFormState.confirmDelete) {
+      profileFormState.confirmDelete = true;
+      sfxAlert();
+      syncProfileFormUI();
+      return;
+    }
+    var idx = -1;
+    var i;
+    for (i = 0; i < profileStore.profiles.length; i++) {
+      if (profileStore.profiles[i].id === profileFormState.editingId) { idx = i; break; }
+    }
+    if (idx === -1) { showProfileListView(); return; }
+    var removed = profileStore.profiles.splice(idx, 1)[0];
+    var wasActive = (removed.id === profileStore.activeId);
+    if (wasActive) {
+      profileStore.activeId = profileStore.profiles[0].id;
+      applyProfileDataToState(profileStore.profiles[0].data);
+    }
+    writeProfileStore();
+    syncTitleUI();
+    syncLobbyUI();
+    fitStage();
+    sfxSelect();
+    showDragToast('ลบโปรไฟล์ ' + removed.name + ' แล้ว', 'normal');
+    showProfileListView();
+  }
+
   function syncTitleUI() {
     syncSeniorModeUI();
+    syncProfileHeaderBadges();
     syncBankrollCardsUI();
     if (state.hasSave) {
       dom.titleContinuePanel.className = 'title-panel';
@@ -1737,34 +2217,34 @@
 
     if (dom.koLobbyPrize) {
       dom.koLobbyPrize.textContent = valid
-        ? ('ชนะรับ 3 เท่าของเงินเดิมพัน (+' + prize + ' ฿)')
-        : 'ชนะรับ 3 เท่าของเงินเดิมพัน';
+        ? ('ชนะรับ 3× (+' + prize + ' ฿)')
+        : 'ชนะรับ 3 เท่า';
     }
     if (dom.koLobbyNote) {
       if (cash <= 0) {
         dom.koLobbyNote.className = 'ko-info-note is-warn';
-        dom.koLobbyNote.textContent = '\u26A0\uFE0F ไม่มีเงิน (0 ฿) — ไปเล่นโหมดปกติเก็บเงินก่อนนะ!';
+        dom.koLobbyNote.textContent = '\u26A0\uFE0F ไม่มีเงิน (0 ฿) — เก็บเงินโหมดปกติก่อน';
       } else if (stake < KO_MIN_STAKE) {
         dom.koLobbyNote.className = 'ko-info-note is-warn';
-        dom.koLobbyNote.textContent = '\u26A0\uFE0F กรุณากรอกเงินเดิมพันตั้งแต่ 1 ถึง ' + cash + ' ฿';
+        dom.koLobbyNote.textContent = '\u26A0\uFE0F กรอกเงิน 1 – ' + cash + ' ฿';
       } else if (stake > cash) {
         dom.koLobbyNote.className = 'ko-info-note is-warn';
-        dom.koLobbyNote.textContent = '\u26A0\uFE0F เงินไม่พอ! คุณมีอยู่ ' + cash + ' ฿ (ขาดอีก ' + (stake - cash) + ' ฿)';
+        dom.koLobbyNote.textContent = '\u26A0\uFE0F เงินไม่พอ (มีอยู่ ' + cash + ' ฿)';
       } else {
         dom.koLobbyNote.className = 'ko-info-note';
-        dom.koLobbyNote.textContent = 'ทุนโต๊ะคนละ 500 ฿ \u2022 ที่ 1 รับ 3× \uD83C\uDFC6 \u2022 ที่ 2 คืนทุน 1× \uD83E\uDD48 (ห้ามกู้หนี้)';
+        dom.koLobbyNote.textContent = 'ทุนโต๊ะคนละ 500 ฿ \u2022 ที่ 1 รับ 3× \u2022 ที่ 2 คืนทุน';
       }
     }
     if (dom.btnToRules && state.settings.mode === 'knockout') {
       if (valid) {
         dom.btnToRules.disabled = false;
-        dom.btnToRules.textContent = '\uD83D\uDD25 เดิมพัน ' + stake + ' ฿ (ชิง 3× = +' + prize + ' ฿)! \u2192';
+        dom.btnToRules.textContent = '\uD83D\uDD25 เดิมพัน ' + stake + ' ฿ \u2192';
         dom.btnToRules.className = 'btn btn-ko-fire btn-xl btn-studio-next pulse-btn';
       } else {
         dom.btnToRules.disabled = true;
         dom.btnToRules.textContent = (cash <= 0)
-          ? 'ไม่มีเงินเข้าโต๊ะเดือด (0 ฿)'
-          : ((stake > cash) ? ('เงินไม่พอ (มี ' + cash + ' ฿)') : 'กรอกเงินเดิมพันก่อนเข้าโต๊ะ');
+          ? 'ไม่มีเงิน (0 ฿)'
+          : ((stake > cash) ? 'เงินไม่พอ' : 'กรอกเงินเดิมพัน');
         dom.btnToRules.className = 'btn btn-secondary btn-xl btn-studio-next btn-ko-locked';
       }
     }
@@ -1871,6 +2351,7 @@
     dom.rulesOverlay.className = 'overlay hidden';
     if (dom.tongOverlay) { dom.tongOverlay.className = 'overlay hidden'; }
     if (dom.koExitOverlay) { dom.koExitOverlay.className = 'overlay hidden'; }
+    if (dom.profileOverlay) { dom.profileOverlay.className = 'overlay hidden'; }
     dom.lobbyScreen.className = 'hidden';
     dom.rulesScreen.className = 'hidden';
     dom.gameScreen.className = 'hidden';
@@ -1890,6 +2371,7 @@
     }
     var iconSrc = getWealthIcon(net);
     syncSeniorModeUI();
+    syncProfileHeaderBadges();
     dom.btnSound.textContent = state.settings.sound ? 'เสียง' : 'ปิดเสียง';
     if (dom.lobbyWealthIcon) { dom.lobbyWealthIcon.src = iconSrc; }
 
@@ -2097,6 +2579,7 @@
     dom.rulesOverlay.className = 'overlay hidden';
     if (dom.tongOverlay) { dom.tongOverlay.className = 'overlay hidden'; }
     if (dom.koExitOverlay) { dom.koExitOverlay.className = 'overlay hidden'; }
+    if (dom.profileOverlay) { dom.profileOverlay.className = 'overlay hidden'; }
     dom.titleScreen.className = 'hidden';
     dom.rulesScreen.className = 'hidden';
     dom.gameScreen.className = 'hidden';
@@ -4979,15 +5462,15 @@
     var lastStake = (state.ko && state.ko.buyIn) ? state.ko.buyIn : (state.settings.koStake || 100);
     if (mainCash >= lastStake && lastStake >= KO_MIN_STAKE) {
       dom.btnNextRound.disabled = false;
-      dom.btnNextRound.textContent = '\uD83D\uDD25 ลุยอีกรอบ (-' + lastStake + ' ฿ ชิง +' + (lastStake * KO_MULTIPLIER) + ' ฿)';
+      dom.btnNextRound.textContent = '\uD83D\uDD25 ลุยอีกรอบ (-' + lastStake + ' ฿)';
       dom.btnNextRound.className = 'btn btn-ko-fire btn-large';
     } else if (mainCash > 0) {
       dom.btnNextRound.disabled = true;
-      dom.btnNextRound.textContent = 'เงินหลักเหลือ ' + mainCash + ' ฿ (เปลี่ยนยอดที่หน้าตั้งค่า)';
+      dom.btnNextRound.textContent = 'เงินไม่พอ (-' + lastStake + ' ฿)';
       dom.btnNextRound.className = 'btn btn-secondary btn-large btn-ko-locked';
     } else {
       dom.btnNextRound.disabled = true;
-      dom.btnNextRound.textContent = 'ไม่มีเงินลงรอบใหม่ (0 ฿)';
+      dom.btnNextRound.textContent = 'ไม่มีเงิน (0 ฿)';
       dom.btnNextRound.className = 'btn btn-secondary btn-large btn-ko-locked';
     }
   }
@@ -5942,6 +6425,55 @@
     }
     if (dom.btnTitleSenior) { dom.btnTitleSenior.onclick = handleSeniorModeToggle; }
     if (dom.btnLobbySenior) { dom.btnLobbySenior.onclick = handleSeniorModeToggle; }
+
+    // Local Multi-Player Profile Modal Events
+    if (dom.btnTitleProfile) { dom.btnTitleProfile.onclick = openProfileModal; }
+    if (dom.btnLobbyProfile) { dom.btnLobbyProfile.onclick = openProfileModal; }
+    if (dom.btnCloseProfile) {
+      dom.btnCloseProfile.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        closeProfileModal();
+      };
+    }
+    if (dom.btnProfileFormBack) {
+      dom.btnProfileFormBack.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        showProfileListView();
+      };
+    }
+    if (dom.btnProfileSave) {
+      dom.btnProfileSave.onclick = function () {
+        unlockAudio();
+        saveProfileForm();
+      };
+    }
+    if (dom.btnProfileDelete) {
+      dom.btnProfileDelete.onclick = function () {
+        unlockAudio();
+        deleteEditingProfile();
+      };
+    }
+    if (dom.btnProfileSeniorOpt) {
+      dom.btnProfileSeniorOpt.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        profileFormState.seniorMode = !profileFormState.seniorMode;
+        syncProfileFormUI();
+      };
+    }
+    var avatarBtns = document.querySelectorAll('#profile-avatar-choices .avatar-opt');
+    for (i = 0; i < avatarBtns.length; i++) {
+      (function (btn) {
+        btn.onclick = function () {
+          unlockAudio();
+          sfxSelect();
+          profileFormState.avatar = btn.getAttribute('data-avatar') || PROFILE_AVATARS[0];
+          syncProfileFormUI();
+        };
+      })(avatarBtns[i]);
+    }
 
     if (dom.btnFullscreen) { dom.btnFullscreen.onclick = handleFullscreenToggle; }
     if (dom.btnTitleFullscreen) { dom.btnTitleFullscreen.onclick = handleFullscreenToggle; }

@@ -20,7 +20,7 @@
   <link rel="icon"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23124a32'/%3E%3Crect x='14' y='8' width='36' height='48' rx='6' fill='%23ffffff' stroke='%23d4af37' stroke-width='3'/%3E%3Ctext x='32' y='40' font-size='26' text-anchor='middle' fill='%23d62828'%3E%E2%99%A5%3C/text%3E%3C/svg%3E">
   <title>ไพ่ผสมสิบ (ฉบับคุณยาย)</title>
-  <link rel="stylesheet" href="style.css?v=349">
+  <link rel="stylesheet" href="style.css?v=350">
 </head>
 
 <body class="deck-1 back-red">
@@ -43,12 +43,20 @@
            STEP 0: TITLE SCREEN (CONTINUE / NEW GAME)
            =================================================== -->
       <div id="title-screen">
-        <button type="button" id="btn-title-senior" class="hud-btn title-senior-btn"
-          title="โหมดผู้สูงวัย (ตัวหนังสือและไพ่ใหญ่พิเศษ)">
-          <span class="senior-tile-icon">&#128083;</span>
-          <span class="senior-tile-label">โหมดผู้สูงวัย</span>
-          <span id="title-senior-status" class="senior-tile-status">ปิด</span>
-        </button>
+        <div class="title-top-tiles">
+          <button type="button" id="btn-title-senior" class="hud-btn title-senior-btn"
+            title="โหมดผู้สูงวัย (ตัวหนังสือและไพ่ใหญ่พิเศษ)">
+            <span class="senior-tile-icon">&#128083;</span>
+            <span class="senior-tile-label">โหมดผู้สูงวัย</span>
+            <span id="title-senior-status" class="senior-tile-status">ปิด</span>
+          </button>
+          <button type="button" id="btn-title-profile" class="hud-btn title-profile-tile"
+            title="เปลี่ยนหรือเพิ่มผู้เล่นในเครื่องนี้">
+            <span id="title-profile-avatar" class="avatar-medallion av-md av-spade">&#9824;</span>
+            <span id="title-profile-name" class="senior-tile-label profile-tile-name">ผู้เล่น 1</span>
+            <span class="senior-tile-status profile-tile-sub">เปลี่ยนคน</span>
+          </button>
+        </div>
         <button type="button" id="btn-title-fullscreen" class="hud-btn title-fs-btn" title="โหมดเต็มจอ">เต็มจอ</button>
         <div class="title-hero">
           <div class="title-fan-art">
@@ -64,7 +72,7 @@
           </div>
 
           <h1 class="title-main-heading">ไพ่ผสมสิบ</h1>
-          <div class="title-edition-pill">ฉบับคุณยาย &bull; v3.4.9</div>
+          <div class="title-edition-pill">ฉบับคุณยาย &bull; v3.5.0</div>
         </div>
 
         <!-- Existing Save View (Continue vs New Game) -->
@@ -139,7 +147,12 @@
       <div id="lobby-screen" class="hidden">
         <div class="lobby-header">
           <div class="lobby-title-wrap">
-            <h1 class="lobby-title">ไพ่ผสมสิบ <span class="lobby-sub-badge">ฉบับคุณยาย</span></h1>
+            <h1 class="lobby-title">ไพ่ผสมสิบ</h1>
+            <button type="button" id="btn-lobby-profile" class="lobby-profile-chip" title="สลับผู้เล่นในเครื่องนี้">
+              <span id="lobby-profile-avatar" class="avatar-medallion av-xs av-spade">&#9824;</span>
+              <span id="lobby-profile-name">ผู้เล่น 1</span>
+              <span class="lobby-profile-caret">&#9662;</span>
+            </button>
           </div>
           <div class="lobby-header-actions">
             <div id="lobby-score-pill" class="lobby-wallet-card">
@@ -292,8 +305,7 @@
                   <span class="ko-mode-title">&#128293; โหมดโต๊ะเดือดคัดออก</span>
                   <span id="lobby-ko-trophy-pill" class="ko-trophy-pill">&#127942; 0</span>
                 </div>
-                <div class="ko-mode-sub">วางเดิมพันเอง &bull; ที่ 1 รับ <strong>3×</strong> &#127942; &bull; ที่ 2
-                  คืนทุน <strong>1×</strong> &#129352; &bull; ห้ามกู้</div>
+                <div class="ko-mode-sub">เดิมพันเอง &bull; ที่ 1 รับ <strong>3×</strong> &#127942; &bull; ที่ 2 คืนทุน &#129352;</div>
               </div>
             </div>
 
@@ -330,8 +342,8 @@
             <div class="ko-lobby-info hidden" id="lobby-ko-info">
               <div class="ko-stake-box">
                 <div class="ko-stake-top">
-                  <label for="ko-stake-input" class="ko-stake-lbl">เงินเดิมพันที่ลง</label>
-                  <strong id="ko-lobby-prize" class="ko-info-v ko-gold">ชนะรับ 3 เท่าของเงินเดิมพัน</strong>
+                  <label for="ko-stake-input" class="ko-stake-lbl">เงินเดิมพัน</label>
+                  <strong id="ko-lobby-prize" class="ko-info-v ko-gold">ชนะรับ 3 เท่า</strong>
                 </div>
                 <div class="ko-stake-input-row">
                   <div class="ko-stake-field">
@@ -354,8 +366,7 @@
                 <span class="ko-info-k">เรทเดือดขึ้นทุก 3 ตา</span>
                 <span class="ko-info-v ko-fire">10/20 &rarr; 20/40 &rarr; 30/60 &rarr; 50/100 ฿</span>
               </div>
-              <div id="ko-lobby-note" class="ko-info-note">ทุนโต๊ะคนละ 500 ฿ &bull; ที่ 1 รับ 3× &#127942; &bull; ที่ 2
-                คืนทุน 1× &#129352; (ห้ามกู้หนี้)</div>
+              <div id="ko-lobby-note" class="ko-info-note">ทุนโต๊ะคนละ 500 ฿ &bull; ที่ 1 รับ 3× &bull; ที่ 2 คืนทุน</div>
             </div>
 
             <div class="studio-cta-wrap">
@@ -971,6 +982,56 @@
         </div>
       </div>
 
+      <!-- Local Multi-Player Profile Switcher & Manager Modal -->
+      <div id="profile-overlay" class="overlay hidden">
+        <div class="modal-card profile-modal">
+          <div class="modal-header">
+            <h2 id="profile-modal-heading">&#128101; เลือกผู้เล่น (เครื่องนี้)</h2>
+            <button type="button" id="btn-close-profile" class="btn-close">&times;</button>
+          </div>
+
+          <!-- View 1: Profile List -->
+          <div id="profile-list-view">
+            <p class="profile-modal-sub">แยกเงิน สถิติ ถ้วยแชมป์ สำรับไพ่ และโหมดผู้สูงวัยของแต่ละคน (สูงสุด 6 คน)</p>
+            <div id="profile-cards-grid" class="profile-cards-grid"></div>
+          </div>
+
+          <!-- View 2: Add / Edit Profile Form -->
+          <div id="profile-form-view" class="hidden">
+            <div class="profile-form-group">
+              <label for="profile-name-input" class="profile-form-label">ชื่อผู้เล่น</label>
+              <input type="text" id="profile-name-input" class="profile-name-input" maxlength="14" placeholder="เช่น คุณยาย, คุณตา, ฟีม">
+            </div>
+
+            <div class="profile-form-group">
+              <div class="profile-form-label">เลือกตราสัญลักษณ์ประจำตัว</div>
+              <div id="profile-avatar-choices" class="profile-avatar-choices">
+                <button type="button" class="avatar-opt active" data-avatar="spade"><span class="avatar-medallion av-md av-spade">&#9824;</span></button>
+                <button type="button" class="avatar-opt" data-avatar="heart"><span class="avatar-medallion av-md av-heart">&#9829;</span></button>
+                <button type="button" class="avatar-opt" data-avatar="diamond"><span class="avatar-medallion av-md av-diamond">&#9830;</span></button>
+                <button type="button" class="avatar-opt" data-avatar="club"><span class="avatar-medallion av-md av-club">&#9827;</span></button>
+                <button type="button" class="avatar-opt" data-avatar="king"><span class="avatar-medallion av-md av-king">&#9818;</span></button>
+                <button type="button" class="avatar-opt" data-avatar="queen"><span class="avatar-medallion av-md av-queen">&#9819;</span></button>
+                <button type="button" class="avatar-opt" data-avatar="star"><span class="avatar-medallion av-md av-star">&#9733;</span></button>
+                <button type="button" class="avatar-opt" data-avatar="baht"><span class="avatar-medallion av-md av-baht">&#3647;</span></button>
+              </div>
+            </div>
+
+            <div class="profile-form-group">
+              <button type="button" id="btn-profile-senior-opt" class="profile-senior-toggle">
+                &#128083; โหมดผู้สูงวัย (ไพ่และตัวหนังสือใหญ่พิเศษ): <strong>ปิด</strong>
+              </button>
+            </div>
+
+            <div class="modal-actions profile-form-actions">
+              <button type="button" id="btn-profile-form-back" class="btn btn-secondary">&larr; กลับ</button>
+              <button type="button" id="btn-profile-delete" class="btn btn-danger hidden">ลบโปรไฟล์</button>
+              <button type="button" id="btn-profile-save" class="btn btn-gold">บันทึก</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- iPhone Fullscreen Guide Modal (shown on iOS Safari which restricts JS requestFullscreen) -->
       <div id="fullscreen-overlay" class="overlay hidden">
         <div class="modal-card confirm-modal">
@@ -1239,7 +1300,7 @@
     </div>
   </div>
 
-  <script src="game.js?v=349"></script>
+  <script src="game.js?v=350"></script>
   <!-- Online multiplayer paused for now: <script src="multiplayer.js?v=306"></script> -->
 </body>
 

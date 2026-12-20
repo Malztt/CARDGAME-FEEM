@@ -1,10 +1,10 @@
 CACHE MANIFEST
-# Version 3.4.9 - Epic cinematic Opening Tong (3x bonus) celebration showcase + fanfare
+# Version 3.5.0 - Multi-player local profiles (up to 6 saves on one device, safe non-destructive migration)
 
 CACHE:
 index.html
-style.css?v=349
-game.js?v=349
+style.css?v=350
+game.js?v=350
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg
