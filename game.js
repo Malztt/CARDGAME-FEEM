@@ -288,6 +288,17 @@
     dom.btnNextRound = $('btn-next-round');
     dom.btnResultLobby = $('btn-result-lobby');
 
+    // Epic Opening Tong Showcase Overlay
+    dom.tongOverlay = $('tong-overlay');
+    dom.tongModal = $('tong-modal');
+    dom.tongFxBurst = $('tong-fx-burst');
+    dom.tongCrownPill = $('tong-crown-pill');
+    dom.tongTitle = $('tong-title');
+    dom.tongSubtitle = $('tong-subtitle');
+    dom.tongCardsFan = $('tong-cards-fan');
+    dom.tongPayoutPill = $('tong-payout-pill');
+    dom.btnTongContinue = $('btn-tong-continue');
+
     dom.borrowOverlay = $('borrow-overlay');
     dom.borrowModalDesc = $('borrow-modal-desc');
     dom.btnBorrowHome = $('btn-borrow-home');
@@ -526,6 +537,31 @@
     playTone(1046.5, 0.32, 'triangle', 0.18, 0.36);
   }
 
+  function sfxTongFanfare(isPlayerWin) {
+    if (isPlayerWin) {
+      // Grand royal ascending brass/chime arpeggio + sparkle overtones
+      playTone(261.63, 0.28, 'triangle', 0.16, 0);
+      playTone(523.25, 0.14, 'triangle', 0.18, 0);
+      playTone(659.25, 0.14, 'triangle', 0.18, 0.09);
+      playTone(783.99, 0.15, 'triangle', 0.19, 0.18);
+      playTone(1046.5, 0.20, 'triangle', 0.20, 0.27);
+      playTone(1318.5, 0.20, 'sine',     0.17, 0.37);
+      playTone(1567.98, 0.42, 'triangle', 0.21, 0.47);
+      playTone(2093.0, 0.35, 'sine',     0.12, 0.52);
+      playTone(2637.0, 0.26, 'sine',     0.10, 0.62);
+      schedule(sfxCoinClink, 360);
+      schedule(sfxCoinClink, 620);
+    } else {
+      // Dramatic gong/bell impact for Bot Tong
+      playTone(220.0, 0.36, 'sawtooth', 0.11, 0);
+      playTone(329.63, 0.24, 'triangle', 0.16, 0);
+      playTone(440.0, 0.22, 'triangle', 0.17, 0.12);
+      playTone(554.37, 0.28, 'triangle', 0.17, 0.24);
+      playTone(659.25, 0.42, 'triangle', 0.18, 0.36);
+      schedule(sfxCoinClink, 380);
+    }
+  }
+
   function sfxLose() {
     playTone(440, 0.16, 'sine', 0.12, 0);
     playTone(370, 0.18, 'sine', 0.12, 0.16);
@@ -624,11 +660,18 @@
     for (r in counts) {
       if (counts.hasOwnProperty(r) && counts[r] >= 3) {
         var rankNum = parseInt(r, 10);
+        var matchedCards = [];
+        for (i = 0; i < hand5.length; i++) {
+          if (hand5[i].rank === rankNum) {
+            matchedCards.push(hand5[i]);
+          }
+        }
         return {
           type: 'tong',
           rank: rankNum,
           strength: getRankStrength(rankNum),
-          label: 'ตอง ' + RANK_LABELS[rankNum]
+          label: 'ตอง ' + RANK_LABELS[rankNum],
+          cards: matchedCards.slice(0, 3)
         };
       }
     }
@@ -1826,6 +1869,7 @@
     dom.borrowOverlay.className = 'overlay hidden';
     dom.rulesScreen.className = 'hidden';
     dom.rulesOverlay.className = 'overlay hidden';
+    if (dom.tongOverlay) { dom.tongOverlay.className = 'overlay hidden'; }
     if (dom.koExitOverlay) { dom.koExitOverlay.className = 'overlay hidden'; }
     dom.lobbyScreen.className = 'hidden';
     dom.rulesScreen.className = 'hidden';
@@ -2051,6 +2095,7 @@
     dom.borrowOverlay.className = 'overlay hidden';
     dom.rulesScreen.className = 'hidden';
     dom.rulesOverlay.className = 'overlay hidden';
+    if (dom.tongOverlay) { dom.tongOverlay.className = 'overlay hidden'; }
     if (dom.koExitOverlay) { dom.koExitOverlay.className = 'overlay hidden'; }
     dom.titleScreen.className = 'hidden';
     dom.rulesScreen.className = 'hidden';
@@ -3619,6 +3664,7 @@
     dom.resultOverlay.className = 'overlay hidden';
     dom.borrowOverlay.className = 'overlay hidden';
     dom.rulesScreen.className = 'hidden';
+    if (dom.tongOverlay) { dom.tongOverlay.className = 'overlay hidden'; }
     dom.playerChipDelta.className = 'chip-delta hidden';
     dom.botChipDelta.className = 'chip-delta hidden';
     showBotSpeech(botSwapped ? swapNotices[0] : '');
@@ -3756,12 +3802,112 @@
     }, 5 * stepDelay * 2 + 180);
   }
 
+  var tongContinueCallback = null;
+
+  function spawnTongSparkBurst(isPlayerWin) {
+    if (!dom.tongFxBurst) { return; }
+    dom.tongFxBurst.innerHTML = '';
+    var glyphs = isPlayerWin ? ['\u2605', '\u2726', '\u0E3F', '\u2728', '\u2605', '\u0E3F'] : ['\u2605', '\u2726', '\u0E3F', '\u2736'];
+    var count = 24;
+    var k;
+    for (k = 0; k < count; k++) {
+      var sp = document.createElement('span');
+      var glyph = glyphs[k % glyphs.length];
+      sp.className = 'tong-spark' + (glyph === '\u0E3F' ? ' spark-coin' : '') + (!isPlayerWin && k % 2 === 1 ? ' spark-red' : '');
+      sp.textContent = glyph;
+      sp.style.webkitTransform = 'translate3d(0, 0, 0) scale(0.4)';
+      sp.style.transform = 'translate3d(0, 0, 0) scale(0.4)';
+      dom.tongFxBurst.appendChild(sp);
+
+      (function (el, idx) {
+        var angle = (Math.PI * 2 * idx) / count + (Math.random() * 0.26 - 0.13);
+        var dist = 210 + Math.random() * 190;
+        var tx = Math.cos(angle) * dist;
+        var ty = Math.sin(angle) * dist * 0.78;
+        var rot = Math.round((Math.random() * 320) - 160);
+        schedule(function () {
+          var tf = 'translate3d(' + tx.toFixed(1) + 'px, ' + ty.toFixed(1) + 'px, 0) scale(1.25) rotate(' + rot + 'deg)';
+          el.style.webkitTransform = tf;
+          el.style.transform = tf;
+          el.style.opacity = '0';
+        }, 35 + (idx % 6) * 28);
+      })(sp, k);
+    }
+  }
+
+  function closeTongCelebration() {
+    if (dom.tongOverlay) {
+      dom.tongOverlay.className = 'overlay hidden';
+    }
+    if (dom.tongFxBurst) {
+      dom.tongFxBurst.innerHTML = '';
+    }
+    dom.playerChipDelta.className = 'chip-delta hidden';
+    dom.botChipDelta.className = 'chip-delta hidden';
+    var cb = tongContinueCallback;
+    tongContinueCallback = null;
+    if (cb) { cb(); }
+  }
+
+  function showTongCelebration(opts, onDone) {
+    if (!dom.tongOverlay || !dom.tongModal || !dom.tongCardsFan) {
+      if (onDone) { onDone(); }
+      return;
+    }
+    var isPl = !!opts.isPlayerWin;
+    dom.tongModal.className = 'tong-modal' + (isPl ? '' : ' is-bot-tong');
+    if (dom.tongCrownPill) {
+      dom.tongCrownPill.textContent = isPl
+        ? '\uD83D\uDC51 โบนัสตอง 3 เท่า! \uD83D\uDC51'
+        : '\uD83D\uDD25 โบนัสตอง 3 เท่า! \uD83D\uDD25';
+    }
+    if (dom.tongTitle) {
+      dom.tongTitle.textContent = opts.titleText || 'โบนัสตอง!';
+    }
+    if (dom.tongSubtitle) {
+      dom.tongSubtitle.textContent = opts.subText || '';
+    }
+    if (dom.tongPayoutPill) {
+      dom.tongPayoutPill.textContent = opts.payoutText || '';
+    }
+    if (dom.btnTongContinue) {
+      dom.btnTongContinue.textContent = opts.btnText || 'รับทราบ';
+    }
+
+    // Build 3 giant fanned hero cards (exact matched rank cards from winner's hand!)
+    dom.tongCardsFan.innerHTML = '';
+    var cards = opts.cards || [];
+    var ci;
+    for (ci = 0; ci < cards.length; ci++) {
+      var slot = document.createElement('div');
+      slot.className = 'tong-fan-item tong-pos-' + ci;
+      var cardDiv = createSpriteFaceDiv(cards[ci], ' card-tong-hero', '');
+      slot.appendChild(cardDiv);
+      dom.tongCardsFan.appendChild(slot);
+    }
+
+    // Re-trigger entrance animation cleanly
+    dom.tongOverlay.className = 'overlay hidden';
+    var _rf = dom.tongOverlay.offsetWidth;
+    void _rf;
+    dom.tongOverlay.className = 'overlay';
+
+    sfxTongFanfare(isPl);
+    spawnTongSparkBurst(isPl);
+    schedule(sfxCard, 90);
+    schedule(sfxCard, 210);
+    schedule(sfxCard, 330);
+
+    tongContinueCallback = onDone;
+  }
+
   function awardOpeningTongBonus(tongCheck, onComplete) {
     var tw = tongCheck.winner;
     var rate = getBetRate();
     var bc = getBotCount();
     var bonusEach = rate.tong;
     var compareSuffix = '';
+    var compareHeadline = '';
     if (tongCheck.all.length > 1) {
       var others = [];
       var ti;
@@ -3769,6 +3915,7 @@
         others.push(tongCheck.all[ti].name + ' (' + tongCheck.all[ti].tong.label + ')');
       }
       compareSuffix = ' ใหญ่กว่า ' + others.join(', ');
+      compareHeadline = '\u2694\uFE0F ชนะเทียบไพ่! ใหญ่กว่า ' + others.join(', ');
     }
 
     var totalWon = 0;
@@ -3776,8 +3923,9 @@
     var debtCleared = false;
     var playerPaid = 0;
     var bot0Delta = 0;
+    var isPlayerWinner = (tw.key === 'player');
 
-    if (tw.key === 'player') {
+    if (isPlayerWinner) {
       for (i = 0; i < bc; i++) {
         var bPay = Math.min(state.bots[i].score, bonusEach);
         state.bots[i].score -= bPay;
@@ -3798,11 +3946,8 @@
         if (curNet > state.bestNetWorth) { state.bestNetWorth = curNet; }
       }
 
-      sfxWin();
-      sfxCoinClink();
       showChipDelta(totalWon, bot0Delta, 'โบนัสตอง +' + totalWon + ' ฿');
       setStatus('โบนัสตอง! คุณเปิดได้ ' + tw.tong.label + compareSuffix + ' รับ +' + totalWon + ' ฿ จากทุกคน! (เล่นตานี้ต่อได้เลย)', true);
-      showDragToast('โบนัสตอง! คุณรับ +' + totalWon + ' ฿' + (debtCleared ? ' (ปลดหนี้หมดแล้ว!)' : ''), 'ok');
     } else {
       var winBotIdx = parseBotKeyIndex(tw.key);
       if (winBotIdx < 0 || winBotIdx >= bc) { winBotIdx = 0; }
@@ -3821,54 +3966,61 @@
       if (winBotIdx === 0) { bot0Delta = totalWon; }
       state.botScore = state.bots[0].score;
 
-      sfxAlert();
-      sfxCoinClink();
       showChipDelta(-playerPaid, bot0Delta, 'เสียโบนัสตอง -' + playerPaid + ' ฿');
       setSingleBotSpeech(winBotIdx, 'โบนัส' + tw.tong.label + '! +' + totalWon + ' ฿');
       setStatus('โบนัสตอง! ' + winBot.name + ' เปิดได้ ' + tw.tong.label + compareSuffix + ' รับ +' + totalWon + ' ฿ จากทุกคน! (เล่นตานี้ต่อ)', true);
-      showDragToast(winBot.name + ' ได้โบนัส' + tw.tong.label + ' (-' + playerPaid + ' ฿) เล่นต่อ!', 'error');
     }
 
     saveData();
     renderAll();
 
-    // In Knockout Mode, if Opening Tong bonus drained Player to 0 or drained ALL remaining bots to 0, end tournament cleanly!
+    // Check if Knockout Mode ends immediately from this Opening Tong bonus!
+    var koEndedFromTong = false;
     if (state.ko && state.ko.active) {
       var aliveAfterTong = 0;
       for (i = 0; i < bc; i++) {
         if (state.bots[i].score > 0) { aliveAfterTong++; }
       }
       if (state.playerScore <= 0 || aliveAfterTong === 0) {
-        schedule(function () {
-          dom.playerChipDelta.className = 'chip-delta hidden';
-          dom.botChipDelta.className = 'chip-delta hidden';
-          finishKnockoutFromTong(tw.key, tw.tong.label);
-        }, 1800);
-        return true;
+        koEndedFromTong = true;
       }
     }
 
-    schedule(function () {
-      dom.playerChipDelta.className = 'chip-delta hidden';
-      dom.botChipDelta.className = 'chip-delta hidden';
-    }, 3400);
+    var afterShowcase = function () {
+      if (koEndedFromTong) {
+        finishKnockoutFromTong(tw.key, tw.tong.label);
+        return;
+      }
+      if (bc === 1 && totalWon > 0) {
+        var fromSide = isPlayerWinner ? 'bot' : 'player';
+        var toSide = isPlayerWinner ? 'player' : 'bot';
+        state.busy = true;
+        flyMoneyPayment(fromSide, toSide, totalWon, function () {
+          state.busy = false;
+          schedule(onComplete, 450);
+        });
+      } else {
+        bounceCashMat(dom.playerMoneyPile);
+        if (onComplete) { onComplete(); }
+      }
+    };
 
-    if (bc === 1 && totalWon > 0) {
-      var fromSide = (tw.key === 'player') ? 'bot' : 'player';
-      var toSide = (tw.key === 'player') ? 'player' : 'bot';
-      state.busy = true;
-      flyMoneyPayment(fromSide, toSide, totalWon, function () {
-        state.busy = false;
-        schedule(onComplete, 900);
-      });
-    } else {
-      bounceCashMat(dom.playerMoneyPile);
-      state.busy = true;
-      schedule(function () {
-        state.busy = false;
-        onComplete();
-      }, 1500);
-    }
+    state.busy = true;
+    showTongCelebration({
+      isPlayerWin: isPlayerWinner,
+      titleText: (isPlayerWinner ? 'คุณเปิดได้ ' : (tw.name + ' เปิดได้ ')) + tw.tong.label + '!',
+      subText: compareHeadline || (isPlayerWinner
+        ? ('รับโบนัส 3 เท่าจากทุกคนทันที' + (debtCleared ? ' • ปลดหนี้หมดแล้ว!' : ' แล้วเล่นตานี้ต่อ!'))
+        : ('ทุกคนจ่ายโบนัส 3 เท่าให้ ' + tw.name + ' แล้วเล่นตานี้ต่อ!')),
+      payoutText: isPlayerWinner
+        ? ('รับโบนัส +' + totalWon + ' ฿' + (bc > 1 ? (' (' + bonusEach + ' ฿ × ' + bc + ' คน)') : ''))
+        : ('คุณจ่าย -' + playerPaid + ' ฿ • ' + tw.name + ' รับ +' + totalWon + ' ฿'),
+      btnText: koEndedFromTong ? 'ดูสรุปผลโต๊ะเดือด \u2192' : 'รับทราบ',
+      cards: tw.tong.cards || []
+    }, function () {
+      state.busy = false;
+      afterShowcase();
+    });
   }
 
   function startRoundFirstTurn() {
@@ -5624,6 +5776,14 @@
       showLobby();
     };
 
+    if (dom.btnTongContinue) {
+      dom.btnTongContinue.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        closeTongCelebration();
+      };
+    }
+
     dom.btnNextRound.onclick = function () {
       unlockAudio();
       sfxSelect();
@@ -5828,7 +5988,12 @@
       if (navigator && 'serviceWorker' in navigator && window.location) {
         var proto = window.location.protocol;
         var host = window.location.hostname;
-        if (proto === 'https:' || host === 'localhost' || host === '127.0.0.1') {
+        if (host === 'localhost' || host === '127.0.0.1') {
+          navigator.serviceWorker.getRegistrations().then(function (regs) {
+            var r;
+            for (r = 0; r < regs.length; r++) { regs[r].unregister(); }
+          });
+        } else if (proto === 'https:') {
           navigator.serviceWorker.register('./sw.js');
         }
       }

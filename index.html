@@ -20,7 +20,7 @@
   <link rel="icon"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23124a32'/%3E%3Crect x='14' y='8' width='36' height='48' rx='6' fill='%23ffffff' stroke='%23d4af37' stroke-width='3'/%3E%3Ctext x='32' y='40' font-size='26' text-anchor='middle' fill='%23d62828'%3E%E2%99%A5%3C/text%3E%3C/svg%3E">
   <title>ไพ่ผสมสิบ (ฉบับคุณยาย)</title>
-  <link rel="stylesheet" href="style.css?v=348">
+  <link rel="stylesheet" href="style.css?v=349">
 </head>
 
 <body class="deck-1 back-red">
@@ -64,7 +64,7 @@
           </div>
 
           <h1 class="title-main-heading">ไพ่ผสมสิบ</h1>
-          <div class="title-edition-pill">ฉบับคุณยาย &bull; v3.4.8</div>
+          <div class="title-edition-pill">ฉบับคุณยาย &bull; v3.4.9</div>
         </div>
 
         <!-- Existing Save View (Continue vs New Game) -->
@@ -787,6 +787,24 @@
       <!-- GPU Card & Money Flight Animation Layer -->
       <div id="fx-layer"></div>
 
+      <!-- Epic Opening Tong (3-of-a-Kind 3x Bonus) Celebration Overlay -->
+      <div id="tong-overlay" class="overlay hidden">
+        <div id="tong-fx-burst" class="tong-fx-burst"></div>
+        <div id="tong-modal" class="tong-modal">
+          <div class="tong-sunburst"></div>
+          <div class="tong-content">
+            <div id="tong-crown-pill" class="tong-crown-pill">&#128081; โบนัสตอง 3 เท่า! &#128081;</div>
+            <h2 id="tong-title" class="tong-title">คุณเปิดได้ ตอง K!</h2>
+            <p id="tong-subtitle" class="tong-subtitle">รับโบนัสทันทีจากทุกคนแล้วเล่นตานี้ต่อ!</p>
+            <div id="tong-cards-fan" class="tong-cards-fan"></div>
+            <div id="tong-payout-pill" class="tong-payout-pill">+15 ฿</div>
+            <div class="tong-actions">
+              <button type="button" id="btn-tong-continue" class="btn btn-gold btn-large pulse-btn">รับทราบ</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Round Result Overlay -->
       <div id="result-overlay" class="overlay hidden">
         <div class="modal-card result-modal">
@@ -1221,7 +1239,7 @@
     </div>
   </div>
 
-  <script src="game.js?v=348"></script>
+  <script src="game.js?v=349"></script>
   <!-- Online multiplayer paused for now: <script src="multiplayer.js?v=306"></script> -->
 </body>
 

@@ -5436,3 +5436,319 @@ body.senior-mode .btn-close {
   width: 46px;
   height: 46px;
 }
+
+/* ================= EPIC OPENING TONG CELEBRATION (โบนัสตอง 3 เท่า!) ================= */
+@-webkit-keyframes tongModalPop {
+  0% { opacity: 0; -webkit-transform: scale(0.58) translate3d(0, 28px, 0); }
+  65% { opacity: 1; -webkit-transform: scale(1.05) translate3d(0, -4px, 0); }
+  100% { opacity: 1; -webkit-transform: scale(1) translate3d(0, 0, 0); }
+}
+@keyframes tongModalPop {
+  0% { opacity: 0; transform: scale(0.58) translate3d(0, 28px, 0); }
+  65% { opacity: 1; transform: scale(1.05) translate3d(0, -4px, 0); }
+  100% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
+}
+
+@-webkit-keyframes tongSunPulse {
+  0% { opacity: 0.52; -webkit-transform: scale(0.92) rotate(0deg); }
+  50% { opacity: 0.9; -webkit-transform: scale(1.08) rotate(180deg); }
+  100% { opacity: 0.52; -webkit-transform: scale(0.92) rotate(360deg); }
+}
+@keyframes tongSunPulse {
+  0% { opacity: 0.52; transform: scale(0.92) rotate(0deg); }
+  50% { opacity: 0.9; transform: scale(1.08) rotate(180deg); }
+  100% { opacity: 0.52; transform: scale(0.92) rotate(360deg); }
+}
+
+@-webkit-keyframes tongCardSlamL {
+  0% { opacity: 0; -webkit-transform: translate3d(-46px, -70px, 0) scale(1.45) rotate(-28deg); }
+  75% { opacity: 1; -webkit-transform: translate3d(6px, 8px, 0) scale(0.97) rotate(-11deg); }
+  100% { opacity: 1; -webkit-transform: translate3d(6px, 6px, 0) scale(1) rotate(-12deg); }
+}
+@keyframes tongCardSlamL {
+  0% { opacity: 0; transform: translate3d(-46px, -70px, 0) scale(1.45) rotate(-28deg); }
+  75% { opacity: 1; transform: translate3d(6px, 8px, 0) scale(0.97) rotate(-11deg); }
+  100% { opacity: 1; transform: translate3d(6px, 6px, 0) scale(1) rotate(-12deg); }
+}
+
+@-webkit-keyframes tongCardSlamM {
+  0% { opacity: 0; -webkit-transform: translate3d(0, -86px, 0) scale(1.5) rotate(0deg); }
+  75% { opacity: 1; -webkit-transform: translate3d(0, -6px, 0) scale(0.97) rotate(0deg); }
+  100% { opacity: 1; -webkit-transform: translate3d(0, -8px, 0) scale(1.05) rotate(0deg); }
+}
+@keyframes tongCardSlamM {
+  0% { opacity: 0; transform: translate3d(0, -86px, 0) scale(1.5) rotate(0deg); }
+  75% { opacity: 1; transform: translate3d(0, -6px, 0) scale(0.97) rotate(0deg); }
+  100% { opacity: 1; transform: translate3d(0, -8px, 0) scale(1.05) rotate(0deg); }
+}
+
+@-webkit-keyframes tongCardSlamR {
+  0% { opacity: 0; -webkit-transform: translate3d(46px, -70px, 0) scale(1.45) rotate(28deg); }
+  75% { opacity: 1; -webkit-transform: translate3d(-6px, 8px, 0) scale(0.97) rotate(11deg); }
+  100% { opacity: 1; -webkit-transform: translate3d(-6px, 6px, 0) scale(1) rotate(12deg); }
+}
+@keyframes tongCardSlamR {
+  0% { opacity: 0; transform: translate3d(46px, -70px, 0) scale(1.45) rotate(28deg); }
+  75% { opacity: 1; transform: translate3d(-6px, 8px, 0) scale(0.97) rotate(11deg); }
+  100% { opacity: 1; transform: translate3d(-6px, 6px, 0) scale(1) rotate(12deg); }
+}
+
+@-webkit-keyframes tongPayoutPop {
+  0% { opacity: 0; -webkit-transform: scale(0.6); }
+  70% { opacity: 1; -webkit-transform: scale(1.1); }
+  100% { opacity: 1; -webkit-transform: scale(1); }
+}
+@keyframes tongPayoutPop {
+  0% { opacity: 0; transform: scale(0.6); }
+  70% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+#tong-overlay {
+  background-color: rgba(4, 14, 9, 0.86);
+  overflow: hidden;
+}
+
+.tong-fx-burst {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.tong-spark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 22px;
+  font-weight: bold;
+  color: #ffd54f;
+  text-shadow: 0 0 12px rgba(255, 213, 79, 0.9);
+  pointer-events: none;
+  opacity: 1;
+  -webkit-transition: -webkit-transform 1.15s cubic-bezier(0.12, 0.82, 0.25, 1), opacity 1.15s ease-out;
+  transition: transform 1.15s cubic-bezier(0.12, 0.82, 0.25, 1), opacity 1.15s ease-out;
+}
+
+.tong-spark.spark-coin {
+  color: #fff3b0;
+  font-size: 20px;
+}
+
+.tong-spark.spark-red {
+  color: #ffab91;
+  text-shadow: 0 0 12px rgba(255, 112, 67, 0.9);
+}
+
+.tong-modal {
+  position: relative;
+  z-index: 2;
+  width: 660px;
+  max-width: 92%;
+  padding: 26px 28px 24px 28px;
+  border-radius: 26px;
+  -webkit-border-radius: 26px;
+  border: 3px solid #ffd54f;
+  background-color: #103824;
+  background-image: -webkit-radial-gradient(center, ellipse cover, #236b41 0%, #103b25 65%, #071e12 100%);
+  background-image: radial-gradient(ellipse at center, #236b41 0%, #103b25 65%, #071e12 100%);
+  -webkit-box-shadow: 0 0 54px rgba(255, 213, 79, 0.52), 0 18px 46px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 0 54px rgba(255, 213, 79, 0.52), 0 18px 46px rgba(0, 0, 0, 0.65);
+  text-align: center;
+  overflow: hidden;
+  -webkit-animation: tongModalPop 0.45s cubic-bezier(0.2, 1.25, 0.35, 1) forwards;
+  animation: tongModalPop 0.45s cubic-bezier(0.2, 1.25, 0.35, 1) forwards;
+}
+
+.tong-modal.is-bot-tong {
+  border-color: #ffab66;
+  background-color: #3a140d;
+  background-image: -webkit-radial-gradient(center, ellipse cover, #6e2214 0%, #3b130b 65%, #1c0805 100%);
+  background-image: radial-gradient(ellipse at center, #6e2214 0%, #3b130b 65%, #1c0805 100%);
+  -webkit-box-shadow: 0 0 50px rgba(255, 118, 45, 0.48), 0 18px 46px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 0 50px rgba(255, 118, 45, 0.48), 0 18px 46px rgba(0, 0, 0, 0.7);
+}
+
+.tong-sunburst {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 560px;
+  height: 560px;
+  margin-left: -280px;
+  margin-top: -280px;
+  border-radius: 50%;
+  -webkit-border-radius: 50%;
+  background-image: -webkit-radial-gradient(center, circle, rgba(255, 224, 102, 0.36) 0%, rgba(255, 193, 7, 0.14) 38%, rgba(255, 193, 7, 0) 70%);
+  background-image: radial-gradient(circle at center, rgba(255, 224, 102, 0.36) 0%, rgba(255, 193, 7, 0.14) 38%, rgba(255, 193, 7, 0) 70%);
+  pointer-events: none;
+  -webkit-animation: tongSunPulse 7s linear infinite;
+  animation: tongSunPulse 7s linear infinite;
+}
+
+.tong-modal.is-bot-tong .tong-sunburst {
+  background-image: -webkit-radial-gradient(center, circle, rgba(255, 145, 77, 0.38) 0%, rgba(229, 57, 53, 0.16) 40%, rgba(229, 57, 53, 0) 70%);
+  background-image: radial-gradient(circle at center, rgba(255, 145, 77, 0.38) 0%, rgba(229, 57, 53, 0.16) 40%, rgba(229, 57, 53, 0) 70%);
+}
+
+.tong-content {
+  position: relative;
+  z-index: 2;
+}
+
+.tong-crown-pill {
+  display: inline-block;
+  padding: 6px 22px;
+  margin-bottom: 8px;
+  border-radius: 999px;
+  -webkit-border-radius: 999px;
+  background-color: #ffd54f;
+  background-image: -webkit-linear-gradient(top, #fff0a6, #f4b400);
+  background-image: linear-gradient(to bottom, #fff0a6, #f4b400);
+  color: #2c1900;
+  font-size: 17px;
+  font-weight: bold;
+  letter-spacing: 0.4px;
+  -webkit-box-shadow: 0 4px 16px rgba(255, 213, 79, 0.55);
+  box-shadow: 0 4px 16px rgba(255, 213, 79, 0.55);
+}
+
+.tong-modal.is-bot-tong .tong-crown-pill {
+  background-color: #ff7043;
+  background-image: -webkit-linear-gradient(top, #ffab66, #d84315);
+  background-image: linear-gradient(to bottom, #ffab66, #d84315);
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.tong-title {
+  margin: 0 0 6px 0;
+  font-size: 36px;
+  font-weight: bold;
+  color: #fff3b0;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.6), 0 0 22px rgba(255, 213, 79, 0.55);
+}
+
+.tong-modal.is-bot-tong .tong-title {
+  color: #ffe0b2;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.65), 0 0 22px rgba(255, 112, 67, 0.55);
+}
+
+.tong-subtitle {
+  margin: 0 0 18px 0;
+  font-size: 16px;
+  color: #d9f3e4;
+}
+
+.tong-modal.is-bot-tong .tong-subtitle {
+  color: #ffd6c9;
+}
+
+.tong-cards-fan {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  height: 176px;
+  margin-bottom: 18px;
+}
+
+.tong-fan-item {
+  margin: 0 -10px;
+  opacity: 0;
+}
+
+.tong-fan-item .card.card-tong-hero {
+  width: 112px;
+  height: 158px;
+  border-radius: 12px;
+  -webkit-border-radius: 12px;
+  border: 3px solid #ffd54f;
+  -webkit-box-shadow: 0 0 26px rgba(255, 213, 79, 0.72), 0 10px 24px rgba(0, 0, 0, 0.58);
+  box-shadow: 0 0 26px rgba(255, 213, 79, 0.72), 0 10px 24px rgba(0, 0, 0, 0.58);
+}
+
+.tong-modal.is-bot-tong .tong-fan-item .card.card-tong-hero {
+  border-color: #ffab66;
+  -webkit-box-shadow: 0 0 24px rgba(255, 112, 67, 0.65), 0 10px 24px rgba(0, 0, 0, 0.62);
+  box-shadow: 0 0 24px rgba(255, 112, 67, 0.65), 0 10px 24px rgba(0, 0, 0, 0.62);
+}
+
+.tong-fan-item.tong-pos-0 {
+  z-index: 1;
+  -webkit-animation: tongCardSlamL 0.46s cubic-bezier(0.2, 1.25, 0.35, 1) 0.06s forwards;
+  animation: tongCardSlamL 0.46s cubic-bezier(0.2, 1.25, 0.35, 1) 0.06s forwards;
+}
+
+.tong-fan-item.tong-pos-1 {
+  z-index: 3;
+  -webkit-animation: tongCardSlamM 0.46s cubic-bezier(0.2, 1.25, 0.35, 1) 0.18s forwards;
+  animation: tongCardSlamM 0.46s cubic-bezier(0.2, 1.25, 0.35, 1) 0.18s forwards;
+}
+
+.tong-fan-item.tong-pos-2 {
+  z-index: 2;
+  -webkit-animation: tongCardSlamR 0.46s cubic-bezier(0.2, 1.25, 0.35, 1) 0.30s forwards;
+  animation: tongCardSlamR 0.46s cubic-bezier(0.2, 1.25, 0.35, 1) 0.30s forwards;
+}
+
+.tong-payout-pill {
+  display: inline-block;
+  padding: 9px 26px;
+  margin-bottom: 18px;
+  border-radius: 16px;
+  -webkit-border-radius: 16px;
+  background-color: rgba(0, 0, 0, 0.36);
+  border: 2px solid #ffd54f;
+  color: #ffe57f;
+  font-size: 24px;
+  font-weight: bold;
+  -webkit-box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+  -webkit-animation: tongPayoutPop 0.42s ease-out 0.35s both;
+  animation: tongPayoutPop 0.42s ease-out 0.35s both;
+}
+
+.tong-modal.is-bot-tong .tong-payout-pill {
+  border-color: #ff8a80;
+  color: #ffd1cc;
+}
+
+.tong-actions {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-justify-content: center;
+  justify-content: center;
+}
+
+body.senior-mode .tong-title {
+  font-size: 42px;
+}
+
+body.senior-mode .tong-subtitle {
+  font-size: 20px;
+}
+
+body.senior-mode .tong-fan-item .card.card-tong-hero {
+  width: 126px;
+  height: 178px;
+}
+
+body.senior-mode .tong-cards-fan {
+  height: 196px;
+}
+
+body.senior-mode .tong-payout-pill {
+  font-size: 28px;
+}
+
+body.senior-mode #btn-tong-continue {
+  font-size: 24px;
+  padding: 14px 32px;
+  min-height: 58px;
+}
