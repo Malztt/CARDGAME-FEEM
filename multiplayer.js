@@ -44,10 +44,11 @@
     lastVersion: 0,
     lastRoundRendered: 0,
     lastDrawnIdSpoken: null,
-    lastTongRoundShown: 0,
+    lastTongRoundShown: null,
     lastEmoteIdShown: null,
     lastPromptKeySpoken: null,
-    lastResultVersionSpoken: 0,
+    lastResultRoundShown: null,
+    resultModalRevealed: false,
     lastSyncedCash: null,
     lastSyncedDebt: null,
     lastSyncedWins: 0,
@@ -364,6 +365,10 @@
     mp.room = null;
     mp.lastVersion = 0;
     mp.lastRoundRendered = 0;
+    mp.lastResultRoundShown = null;
+    mp.resultModalRevealed = false;
+    mp.lastTongRoundShown = null;
+    mp.lastPromptKeySpoken = null;
     saveMpSession();
   }
 
@@ -962,6 +967,8 @@
   function animateMpTransition(prevRoom, room) {
     if (!prevRoom || prevRoom.status !== 'PLAYING' || room.status !== 'PLAYING') { return; }
     if (prevRoom.roundNum !== room.roundNum) { return; }
+    // Never play card-flight transitions while already sitting at ROUND_END (e.g. players clicking Ready or leaving)
+    if (prevRoom.phase === 'ROUND_END' && room.phase === 'ROUND_END') { return; }
 
     // 1. Center Deck -> Spotlight 3D Flip!
     if (!prevRoom.drawnCard && room.drawnCard) {
@@ -1216,6 +1223,7 @@
     dom.mpLobbyScreen.className = '';
 
     dom.mpNameInput.value = mp.prefs.name || '';
+    rebuildMpCosmeticPills();
     syncPrefPills();
     refreshMpWalletBadge();
 
@@ -1250,6 +1258,52 @@
     var online = (typeof navigator === 'undefined' || navigator.onLine !== false);
     dom.mpNetPill.className = 'mp-net-pill ' + (online ? 'is-online' : 'is-offline');
     dom.mpNetPill.innerHTML = '<span class="mp-net-dot"></span> ' + (online ? 'พร้อมออนไลน์' : 'ออฟไลน์');
+  }
+
+  function rebuildMpCosmeticPills() {
+    if (typeof window.getOwnedCosmetics !== 'function') { return; }
+    var owned = window.getOwnedCosmetics();
+    var deckWrap = $('mp-deck-pills');
+    var backWrap = $('mp-back-pills');
+    var i;
+    if (deckWrap && owned.decks && owned.decks.length > 0) {
+      deckWrap.innerHTML = '';
+      for (i = 0; i < owned.decks.length; i++) {
+        (function (it) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'mp-pill' + (it.key === mp.prefs.deck ? ' active' : '');
+          b.setAttribute('data-mp-deck', it.key);
+          b.textContent = it.name;
+          b.onclick = function () {
+            mpSfxSelect();
+            mp.prefs.deck = it.key;
+            saveMpSession();
+            syncPrefPills();
+          };
+          deckWrap.appendChild(b);
+        })(owned.decks[i]);
+      }
+    }
+    if (backWrap && owned.backs && owned.backs.length > 0) {
+      backWrap.innerHTML = '';
+      for (i = 0; i < owned.backs.length; i++) {
+        (function (it) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'mp-pill' + (it.key === mp.prefs.back ? ' active' : '');
+          b.setAttribute('data-mp-back', it.key);
+          b.textContent = it.name;
+          b.onclick = function () {
+            mpSfxSelect();
+            mp.prefs.back = it.key;
+            saveMpSession();
+            syncPrefPills();
+          };
+          backWrap.appendChild(b);
+        })(owned.backs[i]);
+      }
+    }
   }
 
   function syncPrefPills() {
@@ -1435,6 +1489,9 @@
 
     if (room.status === 'WAITING') {
       mp.lastRoundRendered = 0;
+      mp.lastResultRoundShown = null;
+      mp.resultModalRevealed = false;
+      mp.lastTongRoundShown = null;
       mp.lastDisplayedMyCash = null;
       mp.wasMyTurn = false;
       mp.rc = {};
@@ -1460,9 +1517,11 @@
       mp.lastRoundRendered = room.roundNum;
       mp.lastDrawnIdSpoken = null;
       mp.lastPromptKeySpoken = null;
+      mp.resultModalRevealed = false;
       syncHandFromServer(room.myHand || [], true);
-      if (room.lastTongBonus && room.lastTongBonus.roundNum === room.roundNum && mp.lastTongRoundShown !== room.roundNum) {
-        mp.lastTongRoundShown = room.roundNum;
+      var tongRoundKey = String(room.code || '') + '_' + String(room.roundNum || 0);
+      if (room.lastTongBonus && room.lastTongBonus.roundNum === room.roundNum && mp.lastTongRoundShown !== tongRoundKey) {
+        mp.lastTongRoundShown = tongRoundKey;
         pendingTongCelebrate = room.lastTongBonus;
       }
     } else {
@@ -1494,10 +1553,11 @@
       }
     }
 
-    // Voice alert when you get a STEAL_KIN or CAN_THOK prompt!
+    // Voice alert when you get a STEAL_KIN or CAN_THOK prompt! (Keyed by round + phase + card, NOT version, so emotes never replay it!)
     var flNow = getMyTurnFlags();
     if (flNow.canStealKin || flNow.canThok) {
-      var pKey = String(room.version) + '_' + room.phase;
+      var pCardId = room.drawnCard ? room.drawnCard.id : (room.leftDiscardTop ? room.leftDiscardTop.id : String(room.deckCount));
+      var pKey = String(room.roundNum) + '_' + room.phase + '_' + pCardId;
       if (mp.lastPromptKeySpoken !== pKey) {
         mp.lastPromptKeySpoken = pKey;
         mpSfxAlert();
@@ -1528,6 +1588,12 @@
         if (pendingTongCelebrate) {
           var tb = pendingTongCelebrate;
           var isMyTong = (tb.winnerSeat === room.mySeat);
+          var tongVoiceKeys = isMyTong
+            ? ['tong']
+            : (typeof window.getBotEventVoiceKeys === 'function'
+              ? window.getBotEventVoiceKeys(tb.winnerName, 'bot_tong')
+              : ['opp_prefix', 'bot_tong']);
+          var tongVoiceMood = isMyTong ? 'excited' : 'oops';
           if (typeof window.showGrandCelebration === 'function') {
             window.showGrandCelebration({
               theme: 'tong',
@@ -1536,12 +1602,13 @@
               subText: 'รับโบนัสตอง 3 เท่าจากทุกคนทันทีแล้วเล่นตานี้ต่อ!',
               payoutText: (isMyTong ? 'รับโบนัส +' : (tb.winnerName + ' รับ +')) + tb.totalWon + ' ฿',
               btnText: 'รับทราบ',
-              voiceKey: 'tong',
+              voiceKeys: tongVoiceKeys,
+              voiceMood: tongVoiceMood,
               cards: tb.cards || []
             });
           } else {
             showToast('\uD83D\uDC51 โบนัสตอง! ' + tb.winnerName + ' ได้ ' + tb.label + ' (+' + tb.totalWon + ' ฿)', 'ok');
-            playMpVoice(['tong'], 'excited');
+            playMpVoice(tongVoiceKeys, tongVoiceMood);
           }
         }
       });
@@ -1552,11 +1619,17 @@
     if (room.phase === 'ROUND_END' && room.lastResult) {
       var lr = room.lastResult;
       renderMpResult(lr);
-      if (mp.lastResultVersionSpoken !== room.version) {
-        mp.lastResultVersionSpoken = room.version;
+      // Key strictly by room code + roundNum (NOT room.version!) so clicking Ready / leaving / stickers NEVER replays money flight, celebration, or voice!
+      var roundResultKey = String(room.code || '') + '_' + String(room.roundNum || 0);
+      if (mp.lastResultRoundShown !== roundResultKey) {
+        mp.lastResultRoundShown = roundResultKey;
+        mp.resultModalRevealed = false;
         var openSummaryNow = function () {
+          // Guard: if next round already started before timer fired, do nothing
+          if (!mp.active || !mp.room || mp.room.phase !== 'ROUND_END') { return; }
           if (lr.type === 'draw') {
             playMpVoice(['draw'], 'oops');
+            mp.resultModalRevealed = true;
             dom.mpResultOverlay.className = 'overlay';
             return;
           }
@@ -1568,6 +1641,12 @@
             for (wi = 0; wi < (lr.hands || []).length; wi++) {
               if (lr.hands[wi].seat === lr.winnerSeat) { winHandObj = lr.hands[wi]; break; }
             }
+            var grandSuffix = lr.isCourtWin ? 'bot_court' : 'bot_flush';
+            var mpGrandVoiceKeys = iWon
+              ? [lr.isCourtWin ? 'court' : 'flush']
+              : (typeof window.getBotEventVoiceKeys === 'function'
+                ? window.getBotEventVoiceKeys(lr.winnerName, grandSuffix)
+                : ['opp_prefix', grandSuffix]);
             window.showGrandCelebration({
               theme: lr.isCourtWin ? 'court' : 'flush',
               isPlayerWin: iWon,
@@ -1576,14 +1655,19 @@
               subText: lr.winLabel || '',
               payoutText: (iWon ? 'รับเงินรางวัล +' : (lr.winnerName + ' รับ +')) + lr.totalWon + ' ฿',
               btnText: 'ดูสรุปผล \u2192',
-              voiceKey: lr.isCourtWin ? 'court' : 'flush',
+              voiceKeys: mpGrandVoiceKeys,
+              voiceMood: iWon ? 'excited' : 'oops',
               cards: winHandObj ? winHandObj.hand.slice(0, 6) : []
             }, function () {
-              dom.mpResultOverlay.className = 'overlay';
+              mp.resultModalRevealed = true;
+              if (mp.active && mp.room && mp.room.phase === 'ROUND_END') {
+                dom.mpResultOverlay.className = 'overlay';
+              }
             });
           } else {
             if (lr.winType === 'thok') { playMpVoice([iWon ? 'win_thok' : 'bot_thok'], iWon ? 'excited' : 'oops'); }
             else { playMpVoice([iWon ? 'win_kin' : 'bot_kin'], iWon ? 'excited' : 'oops'); }
+            mp.resultModalRevealed = true;
             dom.mpResultOverlay.className = 'overlay';
           }
         };
@@ -1614,10 +1698,11 @@
         } else {
           mpSchedule(openSummaryNow, 380);
         }
-      } else {
+      } else if (mp.resultModalRevealed) {
         dom.mpResultOverlay.className = 'overlay';
       }
     } else {
+      mp.resultModalRevealed = false;
       dom.mpResultOverlay.className = 'overlay hidden';
     }
     scheduleBotStepIfNeeded();

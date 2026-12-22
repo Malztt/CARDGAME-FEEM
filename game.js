@@ -25,33 +25,148 @@
     6: '6', 7: '7', 8: '8', 9: '9', 10: '10',
     11: 'J', 12: 'Q', 13: 'K'
   };
-  var DECK_NAMES = {
-    deck1: 'คลาสสิก',
-    deck2: 'การ์ตูน',
-    deck3: 'ดำทอง',
-    deck4: 'ดาราทอง',
-    deck5: 'สีสัน'
-  };
+  /* ---------------- EXTENSIBLE COSMETIC CATALOGS (FREE + SHOP ITEMS) ----------------
+     To add new Decks, Backs, or Table Themes in the future:
+     just append 1 entry here + add its CSS class (.sprite-<key> / .back-pos-<key> / body.table-<key> + .dot-<key>).
+     Side-expand selectors, Shop modal, Profile inventory, and Online lobby update automatically! */
+  var DECK_CATALOG = [
+    { key: 'deck1', name: 'คลาสสิก', desc: 'ไพ่ขาวเรียบหรู คมชัด', price: 0, badge: '' },
+    { key: 'deck2', name: 'การ์ตูน', desc: 'การ์ตูนน่ารัก ตัวเลขใหญ่', price: 0, badge: '' },
+    { key: 'deck3', name: 'ดำทอง', desc: 'พื้นดำลายทอง ถนอมสายตา', price: 0, badge: '' },
+    { key: 'deck4', name: 'ดาราทอง', desc: 'กรมท่าทอง หรูหราสไตล์ดารา', price: 2000, badge: '' },
+    { key: 'deck5', name: 'สีสัน', desc: 'แยก 4 สีตามดอก ดูง่ายมาก', price: 2000, badge: '' },
+    { key: 'deck6', name: 'ไทยทองคำ', desc: 'มรกตลายไทย ขุนศึก-ราชินี-พระราชาทรงชฎา', price: 2000, badge: 'ใหม่' },
+    { key: 'deck7', name: 'แมวเหมียวพาสเทล', desc: 'แยก 4 สีพาสเทล สดใส แก๊งแมวราชาสุดคิวท์', price: 2000, badge: 'ใหม่' },
+    { key: 'deck8', name: 'คริมสันรอยัล', desc: 'แดงกำมะหยี่แชมเปญโกลด์ สง่างามระดับ VIP', price: 2000, badge: 'ใหม่' },
+    { key: 'deck9', name: 'หินอ่อนโรสโกลด์', desc: 'ลายหินอ่อนไข่มุก ตัดขอบโรสโกลด์ละมุนตา', price: 2000, badge: 'VIP' },
+    { key: 'deck10', name: 'พิกเซลอาร์ต', desc: 'ไพ่พิกเซลย้อนยุคน่ารัก แยก 4 สีสดใส', price: 2000, badge: 'ใหม่' },
+    { key: 'deck11', name: 'ตัวต่อเลโก้', desc: 'ไพ่บล็อกตัวต่อ 3 มิติ อัศวิน-ราชินี-ราชา', price: 2000, badge: 'ใหม่' },
+    { key: 'deck12', name: 'ริมทะเลซัมเมอร์', desc: 'ไพ่คลื่นทะเลสดใส ธีมพักร้อนสุดชิล', price: 2000, badge: 'ใหม่' },
+    { key: 'deck13', name: 'GOT7 อากาเซ่', desc: 'ไพ่คอลเลกชัน GOT7 ครบ 7 เมมเบอร์และลายเซ็นสุดพิเศษ', price: 5000, badge: 'VIP' }
+  ];
 
-  var DECK_DESCS = {
-    deck1: 'ไพ่ขาวเรียบหรู คมชัด',
-    deck2: 'การ์ตูนน่ารัก ตัวเลขใหญ่',
-    deck3: 'พื้นดำลายทอง ถนอมสายตา',
-    deck4: 'กรมท่าทอง หรูหราสไตล์ดารา',
-    deck5: 'แยก 4 สีตามดอก ดูง่ายมาก'
-  };
+  var BACK_CATALOG = [
+    { key: 'red', name: 'แดง', desc: 'ลายหลังไพ่แดงคลาสสิก', price: 0, badge: '' },
+    { key: 'blue', name: 'น้ำเงิน', desc: 'ลายหลังไพ่น้ำเงินเรียบหรู', price: 0, badge: '' },
+    { key: 'green', name: 'เขียว', desc: 'ลายหลังไพ่เขียวมรกต', price: 0, badge: '' },
+    { key: 'gold', name: 'ดำทอง', desc: 'ลายหลังไพ่ดำทองหรูหรา', price: 1000, badge: '' },
+    { key: 'sun', name: 'เหลือง', desc: 'ลายหลังไพ่เหลืองสดใส', price: 1000, badge: '' },
+    { key: 'purple', name: 'ม่วง', desc: 'ลายหลังไพ่ม่วงลายวิจิตร', price: 1000, badge: '' },
+    { key: 'back_thai', name: 'ลายไทยกนกทอง', desc: 'ลายกนกบัวทองบนพื้นเขียวนิล สุดวิจิตร', price: 1000, badge: 'ใหม่' },
+    { key: 'back_phoenix', name: 'หงส์เพลิงทอง', desc: 'หงส์คู่ทองคำบนพื้นแดงทับทิม สง่างาม', price: 1000, badge: 'ใหม่' },
+    { key: 'back_koi', name: 'ปลาคราฟมงคล', desc: 'ปลาคราฟคู่หยินหยางท่ามกลางดอกบัวทอง', price: 1000, badge: 'ใหม่' },
+    { key: 'back_sakura', name: 'ซากุระจันทร์เพ็ญ', desc: 'จันทร์เพ็ญสีทองและกิ่งซากุระยามค่ำคืน', price: 1000, badge: 'ใหม่' },
+    { key: 'back_peacock', name: 'นกยูงมรกต', desc: 'แววนกยูงสีครามทองบนพื้นหยกมรกต', price: 1000, badge: 'ใหม่' },
+    { key: 'back_dragon', name: 'มังกรทอง VIP', desc: 'มังกรทองคำเปลวบนพื้นนิลดำ หรูหราที่สุด', price: 1000, badge: 'VIP' },
+    { key: 'back_brick', name: 'ตัวต่อดำทอง', desc: 'หลังไพ่บล็อกตัวต่อสีดำตัดลายทองหรูหรา', price: 1000, badge: 'ใหม่' },
+    { key: 'back_beach', name: 'เข็มทิศริมทะเล', desc: 'คลื่นสีฟ้าเข็มทิศหอยเชลล์และใบมะพร้าว', price: 1000, badge: 'ใหม่' },
+    { key: 'back_got7', name: 'อากาเซ่ GOT7', desc: 'หลังไพ่นกอากาเซ่เขียวนีออนและมงกุฎ GOT7', price: 2000, badge: 'VIP' }
+  ];
+
+  var TABLE_CATALOG = [
+    { key: 'emerald', name: 'เขียวคลาสสิก', desc: 'สักหลาดเขียวต้นตำรับ สบายตา', price: 0, badge: '' },
+    { key: 'crimson', name: 'กำมะหยี่แดง', desc: 'โต๊ะกำมะหยี่แดงหรู ขอบทองคลาสสิก', price: 1000, badge: '' },
+    { key: 'royal', name: 'น้ำเงิน VIP', desc: 'โต๊ะน้ำเงินรอยัล ขอบทองเรียบหรู', price: 1000, badge: '' },
+    { key: 'teak', name: 'ไม้สักทอง', desc: 'โต๊ะไม้สักทองโบราณ สุดคลาสสิก', price: 1000, badge: '' },
+    { key: 'purple', name: 'ม่วงอเมทิสต์', desc: 'สักหลาดม่วงกำมะหยี่ ขอบแชมเปญโกลด์', price: 1000, badge: 'ใหม่' },
+    { key: 'jade', name: 'หยกโบราณ', desc: 'โต๊ะหยกเขียวอมฟ้า สงบเย็นสบายตา', price: 1000, badge: 'ใหม่' },
+    { key: 'midnight', name: 'ดำมิดไนท์ VIP', desc: 'โต๊ะนิลดำสนิท ไพ่เด่นคมชัดระดับคาสิโน', price: 1000, badge: 'VIP' },
+    { key: 'sakura', name: 'ไม้ซากุระ', desc: 'โต๊ะไม้โรสวูดชมพูอบอุ่น ขอบโรสโกลด์', price: 1000, badge: 'ใหม่' }
+  ];
+
+  var DECK_NAMES = {};
+  var DECK_DESCS = {};
+  var BACK_NAMES = {};
+  var TABLE_THEMES = {};
+  (function buildCatalogLookups() {
+    var ci;
+    for (ci = 0; ci < DECK_CATALOG.length; ci++) {
+      DECK_NAMES[DECK_CATALOG[ci].key] = DECK_CATALOG[ci].name;
+      DECK_DESCS[DECK_CATALOG[ci].key] = DECK_CATALOG[ci].desc;
+    }
+    for (ci = 0; ci < BACK_CATALOG.length; ci++) {
+      BACK_NAMES[BACK_CATALOG[ci].key] = BACK_CATALOG[ci].name;
+    }
+    for (ci = 0; ci < TABLE_CATALOG.length; ci++) {
+      TABLE_THEMES[TABLE_CATALOG[ci].key] = TABLE_CATALOG[ci];
+    }
+  })();
+
+  function getCatalogByType(type) {
+    if (type === 'deck') { return DECK_CATALOG; }
+    if (type === 'back') { return BACK_CATALOG; }
+    return TABLE_CATALOG;
+  }
+
+  function getCatalogItem(type, key) {
+    var list = getCatalogByType(type);
+    var i;
+    for (i = 0; i < list.length; i++) {
+      if (list[i].key === key) { return list[i]; }
+    }
+    return null;
+  }
+
+  function getOwnedListForType(type) {
+    if (type === 'deck') { return state.ownedDecks || []; }
+    if (type === 'back') { return state.ownedBacks || []; }
+    return state.unlockedThemes || [];
+  }
+
+  function isCosmeticOwned(type, key) {
+    var item = getCatalogItem(type, key);
+    if (!item) { return false; }
+    if (!item.price || item.price <= 0) { return true; }
+    var list = getOwnedListForType(type);
+    return (list.indexOf(key) !== -1);
+  }
+
+  function grantCosmetic(type, key) {
+    if (type === 'deck') {
+      if (!state.ownedDecks) { state.ownedDecks = []; }
+      if (state.ownedDecks.indexOf(key) === -1) { state.ownedDecks.push(key); }
+    } else if (type === 'back') {
+      if (!state.ownedBacks) { state.ownedBacks = []; }
+      if (state.ownedBacks.indexOf(key) === -1) { state.ownedBacks.push(key); }
+    } else {
+      if (!state.unlockedThemes) { state.unlockedThemes = ['emerald']; }
+      if (state.unlockedThemes.indexOf(key) === -1) { state.unlockedThemes.push(key); }
+    }
+  }
+
+  function getOwnedCountByType(type) {
+    var list = getCatalogByType(type);
+    var cnt = 0;
+    var i;
+    for (i = 0; i < list.length; i++) {
+      if (isCosmeticOwned(type, list[i].key)) { cnt++; }
+    }
+    return cnt;
+  }
+
+  function getUnownedShopCount() {
+    var types = ['deck', 'back', 'table'];
+    var t, i, cnt = 0;
+    for (t = 0; t < types.length; t++) {
+      var list = getCatalogByType(types[t]);
+      for (i = 0; i < list.length; i++) {
+        if (list[i].price > 0 && !isCosmeticOwned(types[t], list[i].key)) { cnt++; }
+      }
+    }
+    return cnt;
+  }
   var BET_RATES = {
-    low:  { key: 'low',  label: 'กิน 1฿ / ถก 2฿',   kin: 1,  thok: 2,  tong: 3,  flush: 4,  court: 5 },
-    mid:  { key: 'mid',  label: 'กิน 5฿ / ถก 10฿',  kin: 5,  thok: 10, tong: 15, flush: 20, court: 25 },
+    low: { key: 'low', label: 'กิน 1฿ / ถก 2฿', kin: 1, thok: 2, tong: 3, flush: 4, court: 5 },
+    mid: { key: 'mid', label: 'กิน 5฿ / ถก 10฿', kin: 5, thok: 10, tong: 15, flush: 20, court: 25 },
     high: { key: 'high', label: 'กิน 20฿ / ถก 40฿', kin: 20, thok: 40, tong: 60, flush: 80, court: 100 }
   };
   var KO_START_CHIPS = 500;
   var KO_MIN_STAKE = 1;
   var KO_MULTIPLIER = 3;
   var KO_LEVELS = [
-    { level: 1, name: 'Lv.1',        label: 'กิน 10 / ถก 20 ฿',  shortLabel: '10/20฿',  kin: 10, thok: 20,  tong: 30,  flush: 40,  court: 50 },
-    { level: 2, name: 'Lv.2',        label: 'กิน 20 / ถก 40 ฿',  shortLabel: '20/40฿',  kin: 20, thok: 40,  tong: 60,  flush: 80,  court: 100 },
-    { level: 3, name: 'Lv.3',        label: 'กิน 30 / ถก 60 ฿',  shortLabel: '30/60฿',  kin: 30, thok: 60,  tong: 90,  flush: 120, court: 150 },
+    { level: 1, name: 'Lv.1', label: 'กิน 10 / ถก 20 ฿', shortLabel: '10/20฿', kin: 10, thok: 20, tong: 30, flush: 40, court: 50 },
+    { level: 2, name: 'Lv.2', label: 'กิน 20 / ถก 40 ฿', shortLabel: '20/40฿', kin: 20, thok: 40, tong: 60, flush: 80, court: 100 },
+    { level: 3, name: 'Lv.3', label: 'กิน 30 / ถก 60 ฿', shortLabel: '30/60฿', kin: 30, thok: 60, tong: 90, flush: 120, court: 150 },
     { level: 4, name: 'Lv.4 เดือด!', label: 'กิน 50 / ถก 100 ฿', shortLabel: '50/100฿', kin: 50, thok: 100, tong: 150, flush: 200, court: 250 }
   ];
   var STORAGE_KEY = 'phasomsip_grandma_v6'; // Legacy single-save key (kept untouched as backup!)
@@ -79,13 +194,7 @@
     el.textContent = AVATAR_SYMBOLS[key];
   }
 
-  /* ---------------- v4.0.1 TABLE THEMES (BUYABLE OR MILESTONE FREE), PLAYER RANKS, BOT PERSONALITIES ---------------- */
-  var TABLE_THEMES = {
-    emerald: { key: 'emerald', name: 'เขียวคลาสสิก', price: 0,   minWins: 0,  unlockText: '' },
-    crimson: { key: 'crimson', name: 'กำมะหยี่แดง',  price: 0,   minWins: 0,  unlockText: '' },
-    royal:   { key: 'royal',   name: 'น้ำเงิน VIP',   price: 150, minWins: 5,  unlockText: 'ซื้อปลดล็อก 150 ฿ หรือชนะครบ 5 ตา' },
-    teak:    { key: 'teak',    name: 'ไม้สักทอง',     price: 300, minWins: 10, unlockText: 'ซื้อปลดล็อก 300 ฿ หรือชนะครบ 10 ตา' }
-  };
+  /* ---------------- PLAYER RANKS & BOT PERSONALITIES ---------------- */
 
   var SPOKEN_RANKS = {
     1: 'เอซ', 2: 'สอง', 3: 'สาม', 4: 'สี่', 5: 'ห้า',
@@ -102,18 +211,18 @@
   }
 
   var PLAYER_RANKS = [
-    { minScore: 0,    icon: '\uD83C\uDF31', title: 'มือใหม่หัดจั่ว' },
-    { minScore: 3,    icon: '\uD83C\uDCCF', title: 'เซียนวงน้ำชา' },
-    { minScore: 10,   icon: '\u2B50',       title: 'ขาใหญ่ประจำซอย' },
-    { minScore: 25,   icon: '\uD83D\uDC8E', title: 'เจ้าแม่ผสมสิบ' },
-    { minScore: 50,   icon: '\uD83D\uDC51', title: 'ตำนานโต๊ะเดือด' }
+    { minScore: 0, icon: '\uD83C\uDF31', title: 'มือใหม่หัดจั่ว' },
+    { minScore: 3, icon: '\uD83C\uDCCF', title: 'เซียนวงน้ำชา' },
+    { minScore: 10, icon: '\u2B50', title: 'ขาใหญ่ประจำซอย' },
+    { minScore: 25, icon: '\uD83D\uDC8E', title: 'เจ้าแม่ผสมสิบ' },
+    { minScore: 50, icon: '\uD83D\uDC51', title: 'ตำนานโต๊ะเดือด' }
   ];
 
   var BOT_PERSONALITIES = {
-    safe:  { key: 'safe',  label: 'สายเซฟ',   avatar: '\u2663', passMult: 0.35, jackpotBonus: 0.65, pickDelta: 65 },
-    bold:  { key: 'bold',  label: 'สายห้าว',   avatar: '\u2665', passMult: 1.40, jackpotBonus: 1.45, pickDelta: 85 },
-    sharp: { key: 'sharp', label: 'สายจำไพ่',  avatar: '\u2660', passMult: 1.05, jackpotBonus: 1.15, pickDelta: 72 },
-    chill: { key: 'chill', label: 'สายชิล',    avatar: '\u2666', passMult: 0.85, jackpotBonus: 0.95, pickDelta: 75 }
+    safe: { key: 'safe', label: 'สายเซฟ', avatar: '\u2663', passMult: 0.35, jackpotBonus: 0.65, pickDelta: 65 },
+    bold: { key: 'bold', label: 'สายห้าว', avatar: '\u2665', passMult: 1.40, jackpotBonus: 1.45, pickDelta: 85 },
+    sharp: { key: 'sharp', label: 'สายจำไพ่', avatar: '\u2660', passMult: 1.05, jackpotBonus: 1.15, pickDelta: 72 },
+    chill: { key: 'chill', label: 'สายชิล', avatar: '\u2666', passMult: 0.85, jackpotBonus: 0.95, pickDelta: 75 }
   };
   var BOT_PERSONALITY_KEYS = ['safe', 'bold', 'sharp', 'chill'];
 
@@ -129,13 +238,7 @@
   }
 
   function isTableThemeUnlocked(themeKey) {
-    var t = TABLE_THEMES[themeKey];
-    if (!t) { return true; }
-    if (t.price <= 0 && t.minWins <= 0) { return true; }
-    if (state.unlockedThemes && state.unlockedThemes.indexOf(themeKey) !== -1) {
-      return true;
-    }
-    return (state.totalWins >= t.minWins || state.trophies > 0);
+    return isCosmeticOwned('table', themeKey);
   }
 
   function getPlayerRank(wins, trophies, bestNet) {
@@ -188,7 +291,11 @@
     totalWins: 0,
     trophies: 0,       // Knockout mode championships won!
     bestNetWorth: 100,
-    unlockedThemes: ['emerald', 'crimson'],
+    unlockedThemes: ['emerald'],
+    ownedDecks: [],
+    ownedBacks: [],
+    openCosmeticDrawer: null, // null | 'deck' | 'back' | 'table'
+    shopTab: 'deck',          // 'deck' | 'back' | 'table'
     stats: buildDefaultStats(),
     roundNum: 1,
     nextStarter: 'player', // 'player' | 'bot_0' | 'bot_1' | 'bot_2' — winner of previous round goes first next round
@@ -353,6 +460,37 @@
     dom.btnThemeBuyCancel = $('btn-theme-buy-cancel');
     dom.btnThemeBuyConfirm = $('btn-theme-buy-confirm');
 
+    // Shop & Side-Expand Cosmetic Drawers
+    dom.btnLobbyShop = $('btn-lobby-shop');
+    dom.lobbyShopBadge = $('lobby-shop-badge');
+    dom.btnStudioShop = $('btn-studio-shop');
+    dom.fanRowDeck = $('fan-row-deck');
+    dom.fanTriggerDeck = $('fan-trigger-deck');
+    dom.fanThumbDeck = $('fan-thumb-deck');
+    dom.fanValDeck = $('fan-val-deck');
+    dom.fanCountDeck = $('fan-count-deck');
+    dom.fanTrayDeck = $('fan-tray-deck');
+
+    dom.fanRowBack = $('fan-row-back');
+    dom.fanTriggerBack = $('fan-trigger-back');
+    dom.fanThumbBack = $('fan-thumb-back');
+    dom.fanValBack = $('fan-val-back');
+    dom.fanCountBack = $('fan-count-back');
+    dom.fanTrayBack = $('fan-tray-back');
+
+    dom.fanRowTable = $('fan-row-table');
+    dom.fanTriggerTable = $('fan-trigger-table');
+    dom.fanThumbTable = $('fan-thumb-table');
+    dom.fanValTable = $('fan-val-table');
+    dom.fanCountTable = $('fan-count-table');
+    dom.fanTrayTable = $('fan-tray-table');
+
+    dom.shopOverlay = $('shop-overlay');
+    dom.btnCloseShop = $('btn-close-shop');
+    dom.shopWalletVal = $('shop-wallet-val');
+    dom.shopTabsWrap = $('shop-tabs');
+    dom.shopGrid = $('shop-grid');
+
     // Table
     dom.botHand = $('bot-hand');
     dom.botSpeech = $('bot-speech');
@@ -495,7 +633,9 @@
       totalWins: 0,
       trophies: 0,
       bestNetWorth: cash,
-      unlockedThemes: ['emerald', 'crimson'],
+      unlockedThemes: ['emerald'],
+      ownedDecks: [],
+      ownedBacks: [],
       stats: buildDefaultStats(),
       roundNum: 1,
       nextStarter: 'player',
@@ -550,7 +690,9 @@
       totalWins: state.totalWins,
       trophies: state.trophies,
       bestNetWorth: Math.max(state.bestNetWorth, savePlayerScore - savePlayerDebt),
-      unlockedThemes: (state.unlockedThemes && state.unlockedThemes.length > 0) ? state.unlockedThemes.slice() : ['emerald', 'crimson'],
+      unlockedThemes: (state.unlockedThemes && state.unlockedThemes.length > 0) ? state.unlockedThemes.slice() : ['emerald'],
+      ownedDecks: (state.ownedDecks && state.ownedDecks.length > 0) ? state.ownedDecks.slice() : [],
+      ownedBacks: (state.ownedBacks && state.ownedBacks.length > 0) ? state.ownedBacks.slice() : [],
       stats: {
         thokWins: st.thokWins || 0,
         kinWins: st.kinWins || 0,
@@ -579,7 +721,9 @@
     state.totalWins = 0;
     state.trophies = 0;
     state.bestNetWorth = 100;
-    state.unlockedThemes = ['emerald', 'crimson'];
+    state.unlockedThemes = ['emerald'];
+    state.ownedDecks = [];
+    state.ownedBacks = [];
     state.stats = buildDefaultStats();
     state.roundNum = 1;
     state.nextStarter = 'player';
@@ -614,11 +758,20 @@
     }
     if (typeof parsed.roundNum === 'number' && parsed.roundNum >= 1) { state.roundNum = parsed.roundNum; }
     if (parsed.nextStarter === 'player' || parsed.nextStarter === 'bot' ||
-        parsed.nextStarter === 'bot_0' || parsed.nextStarter === 'bot_1' || parsed.nextStarter === 'bot_2') {
+      parsed.nextStarter === 'bot_0' || parsed.nextStarter === 'bot_1' || parsed.nextStarter === 'bot_2') {
       state.nextStarter = parsed.nextStarter;
     }
     if (parsed.unlockedThemes && parsed.unlockedThemes.length > 0) {
       state.unlockedThemes = parsed.unlockedThemes.slice();
+    }
+    if (state.unlockedThemes.indexOf('emerald') === -1) {
+      state.unlockedThemes.push('emerald');
+    }
+    if (parsed.ownedDecks && parsed.ownedDecks.length > 0) {
+      state.ownedDecks = parsed.ownedDecks.slice();
+    }
+    if (parsed.ownedBacks && parsed.ownedBacks.length > 0) {
+      state.ownedBacks = parsed.ownedBacks.slice();
     }
     if (parsed.stats) {
       state.stats = {
@@ -634,13 +787,17 @@
     if (parsed.settings) {
       if (typeof parsed.settings.sound === 'boolean') { state.settings.sound = parsed.settings.sound; }
       if (typeof parsed.settings.voice === 'boolean') { state.settings.voice = parsed.settings.voice; }
-      if (parsed.settings.tableTheme && TABLE_THEMES[parsed.settings.tableTheme]) {
+      if (parsed.settings.tableTheme && TABLE_THEMES[parsed.settings.tableTheme] && isCosmeticOwned('table', parsed.settings.tableTheme)) {
         state.settings.tableTheme = parsed.settings.tableTheme;
       }
-      if (parsed.settings.deck) { state.settings.deck = parsed.settings.deck; }
-      if (parsed.settings.back) { state.settings.back = parsed.settings.back; }
+      if (parsed.settings.deck && isCosmeticOwned('deck', parsed.settings.deck)) {
+        state.settings.deck = parsed.settings.deck;
+      }
+      if (parsed.settings.back && isCosmeticOwned('back', parsed.settings.back)) {
+        state.settings.back = parsed.settings.back;
+      }
       if (parsed.settings.mode === 'easy' || parsed.settings.mode === 'normal' ||
-          parsed.settings.mode === 'master' || parsed.settings.mode === 'knockout') {
+        parsed.settings.mode === 'master' || parsed.settings.mode === 'knockout') {
         state.settings.mode = parsed.settings.mode;
       }
       if (parsed.settings.bet && BET_RATES[parsed.settings.bet]) { state.settings.bet = parsed.settings.bet; }
@@ -859,10 +1016,10 @@
       playTone(659.25, 0.14, 'triangle', 0.18, 0.09);
       playTone(783.99, 0.15, 'triangle', 0.19, 0.18);
       playTone(1046.5, 0.20, 'triangle', 0.20, 0.27);
-      playTone(1318.5, 0.20, 'sine',     0.17, 0.37);
+      playTone(1318.5, 0.20, 'sine', 0.17, 0.37);
       playTone(1567.98, 0.42, 'triangle', 0.21, 0.47);
-      playTone(2093.0, 0.35, 'sine',     0.12, 0.52);
-      playTone(2637.0, 0.26, 'sine',     0.10, 0.62);
+      playTone(2093.0, 0.35, 'sine', 0.12, 0.52);
+      playTone(2637.0, 0.26, 'sine', 0.10, 0.62);
       schedule(sfxCoinClink, 360);
       schedule(sfxCoinClink, 620);
     } else {
@@ -996,7 +1153,7 @@
         };
         voiceAudioEl.src = 'assets/voice/' + key + '.mp3?v=422';
         var pr = voiceAudioEl.play();
-        if (pr && pr.catch) { pr.catch(function () {}); }
+        if (pr && pr.catch) { pr.catch(function () { }); }
       } catch (eH) { /* ignore */ }
     }
 
@@ -1618,6 +1775,14 @@
     'บอทลุงเสือ', 'บอทน้าเล็ก', 'บอทเจ๊แต๋ว', 'บอทลุงหมึก'
   ];
 
+  function getBotEventVoiceKeys(winnerName, eventSuffixKey) {
+    var idx = BOT_NAME_POOL.indexOf(winnerName);
+    if (idx !== -1) {
+      return ['bot_name_' + idx, eventSuffixKey];
+    }
+    return ['opp_prefix', eventSuffixKey];
+  }
+
   function getBotCount() {
     var c = state.settings.botCount;
     return (c === 2 || c === 3) ? c : 1;
@@ -1923,13 +2088,13 @@
 
     // Pure exact Thai currency breakdown: every displayed bill & coin sums to totalAmount!
     result.n1000 = Math.floor(rem / 1000); rem %= 1000;
-    result.n500 = Math.floor(rem / 500);   rem %= 500;
-    result.n100 = Math.floor(rem / 100);   rem %= 100;
-    result.n50 = Math.floor(rem / 50);     rem %= 50;
-    result.n20 = Math.floor(rem / 20);     rem %= 20;
-    result.c10 = Math.floor(rem / 10);     rem %= 10;
-    result.c5 = Math.floor(rem / 5);       rem %= 5;
-    result.c2 = Math.floor(rem / 2);       rem %= 2;
+    result.n500 = Math.floor(rem / 500); rem %= 500;
+    result.n100 = Math.floor(rem / 100); rem %= 100;
+    result.n50 = Math.floor(rem / 50); rem %= 50;
+    result.n20 = Math.floor(rem / 20); rem %= 20;
+    result.c10 = Math.floor(rem / 10); rem %= 10;
+    result.c5 = Math.floor(rem / 5); rem %= 5;
+    result.c2 = Math.floor(rem / 2); rem %= 2;
     result.c1 = rem;
 
     return result;
@@ -1957,15 +2122,15 @@
 
     // Push EVERY single banknote and coin — exact 1-to-1 match with total Baht!
     pushExact(noteItems, b.n1000, 'note_1000.png');
-    pushExact(noteItems, b.n500,  'note_500.png');
-    pushExact(noteItems, b.n100,  'note_100.png');
-    pushExact(noteItems, b.n50,   'note_50.png');
-    pushExact(noteItems, b.n20,   'note_20.png');
+    pushExact(noteItems, b.n500, 'note_500.png');
+    pushExact(noteItems, b.n100, 'note_100.png');
+    pushExact(noteItems, b.n50, 'note_50.png');
+    pushExact(noteItems, b.n20, 'note_20.png');
 
     pushExact(coinItems, b.c10, 'coin_10.png');
-    pushExact(coinItems, b.c5,  'coin_5.png');
-    pushExact(coinItems, b.c2,  'coin_2.png');
-    pushExact(coinItems, b.c1,  'coin_1.png');
+    pushExact(coinItems, b.c5, 'coin_5.png');
+    pushExact(coinItems, b.c2, 'coin_2.png');
+    pushExact(coinItems, b.c1, 'coin_1.png');
 
     var i, img, leftPx, topPx, rot, stepX, stepY;
     if (isBot) {
@@ -2050,12 +2215,12 @@
     var pieces = [];
     var rem = amount;
     while (rem >= 100 && pieces.length < 4) { pieces.push({ src: 'assets/money/note_100.png', w: 112 }); rem -= 100; }
-    while (rem >= 50 && pieces.length < 4)  { pieces.push({ src: 'assets/money/note_50.png',  w: 112 }); rem -= 50; }
-    while (rem >= 20 && pieces.length < 4)  { pieces.push({ src: 'assets/money/note_20.png',  w: 112 }); rem -= 20; }
-    while (rem >= 10 && pieces.length < 5)  { pieces.push({ src: 'assets/money/coin_10.png',  w: 50 });  rem -= 10; }
-    while (rem >= 5 && pieces.length < 5)   { pieces.push({ src: 'assets/money/coin_5.png',   w: 48 });  rem -= 5; }
-    while (rem >= 2 && pieces.length < 5)   { pieces.push({ src: 'assets/money/coin_2.png',   w: 46 });  rem -= 2; }
-    while (rem >= 1 && pieces.length < 5)   { pieces.push({ src: 'assets/money/coin_1.png',   w: 44 });  rem -= 1; }
+    while (rem >= 50 && pieces.length < 4) { pieces.push({ src: 'assets/money/note_50.png', w: 112 }); rem -= 50; }
+    while (rem >= 20 && pieces.length < 4) { pieces.push({ src: 'assets/money/note_20.png', w: 112 }); rem -= 20; }
+    while (rem >= 10 && pieces.length < 5) { pieces.push({ src: 'assets/money/coin_10.png', w: 50 }); rem -= 10; }
+    while (rem >= 5 && pieces.length < 5) { pieces.push({ src: 'assets/money/coin_5.png', w: 48 }); rem -= 5; }
+    while (rem >= 2 && pieces.length < 5) { pieces.push({ src: 'assets/money/coin_2.png', w: 46 }); rem -= 2; }
+    while (rem >= 1 && pieces.length < 5) { pieces.push({ src: 'assets/money/coin_1.png', w: 44 }); rem -= 1; }
     if (pieces.length === 0) {
       pieces.push({ src: 'assets/money/coin_1.png', w: 46 });
     }
@@ -2172,8 +2337,8 @@
 
   function getWealthIcon(netWorth) {
     if (netWorth >= 1000) { return 'assets/money/chest.png'; }
-    if (netWorth >= 500)  { return 'assets/money/cashstack.png'; }
-    if (netWorth >= 200)  { return 'assets/money/sack.png'; }
+    if (netWorth >= 500) { return 'assets/money/cashstack.png'; }
+    if (netWorth >= 200) { return 'assets/money/sack.png'; }
     return 'assets/money/pouch.png';
   }
 
@@ -2200,6 +2365,15 @@
     state.totalWins = 0;
     state.trophies = 0;
     state.bestNetWorth = cash;
+    state.stats = buildDefaultStats();
+    // Reset ALL purchased shop items back to starter set!
+    state.ownedDecks = [];
+    state.ownedBacks = [];
+    state.unlockedThemes = ['emerald'];
+    state.openCosmeticDrawer = null;
+    if (!isCosmeticOwned('deck', state.settings.deck)) { state.settings.deck = 'deck1'; }
+    if (!isCosmeticOwned('back', state.settings.back)) { state.settings.back = 'red'; }
+    state.settings.tableTheme = 'emerald';
     state.roundNum = 1;
     state.nextStarter = 'player';
     saveData();
@@ -2858,43 +3032,30 @@
       dom.lobbyKoTrophyPill.textContent = '\uD83C\uDFC6 ' + state.trophies;
     }
 
-    // Lobby 3 deck cards
-    var deckCards = document.querySelectorAll('#lobby-deck-choices .deck-card');
-    var i;
-    for (i = 0; i < deckCards.length; i++) {
-      if (deckCards[i].getAttribute('data-deck') === state.settings.deck) {
-        deckCards[i].className = 'deck-card active';
-      } else {
-        deckCards[i].className = 'deck-card';
-      }
-    }
-
-    // Lobby 6 card backs
-    var backCards = document.querySelectorAll('#lobby-back-choices .back-choice');
-    for (i = 0; i < backCards.length; i++) {
-      if (backCards[i].getAttribute('data-back') === state.settings.back) {
-        backCards[i].className = 'back-choice active';
-      } else {
-        backCards[i].className = 'back-choice';
-      }
-    }
-
-    // Lobby 4 table felt themes
+    // Ensure active deck / back / table are valid & owned
+    if (!isCosmeticOwned('deck', state.settings.deck)) { state.settings.deck = 'deck1'; }
+    if (!isCosmeticOwned('back', state.settings.back)) { state.settings.back = 'red'; }
     var curTheme = state.settings.tableTheme || 'emerald';
-    if (!isTableThemeUnlocked(curTheme)) {
+    if (!isCosmeticOwned('table', curTheme)) {
       curTheme = 'emerald';
       state.settings.tableTheme = 'emerald';
     }
-    var tableCards = document.querySelectorAll('#lobby-table-choices .table-swatch-card');
-    for (i = 0; i < tableCards.length; i++) {
-      var tk = tableCards[i].getAttribute('data-table');
-      var unlocked = isTableThemeUnlocked(tk);
-      var lockEl = tableCards[i].querySelector('.table-lock-tag');
-      tableCards[i].className = 'table-swatch-card' + (tk === curTheme ? ' active' : '') + (unlocked ? '' : ' is-locked');
-      if (lockEl) {
-        lockEl.className = 'table-lock-tag' + (unlocked ? ' hidden' : '');
+
+    // Update Shop button badge count
+    if (dom.lobbyShopBadge) {
+      var unownedCnt = getUnownedShopCount();
+      if (unownedCnt > 0) {
+        dom.lobbyShopBadge.textContent = String(unownedCnt);
+        dom.lobbyShopBadge.className = 'shop-count-badge';
+      } else {
+        dom.lobbyShopBadge.className = 'shop-count-badge hidden';
       }
     }
+
+    // Render Tap-to-Fan Side-Expanding Cosmetic Drawers (Decks / Backs / Tables)
+    renderCosmeticFanDrawers();
+
+    var i;
 
     // Lobby mode cards (easy / normal / knockout)
     var isKoMode = (state.settings.mode === 'knockout');
@@ -3484,8 +3645,8 @@
         if (bot.discard.length > 0) {
           var topDisc = bot.discard[bot.discard.length - 1];
           var discExtra = (state.jokerRank !== null && isJoker(topDisc) ? ' is-joker' : '') +
-                          (state.deadRank !== null && isDead(topDisc) ? ' is-dead' : '') +
-                          (bot.discard.length > 1 ? ' has-stack' : '');
+            (state.deadRank !== null && isDead(topDisc) ? ' is-dead' : '') +
+            (bot.discard.length > 1 ? ' has-stack' : '');
           discSlot.appendChild(createSpriteFaceDiv(topDisc, ' card-mini-discard', discExtra));
         } else {
           var emp = document.createElement('span');
@@ -4163,8 +4324,8 @@
 
     // 1. Check drop over Right Discard Zone (generous target!)
     var overDiscard = (drag.rightDiscardRect &&
-        curCx >= drag.rightDiscardRect.left && curCx <= drag.rightDiscardRect.right &&
-        curCy >= drag.rightDiscardRect.top && curCy <= drag.rightDiscardRect.bottom);
+      curCx >= drag.rightDiscardRect.left && curCx <= drag.rightDiscardRect.right &&
+      curCy >= drag.rightDiscardRect.top && curCy <= drag.rightDiscardRect.bottom);
 
     var dragScale = overDiscard ? 0.94 : 1.06;
     var parentScale = (drag.source === 'drawn') ? 1.1 : 1;
@@ -4196,7 +4357,7 @@
       rec = drag.cardRects[i];
       if (rec.id === drag.cardId) { continue; }
       if (curCx >= rec.left - 8 && curCx <= rec.right + 8 &&
-          curCy >= rec.top - 18 && curCy <= rec.bottom + 18) {
+        curCy >= rec.top - 18 && curCy <= rec.bottom + 18) {
         var dist = Math.abs(curCx - rec.cx);
         if (dist < bestDist) {
           bestDist = dist;
@@ -4218,8 +4379,8 @@
 
     // 3. If dragging drawn spotlight card or left discard card down over Player Hand area -> highlight keep zone!
     if ((drag.source === 'drawn' || drag.source === 'left_discard') && drag.playerAreaRect &&
-        curCx >= drag.playerAreaRect.left && curCx <= drag.playerAreaRect.right &&
-        curCy >= drag.playerAreaRect.top && curCy <= drag.playerAreaRect.bottom) {
+      curCx >= drag.playerAreaRect.left && curCx <= drag.playerAreaRect.right &&
+      curCy >= drag.playerAreaRect.top && curCy <= drag.playerAreaRect.bottom) {
       drag.hoverOverHand = true;
       if (dom.playerArea) { dom.playerArea.className = 'keep-hover'; }
     }
@@ -4905,7 +5066,7 @@
     var theme = opts.theme || 'tong';
     var themeCls = (theme === 'flush') ? ' theme-flush'
       : ((theme === 'court') ? ' theme-court'
-      : ((theme === 'champion') ? ' theme-champion' : ''));
+        : ((theme === 'champion') ? ' theme-champion' : ''));
     dom.tongModal.className = 'tong-modal' + themeCls + ((!isPl && theme === 'tong') ? ' is-bot-tong' : '');
     if (dom.tongCrownPill) {
       dom.tongCrownPill.textContent = opts.crownText || (isPl
@@ -4954,10 +5115,13 @@
     dom.tongOverlay.className = 'overlay';
 
     sfxGrandFanfare(theme, isPl);
-    if (opts.voiceKey) {
-      playVoiceClips([opts.voiceKey], opts.voiceText, 'excited');
+    var voiceMood = opts.voiceMood || (isPl ? 'excited' : 'oops');
+    if (opts.voiceKeys && opts.voiceKeys.length > 0) {
+      playVoiceClips(opts.voiceKeys, opts.voiceText, voiceMood);
+    } else if (opts.voiceKey) {
+      playVoiceClips([opts.voiceKey], opts.voiceText, voiceMood);
     } else if (opts.voiceText) {
-      speakThai(opts.voiceText, 'excited');
+      speakThai(opts.voiceText, voiceMood);
     }
     spawnTongSparkBurst(isPl || theme === 'champion');
     if (!opts.showTrophy) {
@@ -5094,8 +5258,9 @@
     showTongCelebration({
       theme: 'tong',
       isPlayerWin: isPlayerWinner,
-      voiceKey: 'tong',
-      voiceText: 'เย้! ตองสามเท่า!',
+      voiceKeys: isPlayerWinner ? ['tong'] : getBotEventVoiceKeys(tw.name, 'bot_tong'),
+      voiceMood: isPlayerWinner ? 'excited' : 'oops',
+      voiceText: isPlayerWinner ? 'เย้! ตองสามเท่า!' : (tw.name + ' ได้ตองสามเท่า'),
       titleText: (isPlayerWinner ? 'คุณเปิดได้ ' : (tw.name + ' เปิดได้ ')) + tw.tong.label + '!',
       subText: compareHeadline || (isPlayerWinner
         ? ('รับโบนัส 3 เท่าจากทุกคนทันที' + (debtCleared ? ' • ปลดหนี้หมดแล้ว!' : ' แล้วเล่นตานี้ต่อ!'))
@@ -5434,7 +5599,7 @@
       sfxSelect();
       state.phase = 'RESOLVING_PLAYER_DRAW';
       renderActionButtons();
-      resolveNextDrawWinCandidate('player', state.drawnCard, function () {});
+      resolveNextDrawWinCandidate('player', state.drawnCard, function () { });
       return;
     }
     state.drawWinQueue = [];
@@ -5479,7 +5644,7 @@
       sfxSelect();
       state.phase = 'RESOLVING_PLAYER_DRAW';
       renderActionButtons();
-      resolveNextDrawWinCandidate('player', state.drawnCard, function () {});
+      resolveNextDrawWinCandidate('player', state.drawnCard, function () { });
       return;
     }
     state.drawWinQueue = [];
@@ -6461,23 +6626,26 @@
 
     // Thai Voice Callout + Fun Bot Banter on big player wins!
     var isKoChampionNow = (isKo && state.ko.finished && state.ko.playerPlace === 1);
+    var grandWinnerName = (winner === 'player') ? 'คุณ' : ((state.bots[parseBotKeyIndex(winner)] || state.bots[0]).name);
     var grandVoice = '';
-    var grandVoiceKey = '';
+    var grandVoiceKeys = null;
+    var grandVoiceMood = (winner === 'player') ? 'excited' : 'oops';
     if (isKoChampionNow) {
       grandVoice = 'สุดยอด! ยินดีด้วย แชมป์โต๊ะเดือดจ้า!';
-      grandVoiceKey = 'champion';
+      grandVoiceKeys = ['champion'];
+      grandVoiceMood = 'excited';
     } else if (isCourtWin) {
-      grandVoice = 'โอ้โห! ไพ่ขอบห้าเท่า!';
-      grandVoiceKey = 'court';
+      grandVoice = (winner === 'player') ? 'โอ้โห! ไพ่ขอบห้าเท่า!' : (grandWinnerName + ' ได้ไพ่ขอบห้าเท่า');
+      grandVoiceKeys = (winner === 'player') ? ['court'] : getBotEventVoiceKeys(grandWinnerName, 'bot_court');
     } else if (isFlushWin) {
-      grandVoice = 'ว้าว! ดอกล้วนสี่เท่า!';
-      grandVoiceKey = 'flush';
+      grandVoice = (winner === 'player') ? 'ว้าว! ดอกล้วนสี่เท่า!' : (grandWinnerName + ' ได้ดอกล้วนสี่เท่า');
+      grandVoiceKeys = (winner === 'player') ? ['flush'] : getBotEventVoiceKeys(grandWinnerName, 'bot_flush');
     } else if (winType === 'thok') {
       grandVoice = (winner === 'player') ? 'เย้! ถกจ้า!' : 'อุ๊ย! โดนถกซะแล้ว!';
-      grandVoiceKey = (winner === 'player') ? 'win_thok' : 'bot_thok';
+      grandVoiceKeys = (winner === 'player') ? ['win_thok'] : ['bot_thok'];
     } else if (winType === 'kin') {
       grandVoice = (winner === 'player') ? 'เย้! กินเลยจ้า!' : 'อ้าว! โดนกินซะแล้ว!';
-      grandVoiceKey = (winner === 'player') ? 'win_kin' : 'bot_kin';
+      grandVoiceKeys = (winner === 'player') ? ['win_kin'] : ['bot_kin'];
     }
 
     if (winner === 'player' && (isCourtWin || isFlushWin || (state.stats && state.stats.winStreak >= 3))) {
@@ -6503,7 +6671,8 @@
           subText: 'ชนะทุกคนบนโต๊ะ สะสมแล้ว ' + state.trophies + ' ถ้วยแชมป์!',
           payoutText: 'รับรางวัล +' + state.ko.prizePool + ' ฿ (3×)',
           btnText: 'ดูสรุปผล \u2192',
-          voiceKey: grandVoiceKey,
+          voiceKeys: grandVoiceKeys,
+          voiceMood: grandVoiceMood,
           voiceText: grandVoice
         }, function () {
           dom.resultOverlay.className = 'overlay';
@@ -6512,7 +6681,6 @@
       }
       if (isCourtWin || isFlushWin) {
         var winCards6 = (winner === 'player') ? state.playerHand.slice(0, 6) : ((state.bots[parseBotKeyIndex(winner)] || state.bots[0]).hand.slice(0, 6));
-        var grandWinnerName = (winner === 'player') ? 'คุณ' : ((state.bots[parseBotKeyIndex(winner)] || state.bots[0]).name);
         showTongCelebration({
           theme: isCourtWin ? 'court' : 'flush',
           isPlayerWin: (winner === 'player'),
@@ -6524,17 +6692,18 @@
             : ('คุณจ่าย -' + Math.abs(playerCashMoved) + ' ฿'),
           btnText: 'ดูสรุปผล \u2192',
           cards: winCards6,
-          voiceKey: grandVoiceKey,
+          voiceKeys: grandVoiceKeys,
+          voiceMood: grandVoiceMood,
           voiceText: grandVoice
         }, function () {
           dom.resultOverlay.className = 'overlay';
         });
         return;
       }
-      if (grandVoiceKey) {
-        playVoiceClips([grandVoiceKey], grandVoice, (winner === 'player') ? 'excited' : 'cheerful');
+      if (grandVoiceKeys && grandVoiceKeys.length > 0) {
+        playVoiceClips(grandVoiceKeys, grandVoice, grandVoiceMood);
       } else if (grandVoice) {
-        speakThai(grandVoice, (winner === 'player') ? 'excited' : 'cheerful');
+        speakThai(grandVoice, grandVoiceMood);
       }
       schedule(function () {
         dom.resultOverlay.className = 'overlay';
@@ -6658,6 +6827,310 @@
   }
 
   /* ---------------- EVENT BINDINGS ---------------- */
+  /* ---------------- TAP-TO-FAN SIDE-EXPANDING COSMETIC DRAWERS & BOUTIQUE SHOP ---------------- */
+  function equipCosmetic(type, key, showToastMsg) {
+    if (!isCosmeticOwned(type, key)) { return false; }
+    if (type === 'deck') {
+      state.settings.deck = key;
+    } else if (type === 'back') {
+      state.settings.back = key;
+    } else {
+      state.settings.tableTheme = key;
+    }
+    saveData();
+    syncLobbyUI();
+    if (showToastMsg) {
+      var item = getCatalogItem(type, key);
+      var catName = (type === 'deck') ? 'หน้าไพ่' : ((type === 'back') ? 'ลายหลังไพ่' : 'พื้นโต๊ะ');
+      showDragToast('เปลี่ยน' + catName + 'เป็น ' + (item ? item.name : key) + ' แล้ว!', 'ok');
+    }
+    return true;
+  }
+
+  function renderCosmeticFanDrawers() {
+    var configs = [
+      {
+        type: 'deck',
+        row: dom.fanRowDeck,
+        thumb: dom.fanThumbDeck,
+        val: dom.fanValDeck,
+        cnt: dom.fanCountDeck,
+        tray: dom.fanTrayDeck,
+        activeKey: state.settings.deck || 'deck1'
+      },
+      {
+        type: 'back',
+        row: dom.fanRowBack,
+        thumb: dom.fanThumbBack,
+        val: dom.fanValBack,
+        cnt: dom.fanCountBack,
+        tray: dom.fanTrayBack,
+        activeKey: state.settings.back || 'red'
+      },
+      {
+        type: 'table',
+        row: dom.fanRowTable,
+        thumb: dom.fanThumbTable,
+        val: dom.fanValTable,
+        cnt: dom.fanCountTable,
+        tray: dom.fanTrayTable,
+        activeKey: state.settings.tableTheme || 'emerald'
+      }
+    ];
+
+    var c, idx;
+    for (c = 0; c < configs.length; c++) {
+      var cfg = configs[c];
+      if (!cfg.row || !cfg.tray) { continue; }
+      var isOpen = (state.openCosmeticDrawer === cfg.type);
+      cfg.row.className = 'cosmetic-fan-row' + (isOpen ? ' is-open' : '');
+
+      var list = getCatalogByType(cfg.type);
+      var curItem = getCatalogItem(cfg.type, cfg.activeKey) || list[0];
+      if (cfg.val && curItem) { cfg.val.textContent = curItem.name; }
+      if (cfg.cnt) { cfg.cnt.textContent = getOwnedCountByType(cfg.type) + '/' + list.length; }
+
+      if (cfg.thumb && curItem) {
+        if (cfg.type === 'deck') {
+          cfg.thumb.className = 'card fan-thumb-card sprite-face sprite-' + curItem.key;
+          cfg.thumb.style.backgroundPosition = '100% 33.3333%';
+        } else if (cfg.type === 'back') {
+          cfg.thumb.className = 'card fan-thumb-card sprite-back back-pos-' + curItem.key;
+          cfg.thumb.style.backgroundPosition = '';
+        } else {
+          cfg.thumb.className = 'fan-thumb-dot dot-' + curItem.key;
+        }
+      }
+
+      // Render owned items horizontally inside the side-expanding tray
+      cfg.tray.innerHTML = '';
+      var ownedIdx = 0;
+      for (idx = 0; idx < list.length; idx++) {
+        var it = list[idx];
+        if (!isCosmeticOwned(cfg.type, it.key)) { continue; }
+        (function (typeKey, itemObj, orderIdx) {
+          var tile = document.createElement('button');
+          tile.type = 'button';
+          var isAct = (itemObj.key === cfg.activeKey);
+          tile.className = 'fan-item-tile fan-item-' + typeKey + (isAct ? ' active' : '');
+          tile.style.webkitAnimationDelay = (orderIdx * 24) + 'ms';
+          tile.style.animationDelay = (orderIdx * 24) + 'ms';
+
+          if (typeKey === 'deck') {
+            var fc = document.createElement('div');
+            fc.className = 'card fan-item-card sprite-face sprite-' + itemObj.key;
+            fc.style.backgroundPosition = '100% 33.3333%';
+            tile.appendChild(fc);
+          } else if (typeKey === 'back') {
+            var bc = document.createElement('div');
+            bc.className = 'card fan-item-card sprite-back back-pos-' + itemObj.key;
+            tile.appendChild(bc);
+          } else {
+            var td = document.createElement('span');
+            td.className = 'fan-item-dot dot-' + itemObj.key;
+            tile.appendChild(td);
+          }
+
+          var nm = document.createElement('span');
+          nm.className = 'fan-item-name';
+          nm.textContent = itemObj.name;
+          tile.appendChild(nm);
+
+          tile.onclick = function () {
+            unlockAudio();
+            sfxSelect();
+            equipCosmetic(typeKey, itemObj.key, typeKey === 'table');
+          };
+          cfg.tray.appendChild(tile);
+        })(cfg.type, it, ownedIdx);
+        ownedIdx++;
+      }
+
+      // Always include a "+ ร้านค้า" button at the far right of the fanned-out strip!
+      (function (typeKey) {
+        var moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'fan-item-tile fan-item-shop';
+        moreBtn.innerHTML = '<span class="fan-shop-plus">+</span><span class="fan-item-name">ซื้อเพิ่ม</span>';
+        moreBtn.onclick = function () {
+          unlockAudio();
+          sfxSelect();
+          openShopModal(typeKey);
+        };
+        cfg.tray.appendChild(moreBtn);
+      })(cfg.type);
+    }
+  }
+
+  function getActiveWalletCashForShop() {
+    return (state.ko && state.ko.active && state.ko.savedWallet)
+      ? state.ko.savedWallet.playerScore
+      : state.playerScore;
+  }
+
+  function openShopModal(tabKey) {
+    if (tabKey === 'deck' || tabKey === 'back' || tabKey === 'table') {
+      state.shopTab = tabKey;
+    }
+    renderShopModal();
+    if (dom.shopOverlay) { dom.shopOverlay.className = 'overlay'; }
+  }
+
+  function closeShopModal() {
+    if (dom.shopOverlay) { dom.shopOverlay.className = 'overlay hidden'; }
+  }
+
+  var pendingShopBuy = null; // { type: 'deck'|'back'|'table', key: string }
+
+  function openShopBuyModal(type, key) {
+    var item = getCatalogItem(type, key);
+    if (!item || !dom.themeBuyOverlay) { return; }
+    pendingShopBuy = { type: type, key: key };
+    var walletCash = getActiveWalletCashForShop();
+    var canAfford = (walletCash >= item.price);
+    var catLabel = (type === 'deck') ? 'หน้าไพ่' : ((type === 'back') ? 'ลายหลังไพ่' : 'พื้นโต๊ะ');
+
+    if (dom.themeBuyPreview) {
+      dom.themeBuyPreview.innerHTML = '';
+      if (type === 'table') {
+        dom.themeBuyPreview.className = 'theme-buy-preview is-table dot-' + key;
+      } else if (type === 'deck') {
+        dom.themeBuyPreview.className = 'theme-buy-preview is-card';
+        var c1 = document.createElement('div');
+        c1.className = 'card shop-buy-card sprite-face sprite-' + key;
+        c1.style.backgroundPosition = '0% 0%';
+        var c2 = document.createElement('div');
+        c2.className = 'card shop-buy-card shop-buy-card-2 sprite-face sprite-' + key;
+        c2.style.backgroundPosition = '100% 33.3333%';
+        dom.themeBuyPreview.appendChild(c1);
+        dom.themeBuyPreview.appendChild(c2);
+      } else {
+        dom.themeBuyPreview.className = 'theme-buy-preview is-card';
+        var cb = document.createElement('div');
+        cb.className = 'card shop-buy-card sprite-back back-pos-' + key;
+        dom.themeBuyPreview.appendChild(cb);
+      }
+    }
+
+    if (dom.themeBuyTitle) {
+      dom.themeBuyTitle.textContent = 'ซื้อ' + catLabel + ' ' + item.name;
+    }
+    if (dom.themeBuyDesc) {
+      if (canAfford) {
+        dom.themeBuyDesc.innerHTML = item.desc + '<br>ราคา <strong>' + item.price + ' ฿</strong> (เงินคงเหลือหลังซื้อ: <strong>' + (walletCash - item.price) + ' ฿</strong>)<br>ซื้อแล้วใช้ได้ถาวรทั้งโหมดเล่นคนเดียวและออนไลน์!';
+      } else {
+        dom.themeBuyDesc.innerHTML = item.desc + '<br>ราคา <strong>' + item.price + ' ฿</strong> (คุณมี ' + walletCash + ' ฿ — ขาดอีก <strong>' + (item.price - walletCash) + ' ฿</strong>)<br>เล่นเก็บเงินเพิ่มอีกนิดแล้วกลับมาซื้อได้เลย!';
+      }
+    }
+    if (dom.btnThemeBuyConfirm) {
+      dom.btnThemeBuyConfirm.disabled = !canAfford;
+      dom.btnThemeBuyConfirm.textContent = canAfford ? ('ยืนยันซื้อ (-' + item.price + ' ฿)') : ('เงินไม่พอ (' + item.price + ' ฿)');
+      dom.btnThemeBuyConfirm.className = 'btn ' + (canAfford ? 'btn-gold btn-large' : 'btn-secondary btn-large btn-ko-locked');
+    }
+    dom.themeBuyOverlay.className = 'overlay';
+  }
+
+  function renderShopModal() {
+    if (!dom.shopGrid) { return; }
+    var tab = state.shopTab || 'deck';
+    var walletCash = getActiveWalletCashForShop();
+    if (dom.shopWalletVal) { dom.shopWalletVal.textContent = walletCash + ' ฿'; }
+
+    // Highlight active tab
+    if (dom.shopTabsWrap) {
+      var tabs = dom.shopTabsWrap.querySelectorAll('.shop-tab-btn');
+      var t;
+      for (t = 0; t < tabs.length; t++) {
+        var tk = tabs[t].getAttribute('data-shop-tab');
+        tabs[t].className = 'shop-tab-btn' + (tk === tab ? ' active' : '');
+      }
+    }
+
+    var list = getCatalogByType(tab);
+    var equippedKey = (tab === 'deck')
+      ? (state.settings.deck || 'deck1')
+      : ((tab === 'back') ? (state.settings.back || 'red') : (state.settings.tableTheme || 'emerald'));
+
+    dom.shopGrid.innerHTML = '';
+    var i;
+    for (i = 0; i < list.length; i++) {
+      (function (item) {
+        var owned = isCosmeticOwned(tab, item.key);
+        var equipped = (owned && item.key === equippedKey);
+        var canAfford = (walletCash >= item.price);
+
+        var card = document.createElement('div');
+        card.className = 'shop-item-card' + (equipped ? ' is-equipped' : (owned ? ' is-owned' : ' is-locked'));
+
+        if (item.badge && !owned) {
+          var bdg = document.createElement('span');
+          bdg.className = 'shop-item-ribbon' + (item.badge === 'VIP' ? ' is-vip' : '');
+          bdg.textContent = item.badge;
+          card.appendChild(bdg);
+        }
+
+        var prev = document.createElement('div');
+        prev.className = 'shop-item-preview';
+        if (tab === 'deck') {
+          var d1 = document.createElement('div');
+          d1.className = 'card shop-mini-card shop-mini-left sprite-face sprite-' + item.key;
+          d1.style.backgroundPosition = '0% 0%';
+          var d2 = document.createElement('div');
+          d2.className = 'card shop-mini-card shop-mini-right sprite-face sprite-' + item.key;
+          d2.style.backgroundPosition = '100% 33.3333%';
+          prev.appendChild(d1);
+          prev.appendChild(d2);
+        } else if (tab === 'back') {
+          var bk = document.createElement('div');
+          bk.className = 'card shop-mini-card sprite-back back-pos-' + item.key;
+          prev.appendChild(bk);
+        } else {
+          var td = document.createElement('div');
+          td.className = 'shop-table-swatch dot-' + item.key;
+          prev.appendChild(td);
+        }
+        card.appendChild(prev);
+
+        var nm = document.createElement('div');
+        nm.className = 'shop-item-name';
+        nm.textContent = item.name;
+        card.appendChild(nm);
+
+        var ds = document.createElement('div');
+        ds.className = 'shop-item-desc';
+        ds.textContent = item.desc;
+        card.appendChild(ds);
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        if (equipped) {
+          btn.className = 'btn shop-action-btn is-equipped-btn';
+          btn.textContent = '\u2713 กำลังใช้อยู่';
+          btn.disabled = true;
+        } else if (owned) {
+          btn.className = 'btn btn-emerald shop-action-btn';
+          btn.textContent = 'สวมใส่';
+          btn.onclick = function () {
+            unlockAudio();
+            sfxSelect();
+            equipCosmetic(tab, item.key, true);
+            renderShopModal();
+          };
+        } else {
+          btn.className = 'btn ' + (canAfford ? 'btn-gold' : 'btn-secondary btn-ko-locked') + ' shop-action-btn';
+          btn.textContent = canAfford ? ('ซื้อ ' + item.price + ' ฿') : ('\uD83D\uDD12 ' + item.price + ' ฿');
+          btn.onclick = function () {
+            unlockAudio();
+            sfxSelect();
+            openShopBuyModal(tab, item.key);
+          };
+        }
+        card.appendChild(btn);
+        dom.shopGrid.appendChild(card);
+      })(list[i]);
+    }
+  }
+
   function bindEvents() {
     document.addEventListener('touchstart', function unlockTouch() {
       unlockAudio();
@@ -6720,7 +7193,7 @@
           return;
         }
         if (typeof target.className === 'string' &&
-            (target.className.indexOf('modal-body') !== -1 || target.className.indexOf('mp-result-modal') !== -1)) {
+          (target.className.indexOf('modal-body') !== -1 || target.className.indexOf('mp-result-modal') !== -1)) {
           return;
         }
         target = target.parentNode;
@@ -6810,116 +7283,101 @@
       showTitleScreen();
     };
 
-    // Lobby interactions
-    var deckCards = document.querySelectorAll('#lobby-deck-choices .deck-card');
-    for (i = 0; i < deckCards.length; i++) {
-      (function (el) {
-        el.onclick = function () {
-          unlockAudio();
-          sfxSelect();
-          state.settings.deck = el.getAttribute('data-deck');
-          saveData();
-          syncLobbyUI();
-        };
-      })(deckCards[i]);
+    // Lobby Tap-to-Fan Side-Expanding Cosmetic Drawers
+    function toggleCosmeticDrawer(type) {
+      unlockAudio();
+      sfxSelect();
+      state.openCosmeticDrawer = (state.openCosmeticDrawer === type) ? null : type;
+      renderCosmeticFanDrawers();
+    }
+    if (dom.fanTriggerDeck) {
+      dom.fanTriggerDeck.onclick = function () { toggleCosmeticDrawer('deck'); };
+    }
+    if (dom.fanTriggerBack) {
+      dom.fanTriggerBack.onclick = function () { toggleCosmeticDrawer('back'); };
+    }
+    if (dom.fanTriggerTable) {
+      dom.fanTriggerTable.onclick = function () { toggleCosmeticDrawer('table'); };
     }
 
-    var backCards = document.querySelectorAll('#lobby-back-choices .back-choice');
-    for (i = 0; i < backCards.length; i++) {
-      (function (el) {
-        el.onclick = function () {
-          unlockAudio();
-          sfxSelect();
-          state.settings.back = el.getAttribute('data-back');
-          saveData();
-          syncLobbyUI();
-        };
-      })(backCards[i]);
+    // Boutique Shop Open / Close / Tabs
+    if (dom.btnLobbyShop) {
+      dom.btnLobbyShop.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        openShopModal(state.shopTab || 'deck');
+      };
     }
-
-    var pendingBuyThemeKey = null;
-    function openThemeBuyModal(tk) {
-      var tInfo = TABLE_THEMES[tk];
-      if (!tInfo || !dom.themeBuyOverlay) { return; }
-      pendingBuyThemeKey = tk;
-      var walletCash = (state.ko && state.ko.active && state.ko.savedWallet) ? state.ko.savedWallet.playerScore : state.playerScore;
-      var canAfford = (walletCash >= tInfo.price);
-      if (dom.themeBuyPreview) {
-        dom.themeBuyPreview.className = 'theme-buy-preview dot-' + tk;
+    if (dom.btnStudioShop) {
+      dom.btnStudioShop.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        openShopModal(state.openCosmeticDrawer || 'deck');
+      };
+    }
+    if (dom.btnCloseShop) {
+      dom.btnCloseShop.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        closeShopModal();
+      };
+    }
+    if (dom.shopTabsWrap) {
+      var shopTabBtns = dom.shopTabsWrap.querySelectorAll('.shop-tab-btn');
+      for (i = 0; i < shopTabBtns.length; i++) {
+        (function (tb) {
+          tb.onclick = function () {
+            unlockAudio();
+            sfxSelect();
+            state.shopTab = tb.getAttribute('data-shop-tab') || 'deck';
+            renderShopModal();
+          };
+        })(shopTabBtns[i]);
       }
-      if (dom.themeBuyTitle) {
-        dom.themeBuyTitle.textContent = 'ปลดล็อกพื้นโต๊ะ ' + tInfo.name;
-      }
-      if (dom.themeBuyDesc) {
-        if (canAfford) {
-          dom.themeBuyDesc.innerHTML = 'ราคาปลดล็อก <strong>' + tInfo.price + ' ฿</strong> (คุณมีเงิน ' + walletCash + ' ฿)<br>ปลดล็อกแล้วใช้ได้ถาวรในโปรไฟล์นี้! (หรือปลดฟรีเมื่อชนะครบ ' + tInfo.minWins + ' ตา)';
-        } else {
-          dom.themeBuyDesc.innerHTML = 'ราคาปลดล็อก <strong>' + tInfo.price + ' ฿</strong> (คุณมี ' + walletCash + ' ฿ — ขาดอีก <strong>' + (tInfo.price - walletCash) + ' ฿</strong>)<br>เล่นเก็บเงินเพิ่ม หรือชนะครบ ' + tInfo.minWins + ' ตาเพื่อปลดฟรีได้เลย!';
-        }
-      }
-      if (dom.btnThemeBuyConfirm) {
-        dom.btnThemeBuyConfirm.disabled = !canAfford;
-        dom.btnThemeBuyConfirm.textContent = canAfford ? ('ซื้อเลย (-' + tInfo.price + ' ฿)') : ('เงินไม่พอ (' + tInfo.price + ' ฿)');
-        dom.btnThemeBuyConfirm.className = 'btn ' + (canAfford ? 'btn-gold btn-large' : 'btn-secondary btn-large btn-ko-locked');
-      }
-      dom.themeBuyOverlay.className = 'overlay';
     }
 
     if (dom.btnThemeBuyCancel) {
       dom.btnThemeBuyCancel.onclick = function () {
         unlockAudio();
         sfxSelect();
-        pendingBuyThemeKey = null;
+        pendingShopBuy = null;
         if (dom.themeBuyOverlay) { dom.themeBuyOverlay.className = 'overlay hidden'; }
       };
     }
     if (dom.btnThemeBuyConfirm) {
       dom.btnThemeBuyConfirm.onclick = function () {
         unlockAudio();
-        var tk = pendingBuyThemeKey;
-        var tInfo = tk ? TABLE_THEMES[tk] : null;
-        if (!tInfo) { return; }
-        if (state.playerScore < tInfo.price) {
+        if (!pendingShopBuy) { return; }
+        var bType = pendingShopBuy.type;
+        var bKey = pendingShopBuy.key;
+        var item = getCatalogItem(bType, bKey);
+        if (!item) { return; }
+        var walletCash = getActiveWalletCashForShop();
+        if (walletCash < item.price) {
           sfxInvalid();
-          showDragToast('เงินไม่พอครับ ขาดอีก ' + (tInfo.price - state.playerScore) + ' ฿', 'error');
+          showDragToast('เงินไม่พอครับ ขาดอีก ' + (item.price - walletCash) + ' ฿', 'error');
           return;
         }
-        state.playerScore -= tInfo.price;
-        if (!state.unlockedThemes) { state.unlockedThemes = ['emerald', 'crimson']; }
-        if (state.unlockedThemes.indexOf(tk) === -1) {
-          state.unlockedThemes.push(tk);
+        if (state.ko && state.ko.active && state.ko.savedWallet) {
+          state.ko.savedWallet.playerScore -= item.price;
+        } else {
+          state.playerScore -= item.price;
         }
-        state.settings.tableTheme = tk;
-        saveData();
-        pendingBuyThemeKey = null;
+        grantCosmetic(bType, bKey);
+        equipCosmetic(bType, bKey, false);
+        state.openCosmeticDrawer = bType;
+        pendingShopBuy = null;
         if (dom.themeBuyOverlay) { dom.themeBuyOverlay.className = 'overlay hidden'; }
         sfxCoinClink();
         sfxWin();
         syncLobbyUI();
         syncTitleUI();
-        playVoiceClips(['theme_unlock'], 'ปลดล็อกพื้นโต๊ะใหม่แล้วจ้า!', 'excited');
-        showDragToast('\uD83C\uDF89 ซื้อพื้นโต๊ะ ' + tInfo.name + ' สำเร็จ! (-' + tInfo.price + ' ฿)', 'ok');
+        if (dom.shopOverlay && dom.shopOverlay.className.indexOf('hidden') === -1) {
+          renderShopModal();
+        }
+        playVoiceClips(['theme_unlock'], 'ซื้อของแต่งโต๊ะใหม่แล้วจ้า!', 'excited');
+        showDragToast('\uD83C\uDF89 ซื้อ ' + item.name + ' สำเร็จ! (-' + item.price + ' ฿)', 'ok');
       };
-    }
-
-    var tableCards = document.querySelectorAll('#lobby-table-choices .table-swatch-card');
-    for (i = 0; i < tableCards.length; i++) {
-      (function (el) {
-        el.onclick = function () {
-          unlockAudio();
-          var tk = el.getAttribute('data-table');
-          if (!isTableThemeUnlocked(tk)) {
-            sfxSelect();
-            openThemeBuyModal(tk);
-            return;
-          }
-          sfxSelect();
-          state.settings.tableTheme = tk;
-          saveData();
-          syncLobbyUI();
-          showDragToast('เปลี่ยนพื้นโต๊ะเป็น ' + (TABLE_THEMES[tk] ? TABLE_THEMES[tk].name : tk) + ' แล้ว!', 'ok');
-        };
-      })(tableCards[i]);
     }
 
     var modeCards = document.querySelectorAll('#lobby-mode-choices .mode-card');
@@ -7236,7 +7694,7 @@
           if (window.screen && window.screen.orientation && window.screen.orientation.lock) {
             try {
               var lp = window.screen.orientation.lock('landscape');
-              if (lp && lp.catch) { lp.catch(function () {}); }
+              if (lp && lp.catch) { lp.catch(function () { }); }
             } catch (e2) { /* ignore */ }
           }
           window.setTimeout(fitStage, 150);
@@ -7405,6 +7863,36 @@
     window.showGrandCelebration = showTongCelebration;
     window.playStudioVoice = playVoiceClips;
     window.stopStudioVoice = stopVoicePlayback;
+    window.getBotEventVoiceKeys = getBotEventVoiceKeys;
+    window.getOwnedCosmetics = function () {
+      var decks = [];
+      var backs = [];
+      var tables = [];
+      var ci;
+      for (ci = 0; ci < DECK_CATALOG.length; ci++) {
+        if (isCosmeticOwned('deck', DECK_CATALOG[ci].key)) {
+          decks.push({ key: DECK_CATALOG[ci].key, name: DECK_CATALOG[ci].name });
+        }
+      }
+      for (ci = 0; ci < BACK_CATALOG.length; ci++) {
+        if (isCosmeticOwned('back', BACK_CATALOG[ci].key)) {
+          backs.push({ key: BACK_CATALOG[ci].key, name: BACK_CATALOG[ci].name });
+        }
+      }
+      for (ci = 0; ci < TABLE_CATALOG.length; ci++) {
+        if (isCosmeticOwned('table', TABLE_CATALOG[ci].key)) {
+          tables.push({ key: TABLE_CATALOG[ci].key, name: TABLE_CATALOG[ci].name });
+        }
+      }
+      return {
+        decks: decks,
+        backs: backs,
+        tables: tables,
+        activeDeck: state.settings.deck || 'deck1',
+        activeBack: state.settings.back || 'red',
+        activeTable: state.settings.tableTheme || 'emerald'
+      };
+    };
     window.getActiveProfileWallet = function () {
       var act = getActiveProfile();
       var sw = (state.ko && state.ko.active && state.ko.savedWallet) ? state.ko.savedWallet : null;
@@ -7440,20 +7928,23 @@
       syncLobbyUI();
     };
 
-    window.previewGrandWin = function (kind) {
+    window.previewGrandWin = function (kind, botName) {
       unlockAudio();
       var k = kind || 'court';
+      var isBot = !!botName;
+      var bName = (typeof botName === 'string' && botName) ? botName : 'บอทคุณยาย';
       if (k === 'flush') {
         showTongCelebration({
           theme: 'flush',
-          isPlayerWin: true,
+          isPlayerWin: !isBot,
           crownText: '\uD83D\uDC8E ดอกล้วนทั้งมือ 4 เท่า! \uD83D\uDC8E',
-          titleText: 'คุณ น็อค ดอกล้วน 4 เท่า!',
+          titleText: (isBot ? bName : 'คุณ') + ' น็อค ดอกล้วน 4 เท่า!',
           subText: 'ดอกเดียวกันทั้งมือ (โพแดง \u2665) 4 เท่า!',
-          payoutText: 'รับเงินรางวัล +60 ฿',
+          payoutText: isBot ? 'คุณจ่าย -20 ฿' : 'รับเงินรางวัล +60 ฿',
           btnText: 'รับทราบ',
-          voiceKey: 'flush',
-          voiceText: 'ดอกล้วน 4 เท่า!',
+          voiceKeys: isBot ? getBotEventVoiceKeys(bName, 'bot_flush') : ['flush'],
+          voiceMood: isBot ? 'oops' : 'excited',
+          voiceText: isBot ? (bName + ' ได้ดอกล้วนสี่เท่า') : 'ดอกล้วน 4 เท่า!',
           cards: [
             { rank: 1, suit: 'H' }, { rank: 9, suit: 'H' }, { rank: 3, suit: 'H' },
             { rank: 7, suit: 'H' }, { rank: 12, suit: 'H' }, { rank: 13, suit: 'H' }
@@ -7469,19 +7960,21 @@
           subText: 'ชนะทุกคนบนโต๊ะ คว้าถ้วยแชมป์สำเร็จ!',
           payoutText: 'รับรางวัล +300 ฿ (3×)',
           btnText: 'รับทราบ',
-          voiceKey: 'champion',
+          voiceKeys: ['champion'],
+          voiceMood: 'excited',
           voiceText: 'ยินดีด้วย! แชมป์โต๊ะเดือด!'
         });
       } else if (k === 'tong') {
         showTongCelebration({
           theme: 'tong',
-          isPlayerWin: true,
-          titleText: 'คุณเปิดได้ ตอง K!',
-          subText: 'รับโบนัส 3 เท่าจากทุกคนทันทีแล้วเล่นตานี้ต่อ!',
-          payoutText: 'รับโบนัส +45 ฿',
+          isPlayerWin: !isBot,
+          titleText: (isBot ? (bName + ' เปิดได้ ') : 'คุณเปิดได้ ') + 'ตอง K!',
+          subText: isBot ? ('ทุกคนจ่ายโบนัส 3 เท่าให้ ' + bName + ' แล้วเล่นตานี้ต่อ!') : 'รับโบนัส 3 เท่าจากทุกคนทันทีแล้วเล่นตานี้ต่อ!',
+          payoutText: isBot ? ('คุณจ่าย -15 ฿ • ' + bName + ' รับ +45 ฿') : 'รับโบนัส +45 ฿',
           btnText: 'รับทราบ',
-          voiceKey: 'tong',
-          voiceText: 'ตอง 3 เท่า!',
+          voiceKeys: isBot ? getBotEventVoiceKeys(bName, 'bot_tong') : ['tong'],
+          voiceMood: isBot ? 'oops' : 'excited',
+          voiceText: isBot ? (bName + ' ได้ตองสามเท่า') : 'ตอง 3 เท่า!',
           cards: [
             { rank: 13, suit: 'S' }, { rank: 13, suit: 'H' }, { rank: 13, suit: 'D' }
           ]
@@ -7489,14 +7982,15 @@
       } else {
         showTongCelebration({
           theme: 'court',
-          isPlayerWin: true,
+          isPlayerWin: !isBot,
           crownText: '\uD83D\uDD25 ไพ่ขอบล้วน 5 เท่า! \uD83D\uDD25',
-          titleText: 'คุณ น็อค ไพ่ขอบ 5 เท่า!',
+          titleText: (isBot ? bName : 'คุณ') + ' น็อค ไพ่ขอบ 5 เท่า!',
           subText: 'ไพ่ขอบ K, Q, J ครบทั้งมือ (5 เท่า!)',
-          payoutText: 'รับเงินรางวัล +75 ฿',
+          payoutText: isBot ? 'คุณจ่าย -25 ฿' : 'รับเงินรางวัล +75 ฿',
           btnText: 'รับทราบ',
-          voiceKey: 'court',
-          voiceText: 'ไพ่ขอบ 5 เท่า!',
+          voiceKeys: isBot ? getBotEventVoiceKeys(bName, 'bot_court') : ['court'],
+          voiceMood: isBot ? 'oops' : 'excited',
+          voiceText: isBot ? (bName + ' ได้ไพ่ขอบห้าเท่า') : 'ไพ่ขอบ 5 เท่า!',
           cards: [
             { rank: 13, suit: 'S' }, { rank: 13, suit: 'H' }, { rank: 12, suit: 'D' },
             { rank: 12, suit: 'C' }, { rank: 11, suit: 'S' }, { rank: 11, suit: 'H' }
