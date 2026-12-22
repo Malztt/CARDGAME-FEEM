@@ -51,6 +51,9 @@
     lastSyncedCash: null,
     lastSyncedDebt: null,
     lastSyncedWins: 0,
+    lastDiscardFromRect: null,
+    lastDisplayedMyCash: null,
+    fxTimers: [],
     pollTimer: null,
     botStepTimer: null,
     pollInFlight: false,
@@ -103,10 +106,34 @@
     } catch (e) { /* ignore */ }
   }
   function mpSfxSelect()  { mpPlayTone(540, 0.04, 'sine', 0.08, 0); }
+  function mpSfxDeal()    { mpPlayTone(260, 0.04, 'triangle', 0.07, 0); }
   function mpSfxCard()    { mpPlayTone(320, 0.055, 'triangle', 0.1, 0); mpPlayTone(470, 0.045, 'sine', 0.07, 0.025); }
+  function mpSfxPair()    { mpPlayTone(587.33, 0.09, 'triangle', 0.13, 0); mpPlayTone(880, 0.14, 'triangle', 0.14, 0.07); }
+  function mpSfxCoin()    { mpPlayTone(1568, 0.08, 'sine', 0.12, 0); mpPlayTone(2349, 0.11, 'sine', 0.1, 0.045); mpPlayTone(3136, 0.14, 'triangle', 0.08, 0.09); }
   function mpSfxInvalid() { mpPlayTone(210, 0.09, 'sawtooth', 0.09, 0); mpPlayTone(170, 0.12, 'sawtooth', 0.08, 0.08); }
   function mpSfxAlert()   { mpPlayTone(660, 0.11, 'triangle', 0.13, 0); mpPlayTone(880, 0.15, 'triangle', 0.14, 0.11); }
   function mpSfxWin()     { mpPlayTone(523, 0.13, 'triangle', 0.14, 0); mpPlayTone(659, 0.13, 'triangle', 0.14, 0.11); mpPlayTone(784, 0.15, 'triangle', 0.15, 0.22); mpPlayTone(1046, 0.28, 'triangle', 0.17, 0.34); }
+
+  function mpSchedule(fn, ms) {
+    var id = window.setTimeout(function () {
+      var idx = mp.fxTimers.indexOf(id);
+      if (idx !== -1) { mp.fxTimers.splice(idx, 1); }
+      fn();
+    }, ms);
+    mp.fxTimers.push(id);
+    return id;
+  }
+
+  function clearMpFxTimers() {
+    var i;
+    for (i = 0; i < mp.fxTimers.length; i++) {
+      window.clearTimeout(mp.fxTimers[i]);
+    }
+    mp.fxTimers = [];
+    if (dom.fxLayer && mp.active) {
+      dom.fxLayer.innerHTML = '';
+    }
+  }
 
   function playMpVoice(keys, mood) {
     if (!mp.prefs.sound || !mp.prefs.voice || !keys || keys.length === 0) { return; }
@@ -157,6 +184,8 @@
     dom.gameScreen = $('game-screen');
     dom.rulesOverlay = $('rules-overlay');
     dom.stage = $('stage');
+    dom.fxLayer = $('fx-layer');
+    dom.mpMoneyPile = $('mp-money-pile');
 
     dom.btnOpenMp = $('btn-open-mp');
     dom.mpLobbyScreen = $('mp-lobby-screen');
@@ -573,6 +602,7 @@
     if (opts.selectable) { cls += ' selectable'; }
     if (opts.selected) { cls += ' selected'; }
     if (opts.newlyAdded) { cls += ' newly-added'; }
+    if (opts.hiddenSlot) { cls += ' hidden-slot'; }
     wrap.className = cls;
     if (card && card.id) { wrap.setAttribute('data-card-id', card.id); }
 
@@ -611,6 +641,445 @@
       }
     }
     return wrap;
+  }
+
+  /* ---------------- GPU CARD FLIGHT, 3D FLIP, HAND FLIP & FLYING MONEY FX (ONLINE MODE) ---------------- */
+  function createMpFaceDiv(card, extra) {
+    var d = document.createElement('div');
+    d.className = 'card sprite-face sprite-' + mp.prefs.deck + (extra || '');
+    d.style.backgroundPosition = getFaceSpritePos(card);
+    return d;
+  }
+
+  function createMpBackDiv() {
+    var d = document.createElement('div');
+    d.className = 'card sprite-back back-pos-' + mp.prefs.back;
+    return d;
+  }
+
+  function mpFlyCard(card, fromRect, toRect, opts, onDone) {
+    if (!dom.fxLayer || !fromRect || !toRect) {
+      if (onDone) { onDone(); }
+      return;
+    }
+    var options = opts || {};
+    var duration = options.duration || 380;
+    var flipToFace = !!options.flipToFace;
+    var faceDown = !!options.faceDown;
+    var startTilt = options.startTilt || 0;
+    var endTilt = options.endTilt || 0;
+
+    var mover = document.createElement('div');
+    mover.className = 'fx-card-mover';
+    mover.style.width = (toRect.width || 100) + 'px';
+    mover.style.height = (toRect.height || 140) + 'px';
+
+    var scaleX = (fromRect.width || 100) / (toRect.width || 100);
+    var scaleY = (fromRect.height || 140) / (toRect.height || 140);
+    var sx = fromRect.left + ((fromRect.width || 100) - (toRect.width || 100)) / 2;
+    var sy = fromRect.top + ((fromRect.height || 140) - (toRect.height || 140)) / 2;
+    var initTr = 'translate3d(' + sx.toFixed(1) + 'px, ' + sy.toFixed(1) + 'px, 0) scale(' + scaleX.toFixed(3) + ',' + scaleY.toFixed(3) + ') rotate(' + startTilt + 'deg)';
+    mover.style.webkitTransform = initTr;
+    mover.style.transform = initTr;
+
+    var flipInner = null;
+    if (flipToFace && card) {
+      var scene = document.createElement('div');
+      scene.className = 'fx-flip-scene';
+      flipInner = document.createElement('div');
+      flipInner.className = 'fx-flip-inner';
+
+      var backSide = document.createElement('div');
+      backSide.className = 'fx-flip-face';
+      backSide.appendChild(createMpBackDiv());
+
+      var frontSide = document.createElement('div');
+      frontSide.className = 'fx-flip-face fx-flip-front';
+      var fEx = (isJoker(card) ? ' is-joker' : '') + (isDead(card) ? ' is-dead' : '');
+      frontSide.appendChild(createMpFaceDiv(card, fEx));
+
+      flipInner.appendChild(backSide);
+      flipInner.appendChild(frontSide);
+      scene.appendChild(flipInner);
+      mover.appendChild(scene);
+    } else if (faceDown || !card) {
+      var bDiv = createMpBackDiv();
+      bDiv.style.width = '100%';
+      bDiv.style.height = '100%';
+      mover.appendChild(bDiv);
+    } else {
+      var ex = (isJoker(card) ? ' is-joker' : '') + (isDead(card) ? ' is-dead' : '');
+      var fDiv = createMpFaceDiv(card, ex);
+      fDiv.style.width = '100%';
+      fDiv.style.height = '100%';
+      mover.appendChild(fDiv);
+    }
+
+    dom.fxLayer.appendChild(mover);
+    var _f = mover.offsetWidth;
+    void _f;
+
+    mover.style.webkitTransition = '-webkit-transform ' + duration + 'ms cubic-bezier(0.2, 0.9, 0.28, 1)';
+    mover.style.transition = 'transform ' + duration + 'ms cubic-bezier(0.2, 0.9, 0.28, 1)';
+    var endTr = 'translate3d(' + toRect.left.toFixed(1) + 'px, ' + toRect.top.toFixed(1) + 'px, 0) scale(1,1) rotate(' + endTilt + 'deg)';
+    mover.style.webkitTransform = endTr;
+    mover.style.transform = endTr;
+
+    if (flipInner) {
+      mpSchedule(function () {
+        flipInner.className = 'fx-flip-inner is-flipped';
+      }, Math.floor(duration * 0.18));
+    }
+
+    mpSchedule(function () {
+      if (mover.parentNode) { mover.parentNode.removeChild(mover); }
+      if (onDone) { onDone(); }
+    }, duration + 35);
+  }
+
+  function getMpOppRect(seat) {
+    var panel = dom.mpOpponentsArea ? dom.mpOpponentsArea.querySelector('[data-seat="' + seat + '"]') : null;
+    if (!panel) { return { left: 460, top: 74, width: 72, height: 100 }; }
+    var cards = panel.querySelector('.mp-opp-cards');
+    var r = getStageRect(cards || panel);
+    return { left: r.left + r.width / 2 - 34, top: r.top + r.height / 2 - 48, width: 68, height: 96 };
+  }
+
+  function getMpOppDiscardRect(seat) {
+    if (mp.room && seat === mp.room.leftSeat) {
+      return getStageRect(dom.mpLeftDiscardSlot);
+    }
+    var panel = dom.mpOpponentsArea ? dom.mpOpponentsArea.querySelector('[data-seat="' + seat + '"]') : null;
+    var slot = panel ? panel.querySelector('.solo-bot-discard-slot') : null;
+    if (slot) { return getStageRect(slot); }
+    return getMpOppRect(seat);
+  }
+
+  function snapshotMpHandPositions() {
+    var map = {};
+    if (!dom.mpPlayerHand) { return map; }
+    var nodes = dom.mpPlayerHand.querySelectorAll('.card-wrap');
+    var i;
+    for (i = 0; i < nodes.length; i++) {
+      var cid = nodes[i].getAttribute('data-card-id');
+      if (cid) {
+        var r = nodes[i].getBoundingClientRect();
+        map[cid] = { left: r.left, top: r.top };
+      }
+    }
+    return map;
+  }
+
+  function playMpHandFlip(oldMap) {
+    if (!oldMap || !dom.mpPlayerHand) { return; }
+    var sc = getStageScale();
+    var nodes = dom.mpPlayerHand.querySelectorAll('.card-wrap');
+    var i;
+    for (i = 0; i < nodes.length; i++) {
+      (function (node) {
+        var id = node.getAttribute('data-card-id');
+        if (!id || !oldMap[id]) { return; }
+        var r = node.getBoundingClientRect();
+        var dx = (oldMap[id].left - r.left) / sc;
+        var dy = (oldMap[id].top - r.top) / sc;
+        if (Math.abs(dx) < 2 && Math.abs(dy) < 2) { return; }
+
+        node.style.webkitTransition = 'none';
+        node.style.transition = 'none';
+        node.style.webkitTransform = 'translate3d(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px, 0)';
+        node.style.transform = 'translate3d(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px, 0)';
+        var _f = node.offsetWidth;
+        void _f;
+        node.style.webkitTransition = '-webkit-transform 0.32s cubic-bezier(0.22, 1.15, 0.36, 1)';
+        node.style.transition = 'transform 0.32s cubic-bezier(0.22, 1.15, 0.36, 1)';
+        node.style.webkitTransform = '';
+        node.style.transform = '';
+        mpSchedule(function () {
+          node.style.webkitTransition = '';
+          node.style.transition = '';
+        }, 350);
+      })(nodes[i]);
+    }
+  }
+
+  function bounceMpCashMat() {
+    if (!dom.mpMoneyPile) { return; }
+    dom.mpMoneyPile.className = dom.mpMoneyPile.className.replace(' cash-bounce', '');
+    var _f = dom.mpMoneyPile.offsetWidth;
+    void _f;
+    dom.mpMoneyPile.className += ' cash-bounce';
+    mpSchedule(function () {
+      if (dom.mpMoneyPile) {
+        dom.mpMoneyPile.className = dom.mpMoneyPile.className.replace(' cash-bounce', '');
+      }
+    }, 450);
+  }
+
+  function animateMpCashRoll(el, fromVal, toVal, suffix) {
+    if (!el || fromVal === toVal) { return; }
+    var steps = 10;
+    var step = 0;
+    var flashCls = (toVal > fromVal) ? ' cash-flash-up' : ' cash-flash-down';
+    el.className = el.className.replace(' cash-flash-up', '').replace(' cash-flash-down', '') + flashCls;
+    function tick() {
+      step++;
+      var val = (step >= steps) ? toVal : Math.round(fromVal + (toVal - fromVal) * (step / steps));
+      el.textContent = String(val) + (suffix || '');
+      if (step < steps) {
+        mpSchedule(tick, 38);
+      } else {
+        mpSchedule(function () {
+          el.className = el.className.replace(' cash-flash-up', '').replace(' cash-flash-down', '');
+        }, 380);
+      }
+    }
+    tick();
+  }
+
+  function getMpMoneyPieces(amount) {
+    var pieces = [];
+    var rem = Math.max(1, amount || 1);
+    while (rem >= 100 && pieces.length < 3) { pieces.push({ src: 'assets/money/note_100.png', w: 108 }); rem -= 100; }
+    while (rem >= 50 && pieces.length < 3)  { pieces.push({ src: 'assets/money/note_50.png',  w: 108 }); rem -= 50; }
+    while (rem >= 20 && pieces.length < 3)  { pieces.push({ src: 'assets/money/note_20.png',  w: 108 }); rem -= 20; }
+    while (rem >= 10 && pieces.length < 4)  { pieces.push({ src: 'assets/money/coin_10.png',  w: 48 });  rem -= 10; }
+    while (rem >= 5 && pieces.length < 4)   { pieces.push({ src: 'assets/money/coin_5.png',   w: 46 });  rem -= 5; }
+    while (rem >= 1 && pieces.length < 4)   { pieces.push({ src: 'assets/money/coin_1.png',   w: 44 });  rem -= 1; }
+    if (pieces.length === 0) { pieces.push({ src: 'assets/money/coin_1.png', w: 44 }); }
+    return pieces;
+  }
+
+  function mpFlyMoneyRects(fromRect, toRect, amount, bounceMe, onDone) {
+    if (!dom.fxLayer || !fromRect || !toRect) { if (onDone) { onDone(); } return; }
+    var pieces = getMpMoneyPieces(amount);
+    var i;
+    var dur = 580;
+    for (i = 0; i < pieces.length; i++) {
+      (function (idx, pc) {
+        mpSchedule(function () {
+          mpSfxCoin();
+          var mover = document.createElement('div');
+          mover.className = 'fx-money-mover';
+          mover.style.width = pc.w + 'px';
+          var img = document.createElement('img');
+          img.src = pc.src;
+          img.alt = '';
+          mover.appendChild(img);
+
+          var sx = fromRect.left + fromRect.width / 2 - pc.w / 2 + (idx - 0.5) * 14;
+          var sy = fromRect.top + fromRect.height / 2 - 20;
+          var ex = toRect.left + toRect.width / 2 - pc.w / 2 + (idx - 0.5) * 12;
+          var ey = toRect.top + toRect.height / 2 - 18;
+          mover.style.webkitTransform = 'translate3d(' + sx.toFixed(1) + 'px, ' + sy.toFixed(1) + 'px, 0) scale(0.75) rotate(-16deg)';
+          mover.style.transform = 'translate3d(' + sx.toFixed(1) + 'px, ' + sy.toFixed(1) + 'px, 0) scale(0.75) rotate(-16deg)';
+          dom.fxLayer.appendChild(mover);
+
+          var _f = mover.offsetWidth;
+          void _f;
+
+          mover.style.webkitTransition = '-webkit-transform ' + dur + 'ms cubic-bezier(0.22, 0.9, 0.3, 1)';
+          mover.style.transition = 'transform ' + dur + 'ms cubic-bezier(0.22, 0.9, 0.3, 1)';
+          mover.style.webkitTransform = 'translate3d(' + ex.toFixed(1) + 'px, ' + ey.toFixed(1) + 'px, 0) scale(1.1) rotate(12deg)';
+          mover.style.transform = 'translate3d(' + ex.toFixed(1) + 'px, ' + ey.toFixed(1) + 'px, 0) scale(1.1) rotate(12deg)';
+
+          mpSchedule(function () {
+            if (mover.parentNode) { mover.parentNode.removeChild(mover); }
+            if (idx === pieces.length - 1) {
+              if (bounceMe) { bounceMpCashMat(); }
+              if (onDone) { onDone(); }
+            }
+          }, dur + 30);
+        }, idx * 95);
+      })(i, pieces[i]);
+    }
+  }
+
+  function playMpDealAnimation(room, onDone) {
+    var deckRect = getStageRect(dom.mpDrawSlot);
+    var myNodes = dom.mpPlayerHand ? dom.mpPlayerHand.querySelectorAll('.card-wrap') : [];
+    var i;
+    // Hide my cards & joker briefly so they fly smoothly into place!
+    for (i = 0; i < myNodes.length; i++) {
+      if (myNodes[i].className.indexOf('hidden-slot') === -1) {
+        myNodes[i].className += ' hidden-slot';
+      }
+    }
+    var jokerCardEl = dom.mpJokerSlot ? dom.mpJokerSlot.querySelector('.card-wrap') : null;
+    if (jokerCardEl && jokerCardEl.className.indexOf('hidden-slot') === -1) {
+      jokerCardEl.className += ' hidden-slot';
+    }
+
+    var stepDelay = 95;
+    for (i = 0; i < myNodes.length; i++) {
+      (function (idx, node) {
+        var cardObj = getHandCardById(node.getAttribute('data-card-id')) || mp.handOrder[idx];
+        // Deal face-down card to each opponent simultaneously
+        mpSchedule(function () {
+          var s;
+          for (s = 0; s < room.players.length; s++) {
+            if (s === room.mySeat) { continue; }
+            var oppR = getMpOppRect(s);
+            mpFlyCard(null, deckRect, { left: oppR.left + idx * 6, top: oppR.top, width: 42, height: 60 }, {
+              duration: 320, faceDown: true, startTilt: -5, endTilt: 0
+            });
+          }
+        }, idx * stepDelay);
+
+        // Deal & 3D flip face-up card to Player!
+        mpSchedule(function () {
+          mpSfxDeal();
+          var toR = getStageRect(node);
+          mpFlyCard(cardObj, deckRect, toR, {
+            duration: 400, flipToFace: true, startTilt: 6, endTilt: 0
+          }, function () {
+            if (node) { node.className = node.className.replace(' hidden-slot', ''); }
+          });
+        }, idx * stepDelay + 45);
+      })(i, myNodes[i]);
+    }
+
+    // Finally flip the Joker card into center!
+    mpSchedule(function () {
+      mpSfxCard();
+      if (room.jokerCard && dom.mpJokerSlot) {
+        var jRect = getStageRect(dom.mpJokerSlot);
+        mpFlyCard(room.jokerCard, deckRect, jRect, {
+          duration: 440, flipToFace: true, startTilt: -7, endTilt: 0
+        }, function () {
+          if (jokerCardEl) { jokerCardEl.className = jokerCardEl.className.replace(' hidden-slot', ''); }
+          if (onDone) { onDone(); }
+        });
+      } else {
+        if (onDone) { onDone(); }
+      }
+    }, myNodes.length * stepDelay + 140);
+  }
+
+  function animateMpTransition(prevRoom, room) {
+    if (!prevRoom || prevRoom.status !== 'PLAYING' || room.status !== 'PLAYING') { return; }
+    if (prevRoom.roundNum !== room.roundNum) { return; }
+
+    // 1. Center Deck -> Spotlight 3D Flip!
+    if (!prevRoom.drawnCard && room.drawnCard) {
+      var spotWrap = dom.mpDrawnSlot ? dom.mpDrawnSlot.querySelector('.card-wrap') : null;
+      if (spotWrap && spotWrap.className.indexOf('hidden-slot') === -1) {
+        spotWrap.className += ' hidden-slot';
+      }
+      mpSfxCard();
+      mpFlyCard(room.drawnCard, getStageRect(dom.mpDrawSlot), getStageRect(dom.mpDrawnSlot), {
+        duration: 420, flipToFace: true, startTilt: -5, endTilt: 0
+      }, function () {
+        if (spotWrap) { spotWrap.className = spotWrap.className.replace(' hidden-slot', ''); }
+      });
+      return;
+    }
+
+    // 2. Spotlight -> Discarded Directly OR Kept Into Hand!
+    if (prevRoom.drawnCard && !room.drawnCard) {
+      var dOwner = prevRoom.drawnOwnerSeat;
+      var prevOwnerP = prevRoom.players[dOwner];
+      var curOwnerP = room.players[dOwner];
+      var spotRect = getStageRect(dom.mpDrawnSlot);
+      if (prevOwnerP && curOwnerP && curOwnerP.discardCount > prevOwnerP.discardCount) {
+        // Discarded directly from spotlight!
+        var toDiscR = (dOwner === room.mySeat) ? getStageRect(dom.mpRightDiscardSlot) : getMpOppDiscardRect(dOwner);
+        var dTargetSlot = (dOwner === room.mySeat) ? dom.mpRightDiscardSlot : (dOwner === room.leftSeat ? dom.mpLeftDiscardSlot : null);
+        var dTargetWrap = dTargetSlot ? dTargetSlot.querySelector('.card-wrap') : null;
+        if (dTargetWrap) { dTargetWrap.className += ' hidden-slot'; }
+        mpSfxCard();
+        mpFlyCard(prevRoom.drawnCard, spotRect, toDiscR, {
+          duration: 380, startTilt: -4, endTilt: 2
+        }, function () {
+          if (dTargetWrap) { dTargetWrap.className = dTargetWrap.className.replace(' hidden-slot', ''); }
+        });
+      } else {
+        // Kept into hand (or won by someone)!
+        var destSeat = (room.phase === 'ROUND_END' && room.lastResult && typeof room.lastResult.winnerSeat === 'number')
+          ? room.lastResult.winnerSeat
+          : dOwner;
+        if (destSeat === room.mySeat) {
+          var newEl = dom.mpPlayerHand ? dom.mpPlayerHand.querySelector('[data-card-id="' + prevRoom.drawnCard.id + '"]') : null;
+          if (newEl) {
+            newEl.className += ' hidden-slot';
+            mpSfxCard();
+            mpFlyCard(prevRoom.drawnCard, spotRect, getStageRect(newEl), {
+              duration: 380, startTilt: 4, endTilt: 0
+            }, function () {
+              newEl.className = newEl.className.replace(' hidden-slot', '');
+            });
+          }
+        } else {
+          mpSfxCard();
+          mpFlyCard(prevRoom.drawnCard, spotRect, getMpOppRect(destSeat), {
+            duration: 380, startTilt: -4, endTilt: 0
+          });
+        }
+      }
+      return;
+    }
+
+    // 3. Picked Card From Left Discard Pile!
+    var s;
+    for (s = 0; s < room.players.length; s++) {
+      var prevP = prevRoom.players[s];
+      var curP = room.players[s];
+      if (!prevP || !curP) { continue; }
+      if (curP.discardCount < prevP.discardCount) {
+        var pickerSeat = (s + 1) % room.players.length;
+        var fromPickR = (s === room.mySeat) ? getStageRect(dom.mpRightDiscardSlot) : getMpOppDiscardRect(s);
+        var pickedCard = prevP.discardTop;
+        if (pickerSeat === room.mySeat && pickedCard) {
+          var handNode = dom.mpPlayerHand ? dom.mpPlayerHand.querySelector('[data-card-id="' + pickedCard.id + '"]') : null;
+          if (handNode) {
+            handNode.className += ' hidden-slot';
+            mpSfxCard();
+            mpFlyCard(pickedCard, fromPickR, getStageRect(handNode), {
+              duration: 400, startTilt: -6, endTilt: 0
+            }, function () {
+              handNode.className = handNode.className.replace(' hidden-slot', '');
+            });
+          }
+        } else if (pickedCard) {
+          mpSfxCard();
+          mpFlyCard(pickedCard, fromPickR, getMpOppRect(pickerSeat), {
+            duration: 400, startTilt: 5, endTilt: 0
+          });
+        }
+        return;
+      }
+    }
+
+    // 4. Discarded Card From Hand!
+    for (s = 0; s < room.players.length; s++) {
+      var pPrev = prevRoom.players[s];
+      var pCur = room.players[s];
+      if (!pPrev || !pCur) { continue; }
+      if (pCur.discardCount > pPrev.discardCount && pCur.discardTop) {
+        if (s === room.mySeat) {
+          var fromMyR = mp.lastDiscardFromRect || getStageRect(dom.mpPlayerHand);
+          mp.lastDiscardFromRect = null;
+          var myDiscWrap = dom.mpRightDiscardSlot ? dom.mpRightDiscardSlot.querySelector('.card-wrap') : null;
+          if (myDiscWrap) { myDiscWrap.className += ' hidden-slot'; }
+          mpFlyCard(pCur.discardTop, fromMyR, getStageRect(dom.mpRightDiscardSlot), {
+            duration: 360, startTilt: -4, endTilt: 2
+          }, function () {
+            if (myDiscWrap) { myDiscWrap.className = myDiscWrap.className.replace(' hidden-slot', ''); }
+          });
+        } else {
+          var fromOppR = getMpOppRect(s);
+          var toOppDiscR = getMpOppDiscardRect(s);
+          var leftWrap = (s === room.leftSeat && dom.mpLeftDiscardSlot) ? dom.mpLeftDiscardSlot.querySelector('.card-wrap') : null;
+          if (leftWrap) { leftWrap.className += ' hidden-slot'; }
+          mpSfxCard();
+          mpFlyCard(pCur.discardTop, fromOppR, toOppDiscR, {
+            duration: 420, flipToFace: true, startTilt: 6, endTilt: -2
+          }, function () {
+            if (leftWrap) { leftWrap.className = leftWrap.className.replace(' hidden-slot', ''); }
+          });
+        }
+        return;
+      }
+    }
   }
 
   function getWealthIcon(netWorth) {
@@ -754,6 +1223,7 @@
   function closeMpToTitle() {
     mp.active = false;
     stopPolling();
+    clearMpFxTimers();
     cancelMpDrag();
     dom.mpLobbyScreen.className = 'hidden';
     dom.mpGameScreen.className = 'hidden';
@@ -914,6 +1384,7 @@
 
   /* ---------------- APPLY ROOM STATE & RENDER ---------------- */
   function applyServerRoom(room) {
+    var prevRoom = mp.room;
     var isNewRound = (room.status === 'PLAYING' && room.roundNum !== mp.lastRoundRendered);
     mp.room = room;
     mp.lastVersion = room.version;
@@ -937,6 +1408,8 @@
 
     if (room.status === 'WAITING') {
       mp.lastRoundRendered = 0;
+      mp.lastDisplayedMyCash = null;
+      clearMpFxTimers();
       dom.mpGameScreen.className = 'hidden';
       dom.mpResultOverlay.className = 'overlay hidden';
       dom.mpLobbyScreen.className = '';
@@ -949,36 +1422,22 @@
     // Playing or Round End
     dom.mpLobbyScreen.className = 'hidden';
     dom.mpGameScreen.className = '';
+    var pendingTongCelebrate = null;
     if (isNewRound) {
+      clearMpFxTimers();
       mp.lastRoundRendered = room.roundNum;
       mp.lastDrawnIdSpoken = null;
       mp.lastPromptKeySpoken = null;
       syncHandFromServer(room.myHand || [], true);
       if (room.lastTongBonus && room.lastTongBonus.roundNum === room.roundNum && mp.lastTongRoundShown !== room.roundNum) {
         mp.lastTongRoundShown = room.roundNum;
-        var tb = room.lastTongBonus;
-        var isMyTong = (tb.winnerSeat === room.mySeat);
-        if (typeof window.showGrandCelebration === 'function') {
-          window.showGrandCelebration({
-            theme: 'tong',
-            isPlayerWin: isMyTong,
-            titleText: (isMyTong ? 'คุณเปิดได้ ' : (tb.winnerName + ' เปิดได้ ')) + tb.label + '!',
-            subText: 'รับโบนัสตอง 3 เท่าจากทุกคนทันทีแล้วเล่นตานี้ต่อ!',
-            payoutText: (isMyTong ? 'รับโบนัส +' : (tb.winnerName + ' รับ +')) + tb.totalWon + ' ฿',
-            btnText: 'รับทราบ',
-            voiceKey: 'tong',
-            cards: tb.cards || []
-          });
-        } else {
-          showToast('\uD83D\uDC51 โบนัสตอง! ' + tb.winnerName + ' ได้ ' + tb.label + ' (+' + tb.totalWon + ' ฿)', 'ok');
-          playMpVoice(['tong'], 'excited');
-        }
+        pendingTongCelebrate = room.lastTongBonus;
       }
     } else {
       syncHandFromServer(room.myHand || [], false);
     }
 
-    // Show live table sticker / emote bubble if a new emote arrived within last 4.5s!
+    // Show live table sticker / emote bubble if a new emote arrived within last 6s!
     if (room.lastEmote && room.lastEmote.id !== mp.lastEmoteIdShown) {
       mp.lastEmoteIdShown = room.lastEmote.id;
       if (Date.now() - (room.lastEmote.ts || 0) < 6000) {
@@ -1023,15 +1482,45 @@
     }
 
     renderMpTable();
+
+    // Smooth GPU Animations: Deal sequence on New Round, or Card Flight on every action!
+    if (isNewRound) {
+      playMpDealAnimation(room, function () {
+        if (pendingTongCelebrate) {
+          var tb = pendingTongCelebrate;
+          var isMyTong = (tb.winnerSeat === room.mySeat);
+          if (typeof window.showGrandCelebration === 'function') {
+            window.showGrandCelebration({
+              theme: 'tong',
+              isPlayerWin: isMyTong,
+              titleText: (isMyTong ? 'คุณเปิดได้ ' : (tb.winnerName + ' เปิดได้ ')) + tb.label + '!',
+              subText: 'รับโบนัสตอง 3 เท่าจากทุกคนทันทีแล้วเล่นตานี้ต่อ!',
+              payoutText: (isMyTong ? 'รับโบนัส +' : (tb.winnerName + ' รับ +')) + tb.totalWon + ' ฿',
+              btnText: 'รับทราบ',
+              voiceKey: 'tong',
+              cards: tb.cards || []
+            });
+          } else {
+            showToast('\uD83D\uDC51 โบนัสตอง! ' + tb.winnerName + ' ได้ ' + tb.label + ' (+' + tb.totalWon + ' ฿)', 'ok');
+            playMpVoice(['tong'], 'excited');
+          }
+        }
+      });
+    } else {
+      animateMpTransition(prevRoom, room);
+    }
+
     if (room.phase === 'ROUND_END' && room.lastResult) {
       var lr = room.lastResult;
       renderMpResult(lr);
       if (mp.lastResultVersionSpoken !== room.version) {
         mp.lastResultVersionSpoken = room.version;
-        if (lr.type === 'draw') {
-          playMpVoice(['draw'], 'oops');
-          dom.mpResultOverlay.className = 'overlay';
-        } else {
+        var openSummaryNow = function () {
+          if (lr.type === 'draw') {
+            playMpVoice(['draw'], 'oops');
+            dom.mpResultOverlay.className = 'overlay';
+            return;
+          }
           var iWon = (lr.winnerSeat === room.mySeat);
           if (iWon) { mpSfxWin(); }
           if ((lr.isCourtWin || lr.isFlush) && typeof window.showGrandCelebration === 'function') {
@@ -1058,6 +1547,33 @@
             else { playMpVoice([iWon ? 'win_kin' : 'bot_kin'], iWon ? 'excited' : 'oops'); }
             dom.mpResultOverlay.className = 'overlay';
           }
+        };
+
+        // Fly physical Thai banknotes/coins across the table before revealing Result Modal!
+        if (lr.type === 'win' && lr.totalWon > 0 && dom.mpMoneyPile) {
+          var myMatRect = getStageRect(dom.mpMoneyPile);
+          if (lr.winnerSeat === room.mySeat) {
+            var opSeats = [];
+            var os;
+            for (os = 0; os < room.players.length; os++) {
+              if (os !== room.mySeat) { opSeats.push(os); }
+            }
+            var eachAmt = Math.max(1, Math.round(lr.totalWon / Math.max(1, opSeats.length)));
+            for (os = 0; os < opSeats.length; os++) {
+              (function (seatIdx, isLast) {
+                mpSchedule(function () {
+                  mpFlyMoneyRects(getMpOppRect(seatIdx), myMatRect, eachAmt, isLast, isLast ? function () { mpSchedule(openSummaryNow, 260); } : null);
+                }, os * 90);
+              })(opSeats[os], os === opSeats.length - 1);
+            }
+          } else {
+            var myPayAmt = Math.max(1, Math.round(lr.totalWon / Math.max(1, room.players.length - 1)));
+            mpFlyMoneyRects(myMatRect, getMpOppRect(lr.winnerSeat), myPayAmt, false, function () {
+              mpSchedule(openSummaryNow, 260);
+            });
+          }
+        } else {
+          mpSchedule(openSummaryNow, 380);
         }
       } else {
         dom.mpResultOverlay.className = 'overlay';
@@ -1219,10 +1735,18 @@
     dom.mpHudMyCash.textContent = String(me ? me.cash : 0);
     dom.mpHudWealthIcon.src = getWealthIcon(me ? (me.cash - me.debt) : 0);
     // Online mode has ZERO loans/debt — always hide debt tags!
+    var curCash = me ? me.cash : 0;
     dom.mpHudMyDebt.className = 'hud-debt-tag hidden';
     dom.mpDebtBanner.className = 'debt-banner hidden';
-    dom.mpMatAmount.textContent = (me ? me.cash : 0) + ' ฿';
-    renderMyCashMat(me ? me.cash : 0, 0);
+    if (mp.lastDisplayedMyCash !== null && mp.lastDisplayedMyCash !== curCash) {
+      animateMpCashRoll(dom.mpHudMyCash, mp.lastDisplayedMyCash, curCash, '');
+      animateMpCashRoll(dom.mpMatAmount, mp.lastDisplayedMyCash, curCash, ' ฿');
+    } else {
+      dom.mpHudMyCash.textContent = String(curCash);
+      dom.mpMatAmount.textContent = curCash + ' ฿';
+    }
+    mp.lastDisplayedMyCash = curCash;
+    renderMyCashMat(curCash, 0);
 
     dom.mpHudRound.textContent = String(r.roundNum);
     dom.mpHudJoker.textContent = r.jokerRank !== null ? RANK_LABELS[r.jokerRank] : '-';
@@ -1246,6 +1770,7 @@
       if (r.turnSeat === oSeat && r.phase !== 'ROUND_END') { pCls += ' active-turn'; }
       if (r.kinPromptSeat === oSeat) { pCls += ' kin-alert'; }
       panel.className = pCls;
+      panel.setAttribute('data-seat', String(oSeat));
 
       var mainCol = document.createElement('div');
       mainCol.className = 'mp-opp-main';
@@ -1579,10 +2104,13 @@
               splitBtn.ontouchstart = function (e) { e.stopPropagation(); };
               splitBtn.onclick = function (e) {
                 e.stopPropagation();
+                var oldMapS = snapshotMpHandPositions();
                 mp.manualPairs.splice(pairIndex, 1);
                 mp.selectedCardId = null;
+                mpSfxSelect();
                 showToast('แตกคู่เรียบร้อย!', 'normal');
                 renderMpTable();
+                playMpHandFlip(oldMapS);
               };
               baseBar.appendChild(splitBtn);
               grp.appendChild(baseBar);
@@ -2070,6 +2598,8 @@
           showToast('ห้ามทิ้งไพ่ที่เพิ่งเก็บจากกองทิ้งในรอบนี้! (กันส่งไพ่ต่อ)', 'err');
           return;
         }
+        var tapNode = dom.mpPlayerHand ? dom.mpPlayerHand.querySelector('[data-card-id="' + cardId + '"]') : null;
+        mp.lastDiscardFromRect = tapNode ? getStageRect(tapNode) : null;
         mp.selectedCardId = null;
         mpSfxCard();
         sendMpAction('discard', { cardId: cardId });
@@ -2093,6 +2623,7 @@
         renderMpTable();
         return;
       }
+      mp.lastDiscardFromRect = { left: selfRect.left + dx, top: selfRect.top + dy, width: selfRect.width || 110, height: selfRect.height || 156 };
       mp.selectedCardId = null;
       mpSfxCard();
       sendMpAction('discard', { cardId: cardId });
@@ -2103,6 +2634,7 @@
       var cDrag = getHandCardById(cardId);
       var cTarget = getHandCardById(hoverTargetId);
       if (cDrag && cTarget && canPairStandard(cDrag, cTarget)) {
+        var oldMapP = snapshotMpHandPositions();
         removePairForCard(cardId);
         removePairForCard(hoverTargetId);
         mp.manualPairs.push([hoverTargetId, cardId]);
@@ -2110,8 +2642,10 @@
         var moved = mp.handOrder.splice(dIdx, 1)[0];
         var tIdx = getHandIndexById(hoverTargetId);
         mp.handOrder.splice(tIdx + 1, 0, moved);
+        mpSfxPair();
         showToast('จับคู่ ' + cardText(cTarget) + ' + ' + cardText(cDrag) + ' สำเร็จ!', 'ok');
         renderMpTable();
+        playMpHandFlip(oldMapP);
         return;
       } else {
         if (dragNode) {
@@ -2124,7 +2658,8 @@
       }
     }
 
-    // Break pair or reorder in visual order
+    // Break pair or reorder in visual order (with smooth GPU FLIP!)
+    var oldMapR = snapshotMpHandPositions();
     var curCx = selfRect.cx + dx;
     var curCy = selfRect.cy + dy;
     var didSplit = false;
@@ -2158,8 +2693,9 @@
       }
       mp.handOrder = visualOthers;
     }
-    if (didSplit) { showToast('แตกคู่แล้ว!', 'normal'); }
+    if (didSplit) { mpSfxSelect(); showToast('แตกคู่แล้ว!', 'normal'); }
     renderMpTable();
+    playMpHandFlip(oldMapR);
   }
 
   /* ---------------- COPY HELPER (iOS 9 SAFE) ---------------- */
@@ -2433,15 +2969,19 @@
           return;
         }
         var cid = mp.selectedCardId;
+        var selNode = dom.mpPlayerHand ? dom.mpPlayerHand.querySelector('[data-card-id="' + cid + '"]') : null;
+        mp.lastDiscardFromRect = selNode ? getStageRect(selNode) : null;
         mp.selectedCardId = null;
         mpSfxCard();
         sendMpAction('discard', { cardId: cid });
       }
     };
     dom.mpBtnSort.onclick = function () {
+      var oldMapSort = snapshotMpHandPositions();
       mpSfxSelect();
       autoSortEasy();
       renderMpTable();
+      playMpHandFlip(oldMapSort);
     };
 
     dom.mpResNext.onclick = function () { mpSfxSelect(); sendMpAction('next_round'); };
