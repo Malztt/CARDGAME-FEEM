@@ -1402,6 +1402,9 @@
       if (data && data.left) {
         clearSavedRoom();
         openMpLobby();
+        if (data.deleted) {
+          showToast('ยุบห้องเรียบร้อย (ไม่มีผู้เล่นเหลืออยู่ในห้องแล้ว)', 'normal');
+        }
       }
     });
   }
@@ -3218,6 +3221,23 @@
     document.addEventListener('touchmove', onMpDragMove, nonPassive);
     document.addEventListener('touchend', onMpDragEnd, false);
     document.addEventListener('touchcancel', onMpDragEnd, false);
+
+    // Auto-leave (and dissolve empty/bot-only room!) if player closes tab while in WAITING or ROUND_END
+    function onPageExitLeave() {
+      if (!mp.active || !mp.code || !mp.token || !mp.room) { return; }
+      var canAutoLeave = (mp.room.status === 'WAITING' || mp.room.phase === 'ROUND_END');
+      if (!canAutoLeave) { return; }
+      var payloadStr = JSON.stringify({ action: 'leave', code: mp.code, token: mp.token });
+      if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        try {
+          var blob = new Blob([payloadStr], { type: 'application/json' });
+          navigator.sendBeacon('./api/rooms', blob);
+          clearSavedRoom();
+        } catch (eB) { /* ignore */ }
+      }
+    }
+    window.addEventListener('pagehide', onPageExitLeave, false);
+    window.addEventListener('beforeunload', onPageExitLeave, false);
   }
 
   function checkInviteUrl() {

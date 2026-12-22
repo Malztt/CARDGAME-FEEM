@@ -452,6 +452,24 @@ function findPlayerByToken(room, token) {
   return null;
 }
 
+function hasRealHumanPlayers(room) {
+  if (!room || !room.players || room.players.length === 0) { return false; }
+  var i;
+  for (i = 0; i < room.players.length; i++) {
+    if (!room.players[i].isBot) { return true; }
+  }
+  return false;
+}
+
+function hasAliveHumanPlayers(room) {
+  if (!room || !room.players || room.players.length === 0) { return false; }
+  var i;
+  for (i = 0; i < room.players.length; i++) {
+    if (!room.players[i].isBot && room.players[i].cash > 0) { return true; }
+  }
+  return false;
+}
+
 function startRound(room, actorSeat) {
   var actor = room.players[actorSeat];
   if (!actor) { return { error: 'ไม่พบข้อมูลผู้เล่น' }; }
@@ -480,6 +498,13 @@ function startRound(room, actorSeat) {
   }
   if (keptPlayers.length < 2) {
     return { error: 'เหลือผู้เล่นที่มีเงินไม่ถึง 2 คน (คนหมดตัวถูกดีดออกจากห้องแล้ว กรุณาสร้างห้องใหม่)' };
+  }
+  var hasHumanKept = false;
+  for (i = 0; i < keptPlayers.length; i++) {
+    if (!keptPlayers[i].isBot) { hasHumanKept = true; break; }
+  }
+  if (!hasHumanKept) {
+    return { ok: true, deleted: true };
   }
   // Re-index seats & preserve host + next starter cleanly
   var hasHost = false;
@@ -893,6 +918,7 @@ function applyAction(room, seat, action, payload) {
   }
 
   if (action === 'bot_step') {
+    if (!hasRealHumanPlayers(room)) { return { ok: true, deleted: true }; }
     if (room.status !== 'PLAYING' || room.phase === 'ROUND_END') { return { ok: true }; }
     // Case 1: Bot is at the head of STEAL_KIN queue
     if (room.phase === 'STEAL_KIN' && room.kinQueue.length > 0) {
@@ -950,16 +976,15 @@ function applyAction(room, seat, action, payload) {
     var prevStarterTok = room.players[room.nextStarterSeat] ? room.players[room.nextStarterSeat].token : null;
     room.players.splice(seat, 1);
     var idx;
-    var hasHuman = false;
     var hasHostLeft = false;
     var newStartIdx = 0;
     for (idx = 0; idx < room.players.length; idx++) {
       room.players[idx].seat = idx;
-      if (!room.players[idx].isBot) { hasHuman = true; }
       if (room.players[idx].isHost) { hasHostLeft = true; }
       if (prevStarterTok && room.players[idx].token === prevStarterTok) { newStartIdx = idx; }
     }
-    if (!hasHuman || room.players.length === 0) {
+    // Auto-dissolve room immediately if NO real human players remain (empty OR only bots left!)
+    if (!hasRealHumanPlayers(room)) {
       return { ok: true, deleted: true };
     }
     if (!hasHostLeft) {
@@ -1287,6 +1312,8 @@ module.exports = {
   createRoomDoc: createRoomDoc,
   joinRoom: joinRoom,
   findPlayerByToken: findPlayerByToken,
+  hasRealHumanPlayers: hasRealHumanPlayers,
+  hasAliveHumanPlayers: hasAliveHumanPlayers,
   applyAction: applyAction,
   sanitizeRoomForSeat: sanitizeRoomForSeat
 };

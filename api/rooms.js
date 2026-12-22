@@ -5,9 +5,65 @@ var engine = require('./_lib/engine');
 
 // Optional in-memory store ONLY for local dev-server testing when MONGODB_URI is not set
 var localMemRooms = global.__phasomsipMemRooms || (global.__phasomsipMemRooms = {});
+var lastGhostSweepMs = 0;
 
 function useMemoryFallback() {
   return (!process.env.MONGODB_URI && !process.env.VERCEL);
+}
+
+async function deleteRoomByCode(code) {
+  if (!code) { return; }
+  if (useMemoryFallback()) {
+    delete localMemRooms[code];
+    return;
+  }
+  var col = await db.getRoomsCollection();
+  await col.deleteOne({ code: code });
+}
+
+// Periodically dissolve any empty, bot-only, or abandoned rooms so zero ghost rooms ever linger!
+async function sweepEmptyAndBotOnlyRooms() {
+  var nowMs = Date.now();
+  if (nowMs - lastGhostSweepMs < 20000) { return; }
+  lastGhostSweepMs = nowMs;
+  var brokeCutoff = new Date(nowMs - 90 * 1000);       // 90s after ROUND_END if ALL humans are broke (0 ฿)
+  var waitCutoff = new Date(nowMs - 30 * 60 * 1000);   // 30m idle WAITING room
+
+  if (useMemoryFallback()) {
+    var k;
+    for (k in localMemRooms) {
+      if (!localMemRooms.hasOwnProperty(k)) { continue; }
+      var rm = localMemRooms[k];
+      var upd = rm && rm.updatedAt ? new Date(rm.updatedAt).getTime() : 0;
+      if (!engine.hasRealHumanPlayers(rm)) {
+        delete localMemRooms[k];
+      } else if (rm.phase === 'ROUND_END' && !engine.hasAliveHumanPlayers(rm) && upd < brokeCutoff.getTime()) {
+        delete localMemRooms[k];
+      } else if (rm.status === 'WAITING' && upd < waitCutoff.getTime()) {
+        delete localMemRooms[k];
+      }
+    }
+    return;
+  }
+  try {
+    var col = await db.getRoomsCollection();
+    await col.deleteMany({
+      $or: [
+        // 0 players OR only bots remaining (no human player at all!)
+        { players: { $not: { $elemMatch: { isBot: { $ne: true } } } } },
+        // ROUND_END where every human hit 0 Baht (kicked out) and > 90s passed -> only bots left!
+        {
+          phase: 'ROUND_END',
+          updatedAt: { $lt: brokeCutoff },
+          players: { $not: { $elemMatch: { isBot: { $ne: true }, cash: { $gt: 0 } } } }
+        },
+        // Abandoned WAITING room > 30 mins
+        { status: 'WAITING', updatedAt: { $lt: waitCutoff } }
+      ]
+    });
+  } catch (e) {
+    // Non-fatal background cleanup
+  }
 }
 
 async function loadRoom(code) {
@@ -136,7 +192,13 @@ module.exports = async function handler(req, res) {
 
       var room = await loadRoom(code);
       if (!room) {
-        sendJson(res, 404, { error: 'ไม่พบห้อง ' + code + ' (อาจถูกปิดหรือหมดอายุแล้ว)' });
+        sendJson(res, 404, { error: 'ไม่พบห้อง ' + code + ' (อาจถูกยุบหรือหมดอายุแล้ว)' });
+        return;
+      }
+
+      if (!engine.hasRealHumanPlayers(room)) {
+        await deleteRoomByCode(code);
+        sendJson(res, 404, { error: 'ห้อง ' + code + ' ถูกยุบแล้ว (ไม่มีผู้เล่นเหลืออยู่ในห้อง)' });
         return;
       }
 
@@ -165,6 +227,7 @@ module.exports = async function handler(req, res) {
 
       // 1. Create Room
       if (action === 'create') {
+        sweepEmptyAndBotOnlyRooms();
         var reqCash = (typeof body.cash === 'number') ? body.cash : parseInt(body.cash, 10);
         if (isNaN(reqCash) || reqCash <= 0) {
           sendJson(res, 400, { error: 'เงินในกระเป๋าหมด (0 ฿) ไม่สามารถสร้างห้องออนไลน์ได้ — ไปเล่นโหมดปกติเก็บเงินก่อนนะ!' });
@@ -217,6 +280,11 @@ module.exports = async function handler(req, res) {
             sendJson(res, 404, { error: 'ไม่พบห้องเลข ' + joinCode });
             return;
           }
+          if (!engine.hasRealHumanPlayers(roomToJoin)) {
+            await deleteRoomByCode(joinCode);
+            sendJson(res, 404, { error: 'ห้องเลข ' + joinCode + ' ถูกยุบไปแล้ว (ไม่มีผู้เล่นเหลืออยู่)' });
+            return;
+          }
           var expectedVer = roomToJoin.version;
           var joinCash = (typeof body.cash === 'number') ? body.cash : parseInt(body.cash, 10);
           var joined = engine.joinRoom(roomToJoin, body.name, body.avatar, joinCash);
@@ -254,6 +322,11 @@ module.exports = async function handler(req, res) {
           sendJson(res, 404, { error: 'ไม่พบห้อง ' + actCode });
           return;
         }
+        if (!engine.hasRealHumanPlayers(curRoom)) {
+          await deleteRoomByCode(actCode);
+          sendJson(res, 404, { error: 'ห้อง ' + actCode + ' ถูกยุบไปแล้ว (ไม่มีผู้เล่นเหลืออยู่)' });
+          return;
+        }
         var actor = engine.findPlayerByToken(curRoom, actToken);
         if (!actor) {
           sendJson(res, 403, { error: 'ไม่มีสิทธิ์ในห้องนี้' });
@@ -268,10 +341,12 @@ module.exports = async function handler(req, res) {
           });
           return;
         }
-        var ok = await saveRoomAtomic(curRoom, prevVer, !!resAct.deleted);
+        var shouldDissolve = !!resAct.deleted || !engine.hasRealHumanPlayers(curRoom);
+        var ok = await saveRoomAtomic(curRoom, prevVer, shouldDissolve);
         if (ok) {
-          if (resAct.deleted || action === 'leave') {
-            sendJson(res, 200, { ok: true, left: true });
+          if (shouldDissolve || action === 'leave') {
+            sweepEmptyAndBotOnlyRooms();
+            sendJson(res, 200, { ok: true, left: true, deleted: shouldDissolve });
           } else {
             sendJson(res, 200, {
               ok: true,
