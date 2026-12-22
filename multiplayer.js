@@ -53,6 +53,9 @@
     lastSyncedWins: 0,
     lastDiscardFromRect: null,
     lastDisplayedMyCash: null,
+    wasMyTurn: false,
+    optimisticSkipKey: null,
+    rc: {}, // Smart diff render cache to prevent DOM wipe flicker!
     fxTimers: [],
     pollTimer: null,
     botStepTimer: null,
@@ -234,6 +237,7 @@
     dom.mpEmoteBar = $('mp-emote-bar');
     dom.mpBtnVoice = $('mp-btn-voice');
     dom.mpBtnExit = $('mp-btn-exit');
+    dom.mpTurnBanner = $('mp-turn-banner');
     dom.mpEmoteToast = $('mp-emote-toast');
 
     dom.mpOpponentsArea = $('mp-opponents-area');
@@ -976,6 +980,11 @@
 
     // 2. Spotlight -> Discarded Directly OR Kept Into Hand!
     if (prevRoom.drawnCard && !room.drawnCard) {
+      var optSpotKey = 'spot_' + prevRoom.drawnCard.id;
+      if (mp.optimisticSkipKey === optSpotKey) {
+        mp.optimisticSkipKey = null;
+        return;
+      }
       var dOwner = prevRoom.drawnOwnerSeat;
       var prevOwnerP = prevRoom.players[dOwner];
       var curOwnerP = room.players[dOwner];
@@ -1056,6 +1065,11 @@
       if (!pPrev || !pCur) { continue; }
       if (pCur.discardCount > pPrev.discardCount && pCur.discardTop) {
         if (s === room.mySeat) {
+          var optDiscKey = 'discard_' + pCur.discardTop.id;
+          if (mp.optimisticSkipKey === optDiscKey) {
+            mp.optimisticSkipKey = null;
+            return;
+          }
           var fromMyR = mp.lastDiscardFromRect || getStageRect(dom.mpPlayerHand);
           mp.lastDiscardFromRect = null;
           var myDiscWrap = dom.mpRightDiscardSlot ? dom.mpRightDiscardSlot.querySelector('.card-wrap') : null;
@@ -1267,12 +1281,12 @@
     syncNetPill();
   }
 
-  /* ---------------- FAST ADAPTIVE POLLING (ANTI-LAG: 650ms IN GAME) ---------------- */
+  /* ---------------- FAST ADAPTIVE POLLING (ANTI-LAG: 420ms IN GAME / 550ms IN ROUND_END) ---------------- */
   function getPollIntervalMs() {
-    if (!mp.room) { return 900; }
-    if (mp.room.status === 'WAITING') { return 1100; }
-    if (mp.room.phase === 'ROUND_END') { return 1800; }
-    return 650;
+    if (!mp.room) { return 750; }
+    if (mp.room.status === 'WAITING') { return 900; }
+    if (mp.room.phase === 'ROUND_END') { return 550; }
+    return 420;
   }
 
   function scheduleNextPoll() {
@@ -1306,9 +1320,9 @@
     if (!mp.active || !mp.room || !mp.room.needsBotStep || mp.room.status !== 'PLAYING' || mp.room.phase === 'ROUND_END') {
       return;
     }
-    // Host triggers bot turns at ~900ms; non-host acts as backup at ~1800ms if host left/disconnected
+    // Snappy bot turns: Host steps at 520ms (non-host backup at 1250ms) so online play feels crisp & smooth!
     var me = mp.room.players && mp.room.players[mp.room.mySeat];
-    var delayMs = (me && me.isHost) ? 900 : 1800;
+    var delayMs = (me && me.isHost) ? 520 : 1250;
     var expectedVer = mp.room.version;
     mp.botStepTimer = window.setTimeout(function () {
       mp.botStepTimer = null;
@@ -1373,6 +1387,16 @@
       }
       if (err) {
         showToast(err, 'err');
+        if (!data || !data.room) {
+          mp.optimisticSkipKey = null;
+          mp.rc = {};
+          if (mp.room && mp.room.status === 'PLAYING') {
+            renderMpTable();
+            if (mp.room.phase === 'ROUND_END' && mp.room.lastResult) {
+              renderMpResult(mp.room.lastResult);
+            }
+          }
+        }
         return;
       }
       if (data && data.left) {
@@ -1409,6 +1433,8 @@
     if (room.status === 'WAITING') {
       mp.lastRoundRendered = 0;
       mp.lastDisplayedMyCash = null;
+      mp.wasMyTurn = false;
+      mp.rc = {};
       clearMpFxTimers();
       dom.mpGameScreen.className = 'hidden';
       dom.mpResultOverlay.className = 'overlay hidden';
@@ -1425,6 +1451,9 @@
     var pendingTongCelebrate = null;
     if (isNewRound) {
       clearMpFxTimers();
+      mp.rc = {};
+      mp.wasMyTurn = false;
+      mp.optimisticSkipKey = null;
       mp.lastRoundRendered = room.roundNum;
       mp.lastDrawnIdSpoken = null;
       mp.lastPromptKeySpoken = null;
@@ -1482,6 +1511,13 @@
     }
 
     renderMpTable();
+
+    // Flash crisp "⭐ ตาคุณแล้ว!" banner + gentle chime whenever turn transitions to YOU!
+    var isNowMyTurn = (room.status === 'PLAYING' && room.phase === 'CHOOSE' && room.turnSeat === room.mySeat);
+    if (isNowMyTurn && !mp.wasMyTurn) {
+      showMpTurnBanner();
+    }
+    mp.wasMyTurn = (room.status === 'PLAYING' && room.phase !== 'ROUND_END' && room.turnSeat === room.mySeat);
 
     // Smooth GPU Animations: Deal sequence on New Round, or Card Flight on every action!
     if (isNewRound) {
@@ -1582,6 +1618,19 @@
       dom.mpResultOverlay.className = 'overlay hidden';
     }
     scheduleBotStepIfNeeded();
+  }
+
+  function showMpTurnBanner() {
+    if (!dom.mpTurnBanner) { return; }
+    mpPlayTone(587.33, 0.08, 'sine', 0.1, 0);
+    mpPlayTone(880, 0.12, 'triangle', 0.11, 0.07);
+    dom.mpTurnBanner.className = 'mp-turn-banner hidden';
+    var _f = dom.mpTurnBanner.offsetWidth;
+    void _f;
+    dom.mpTurnBanner.className = 'mp-turn-banner';
+    mpSchedule(function () {
+      if (dom.mpTurnBanner) { dom.mpTurnBanner.className = 'mp-turn-banner hidden'; }
+    }, 1580);
   }
 
   function showMpEmoteBubble(text) {
@@ -1746,7 +1795,11 @@
       dom.mpMatAmount.textContent = curCash + ' ฿';
     }
     mp.lastDisplayedMyCash = curCash;
-    renderMyCashMat(curCash, 0);
+    var cashKey = String(curCash);
+    if (mp.rc.cash !== cashKey) {
+      mp.rc.cash = cashKey;
+      renderMyCashMat(curCash, 0);
+    }
 
     dom.mpHudRound.textContent = String(r.roundNum);
     dom.mpHudJoker.textContent = r.jokerRank !== null ? RANK_LABELS[r.jokerRank] : '-';
@@ -1755,6 +1808,16 @@
 
     if (dom.mpBtnVoice) {
       dom.mpBtnVoice.textContent = mp.prefs.voice ? 'พากย์: เปิด' : 'พากย์: ปิด';
+    }
+    // Rule #1: Lock Exit button visually until round finishes!
+    if (dom.mpBtnExit) {
+      var canLeave = (r.status === 'WAITING' || r.phase === 'ROUND_END');
+      dom.mpBtnExit.textContent = canLeave ? 'ออกห้อง' : '\uD83D\uDD12 จบตาก่อนออก';
+      dom.mpBtnExit.className = 'hud-btn ' + (canLeave ? 'hud-btn-warn' : 'is-locked-exit');
+    }
+    if (dom.mpPlayerArea) {
+      var myTurnGlow = (f.isMyTurn && r.phase !== 'ROUND_END');
+      dom.mpPlayerArea.className = myTurnGlow ? 'is-my-turn' : '';
     }
 
     // 2. Opponents in counter-clockwise visual order (with Avatar Medallion + Inline Mini Discard Pile!)
@@ -1809,9 +1872,12 @@
       mid.appendChild(cardsRow);
 
       var bdg = document.createElement('span');
-      bdg.className = 'mp-opp-badge';
+      var hasSpeech = !!(opp.speech);
+      bdg.className = 'mp-opp-speech' + (hasSpeech && opp.speech.indexOf('\uD83D') !== -1 ? ' is-emote' : '');
       if (r.kinPromptSeat === oSeat) {
         bdg.textContent = '\uD83D\uDD25 ลุ้นกิน!';
+      } else if (hasSpeech) {
+        bdg.textContent = opp.speech;
       } else if (r.turnSeat === oSeat && r.phase !== 'ROUND_END') {
         bdg.textContent = 'กำลังเล่น...';
       } else {
@@ -1850,18 +1916,22 @@
       dom.mpOpponentsArea.appendChild(panel);
     }
 
-    // 3. Center Table
+    // 3. Center Table (Smart Diff Render Cache -> ZERO DOM flicker!)
     dom.mpLeftTitle.textContent = 'กองทิ้ง ' + (leftPl ? leftPl.name : 'เพื่อน') + ' (ซ้าย)';
-    dom.mpLeftDiscardSlot.innerHTML = '';
-    if (r.leftDiscardTop) {
-      var leftEl = createCardEl(r.leftDiscardTop, { size: 'md' });
-      if (f.canPickLeft) {
-        leftEl.className += ' draggable';
-        attachMpExternalCardDrag(leftEl, r.leftDiscardTop, 'left_discard');
+    var leftKey = (r.leftDiscardTop ? r.leftDiscardTop.id : 'empty') + '_' + (f.canPickLeft ? '1' : '0') + '_' + mp.prefs.deck;
+    if (mp.rc.left !== leftKey) {
+      mp.rc.left = leftKey;
+      dom.mpLeftDiscardSlot.innerHTML = '';
+      if (r.leftDiscardTop) {
+        var leftEl = createCardEl(r.leftDiscardTop, { size: 'md' });
+        if (f.canPickLeft) {
+          leftEl.className += ' draggable';
+          attachMpExternalCardDrag(leftEl, r.leftDiscardTop, 'left_discard');
+        }
+        dom.mpLeftDiscardSlot.appendChild(leftEl);
+      } else {
+        dom.mpLeftDiscardSlot.innerHTML = '<div class="empty-slot-label">ยังไม่มีไพ่ทิ้ง</div>';
       }
-      dom.mpLeftDiscardSlot.appendChild(leftEl);
-    } else {
-      dom.mpLeftDiscardSlot.innerHTML = '<div class="empty-slot-label">ยังไม่มีไพ่ทิ้ง</div>';
     }
     dom.mpLeftCount.textContent = r.leftDiscardCount + ' ใบ';
     dom.mpLeftZone.className = 'table-zone' + (f.canPickLeft ? ' can-pick' : '');
@@ -1869,17 +1939,21 @@
     dom.mpLeftHint.textContent = 'แตะหรือลากเก็บลงมือ';
     dom.mpLeftHint.className = 'zone-hint' + (f.canPickLeft ? '' : ' hidden');
 
-    // Draw Pile
-    dom.mpDrawSlot.innerHTML = '';
-    if (r.deckCount > 0) {
-      if (r.deckCount > 1) {
-        var bg = document.createElement('div');
-        bg.className = 'deck-stack-bg';
-        dom.mpDrawSlot.appendChild(bg);
+    // Draw Pile (Smart Diff)
+    var drawKey = (r.deckCount > 1 ? 'stack' : (r.deckCount === 1 ? 'one' : 'empty')) + '_' + mp.prefs.back;
+    if (mp.rc.draw !== drawKey) {
+      mp.rc.draw = drawKey;
+      dom.mpDrawSlot.innerHTML = '';
+      if (r.deckCount > 0) {
+        if (r.deckCount > 1) {
+          var bg = document.createElement('div');
+          bg.className = 'deck-stack-bg';
+          dom.mpDrawSlot.appendChild(bg);
+        }
+        dom.mpDrawSlot.appendChild(createCardEl(null, { size: 'md', faceDown: true }));
+      } else {
+        dom.mpDrawSlot.innerHTML = '<div class="empty-slot-label">หมดกอง</div>';
       }
-      dom.mpDrawSlot.appendChild(createCardEl(null, { size: 'md', faceDown: true }));
-    } else {
-      dom.mpDrawSlot.innerHTML = '<div class="empty-slot-label">หมดกอง</div>';
     }
     dom.mpDrawCount.textContent = r.deckCount + ' ใบ';
     dom.mpDrawSlot.className = 'pile-slot' + (f.canDraw ? ' glow-draw' : '');
@@ -1917,10 +1991,14 @@
       }
     }
 
-    // Joker
-    dom.mpJokerSlot.innerHTML = '';
-    if (r.jokerCard) {
-      dom.mpJokerSlot.appendChild(createCardEl(r.jokerCard, { size: 'md', forceJokerHighlight: true, hideBadges: true }));
+    // Joker (Smart Diff)
+    var jokerKey = (r.jokerCard ? r.jokerCard.id : 'none') + '_' + mp.prefs.deck;
+    if (mp.rc.joker !== jokerKey) {
+      mp.rc.joker = jokerKey;
+      dom.mpJokerSlot.innerHTML = '';
+      if (r.jokerCard) {
+        dom.mpJokerSlot.appendChild(createCardEl(r.jokerCard, { size: 'md', forceJokerHighlight: true, hideBadges: true }));
+      }
     }
     if (r.deadRank !== null) {
       dom.mpDeadNote.textContent = 'ไพ่ขี้: เลข ' + RANK_LABELS[r.deadRank] + ' (ห้ามคู่)';
@@ -1930,22 +2008,26 @@
       dom.mpDeadNote.className = 'dead-note no-dead';
     }
 
-    // Drawn Spotlight
+    // Drawn Spotlight (Smart Diff)
     var isPop = (f.canDecideDrawn || f.canThok || f.canStealKin);
     var canDragDrawn = (f.canDecideDrawn || f.canThok) && !!r.drawnCard;
+    var drawnKey = (r.drawnCard ? r.drawnCard.id : 'none') + '_' + (canDragDrawn ? 'd' : (f.canStealKin ? 'k' : 'v')) + '_' + mp.prefs.deck;
     if (r.drawnCard) {
       dom.mpDrawnSpotlight.className = 'center-pile-col';
       dom.mpDrawnSlot.className = 'pile-slot spotlight-slot' + (isPop ? ' spotlight-pop' : '');
-      dom.mpDrawnSlot.innerHTML = '';
-      var dEl = createCardEl(r.drawnCard, { size: 'md' });
-      if (canDragDrawn) {
-        dEl.className += ' draggable';
-        attachMpExternalCardDrag(dEl, r.drawnCard, 'drawn');
-      } else if (f.canStealKin) {
-        dEl.style.cursor = 'pointer';
-        dEl.onclick = function () { sendMpAction('knock_kin'); };
+      if (mp.rc.drawn !== drawnKey) {
+        mp.rc.drawn = drawnKey;
+        dom.mpDrawnSlot.innerHTML = '';
+        var dEl = createCardEl(r.drawnCard, { size: 'md' });
+        if (canDragDrawn) {
+          dEl.className += ' draggable';
+          attachMpExternalCardDrag(dEl, r.drawnCard, 'drawn');
+        } else if (f.canStealKin) {
+          dEl.style.cursor = 'pointer';
+          dEl.onclick = function () { sendMpAction('knock_kin'); };
+        }
+        dom.mpDrawnSlot.appendChild(dEl);
       }
-      dom.mpDrawnSlot.appendChild(dEl);
       var owner = r.players[r.drawnOwnerSeat];
       dom.mpDrawnTitle.textContent = (r.drawnOwnerSeat === r.mySeat) ? 'คุณจั่วได้ใบนี้' : ((owner ? owner.name : 'เพื่อน') + ' เปิดไพ่จั่ว');
       if (f.canThok) {
@@ -1958,16 +2040,21 @@
         dom.mpDrawnSub.textContent = 'เปิดให้เห็นทุกคน';
       }
     } else {
+      mp.rc.drawn = 'none';
       dom.mpDrawnSpotlight.className = 'center-pile-col hidden';
       dom.mpDrawnSlot.innerHTML = '';
     }
 
-    // Right Discard Pile (Own)
-    dom.mpRightDiscardSlot.innerHTML = '';
-    if (r.myDiscardTop) {
-      dom.mpRightDiscardSlot.appendChild(createCardEl(r.myDiscardTop, { size: 'md', hideBadges: true }));
-    } else {
-      dom.mpRightDiscardSlot.innerHTML = '<div class="empty-slot-label">ลากหรือแตะทิ้งฝั่งนี้</div>';
+    // Right Discard Pile (Own — Smart Diff)
+    var rightKey = (r.myDiscardTop ? r.myDiscardTop.id : 'empty') + '_' + mp.prefs.deck;
+    if (mp.rc.right !== rightKey) {
+      mp.rc.right = rightKey;
+      dom.mpRightDiscardSlot.innerHTML = '';
+      if (r.myDiscardTop) {
+        dom.mpRightDiscardSlot.appendChild(createCardEl(r.myDiscardTop, { size: 'md', hideBadges: true }));
+      } else {
+        dom.mpRightDiscardSlot.innerHTML = '<div class="empty-slot-label">ลากหรือแตะทิ้งฝั่งนี้</div>';
+      }
     }
     dom.mpRightCount.textContent = r.myDiscardCount + ' ใบ';
     var canDiscardNow = (f.canDiscardHand && !!mp.selectedCardId) || f.canDecideDrawn;
@@ -2178,6 +2265,29 @@
           headRow.appendChild(dPill);
         }
       }
+      // Show live Ready pill per player so everyone sees who already clicked "เริ่มตาต่อไป"!
+      var livePl = null;
+      var lpi;
+      for (lpi = 0; lpi < r.players.length; lpi++) {
+        if (r.players[lpi].name === h.name && r.players[lpi].seat === h.seat) { livePl = r.players[lpi]; break; }
+      }
+      if (h.cash > 0) {
+        var rPill = document.createElement('span');
+        if (h.isBot) {
+          rPill.className = 'mp-ready-pill is-ready';
+          rPill.textContent = '\uD83E\uDD16 บอทพร้อม';
+        } else if (livePl && livePl.readyNext) {
+          rPill.className = 'mp-ready-pill is-ready';
+          rPill.textContent = '\u2713 พร้อมแล้ว';
+        } else if (!livePl) {
+          rPill.className = 'mp-ready-pill is-waiting';
+          rPill.textContent = 'ออกห้องแล้ว';
+        } else {
+          rPill.className = 'mp-ready-pill is-waiting';
+          rPill.textContent = 'รอเพื่อนกด...';
+        }
+        headRow.appendChild(rPill);
+      }
       info.appendChild(headRow);
       var mn = document.createElement('div');
       mn.className = 'mp-res-player-money';
@@ -2204,27 +2314,127 @@
       dom.mpResHands.appendChild(row);
     }
 
-    // Online Rule: NO borrowing! If YOU hit 0 Baht -> Kicked out (cannot continue)!
+    // Online Rule: NO borrowing! If YOU hit 0 Baht -> Kicked out!
+    // Rule #2: ALL alive human players must click Ready (button changes color to Emerald when clicked)!
     dom.mpResBorrow.className = 'btn btn-emerald hidden';
     var amBroke = (!me || me.cash <= 0);
     var aliveCount = (typeof res.aliveAfter === 'number') ? res.aliveAfter : r.players.length;
+    var readyCnt = (typeof r.nextReadyCount === 'number') ? r.nextReadyCount : 0;
+    var readyReq = (typeof r.nextReadyRequired === 'number') ? r.nextReadyRequired : 1;
+    var myReady = !!r.myReadyNext;
+
     if (amBroke) {
       dom.mpResScores.innerHTML = '<div class="mp-res-kicked-banner">\uD83D\uDC80 เงินหมดแล้ว (0 ฿) — คุณถูกดีดออกจากห้องออนไลน์ (ไม่มีระบบกู้หนี้)</div>';
       dom.mpResNext.className = 'btn btn-gold btn-large hidden';
+      dom.mpResNext.disabled = true;
       dom.mpResLeave.textContent = 'ออกจากห้อง';
       stopPolling();
     } else if (aliveCount < 2) {
-      dom.mpResScores.innerHTML = '<div class="ko-result-banner is-champion">\uD83C\uDFC6 คู่แข่งหมดตัวโดนดีดออกหมดแล้ว! คุณชนะยกโต๊ะ!</div>';
+      dom.mpResScores.innerHTML = '<div class="ko-result-banner is-champion">\uD83C\uDFC6 คู่แข่งหมดตัว/ออกห้องหมดแล้ว! คุณชนะยกโต๊ะ!</div>';
       dom.mpResNext.className = 'btn btn-gold btn-large hidden';
+      dom.mpResNext.disabled = true;
       dom.mpResLeave.textContent = 'กลับหน้าออนไลน์';
     } else {
       var kickLine = (res.kickedNames && res.kickedNames.length > 0)
         ? ('\uD83D\uDC80 หมดตัวโดนดีดออก: ' + res.kickedNames.join(', ') + ' • ')
         : '';
-      dom.mpResScores.textContent = kickLine + 'กด "เริ่มตาต่อไป" เพื่อแจกไพ่ตาที่ ' + (r.roundNum + 1) + ' (เหลือ ' + aliveCount + ' คน)';
-      dom.mpResNext.className = 'btn btn-gold btn-large';
+      if (myReady) {
+        dom.mpResScores.textContent = kickLine + 'คุณกดพร้อมแล้ว! กำลังรอเพื่อนกดให้ครบ (' + readyCnt + '/' + readyReq + ' คน)...';
+        dom.mpResNext.className = 'btn btn-emerald btn-large mp-ready-active';
+        dom.mpResNext.textContent = '\u2713 พร้อมแล้ว! (' + readyCnt + '/' + readyReq + ')';
+        dom.mpResNext.disabled = true;
+      } else {
+        dom.mpResScores.textContent = kickLine + 'กด "เริ่มตาต่อไป" ให้ครบทุกคนเพื่อแจกไพ่ตาที่ ' + (r.roundNum + 1) + ' (' + readyCnt + '/' + readyReq + ' คน)';
+        dom.mpResNext.className = 'btn btn-gold btn-large pulse-btn';
+        dom.mpResNext.textContent = (readyCnt > 0) ? ('เริ่มตาต่อไป (' + readyCnt + '/' + readyReq + ')') : 'เริ่มตาต่อไป';
+        dom.mpResNext.disabled = false;
+      }
       dom.mpResLeave.textContent = 'ออกจากห้อง';
     }
+  }
+
+  /* ---------------- ZERO-LAG OPTIMISTIC HELPERS ---------------- */
+  function refreshMpSelectionUI() {
+    var r = mp.room;
+    if (!r || !dom.mpPlayerHand) { return; }
+    var nodes = dom.mpPlayerHand.querySelectorAll('.card-wrap');
+    var i;
+    for (i = 0; i < nodes.length; i++) {
+      var cid = nodes[i].getAttribute('data-card-id');
+      var hasSel = (nodes[i].className.indexOf(' selected') !== -1);
+      if (cid === mp.selectedCardId && !hasSel) {
+        nodes[i].className += ' selected';
+      } else if (cid !== mp.selectedCardId && hasSel) {
+        nodes[i].className = nodes[i].className.replace(' selected', '');
+      }
+    }
+    var f = getMyTurnFlags();
+    var isWinPrompt = (f.canThok || f.canStealKin);
+    var showDiscSel = (f.canDiscardHand && !!mp.selectedCardId && !isWinPrompt);
+    var isPickedLocked = (showDiscSel && r.pickedCardId && mp.selectedCardId === r.pickedCardId);
+    dom.mpBtnDiscardSel.className = 'btn ' + (isPickedLocked ? 'btn-secondary btn-ko-locked' : 'btn-danger') + (showDiscSel ? '' : ' hidden');
+    if (showDiscSel) {
+      var selCard = getHandCardById(mp.selectedCardId);
+      if (selCard) {
+        dom.mpBtnDiscardSel.textContent = isPickedLocked ? 'ห้ามทิ้งใบที่เพิ่งเก็บ' : ('ทิ้ง ' + cardText(selCard));
+      }
+    }
+    var canDiscardNow = (f.canDiscardHand && !!mp.selectedCardId) || f.canDecideDrawn;
+    dom.mpRightZone.className = 'table-zone' + (canDiscardNow ? ' can-discard' : (f.canDiscardHand ? ' discard-ready' : ''));
+    dom.mpRightDiscardSlot.className = 'pile-slot' + (canDiscardNow ? ' glow-action' : '');
+  }
+
+  function triggerOptimisticDiscard(cardId, fromRectOverride) {
+    var cardObj = getHandCardById(cardId);
+    var cardNode = dom.mpPlayerHand ? dom.mpPlayerHand.querySelector('[data-card-id="' + cardId + '"]') : null;
+    var fromR = fromRectOverride || (cardNode ? getStageRect(cardNode) : getStageRect(dom.mpPlayerHand));
+    mp.lastDiscardFromRect = fromR;
+    mp.selectedCardId = null;
+    mpSfxCard();
+    if (cardObj && dom.mpRightDiscardSlot) {
+      if (cardNode) { cardNode.className += ' hidden-slot'; }
+      mp.optimisticSkipKey = 'discard_' + cardId;
+      mpFlyCard(cardObj, fromR, getStageRect(dom.mpRightDiscardSlot), { duration: 300, startTilt: -4, endTilt: 2 });
+    }
+    sendMpAction('discard', { cardId: cardId });
+  }
+
+  function triggerOptimisticDraw() {
+    mpSfxCard();
+    if (dom.mpDrawSlot && dom.mpDrawSlot.className.indexOf('is-drawing-pulse') === -1) {
+      dom.mpDrawSlot.className += ' is-drawing-pulse';
+    }
+    if (dom.mpStatusBanner) {
+      dom.mpStatusBanner.textContent = 'กำลังเปิดไพ่จั่ว...';
+    }
+    sendMpAction('draw');
+  }
+
+  function triggerOptimisticDiscardDrawn() {
+    mpSfxCard();
+    if (mp.room && mp.room.drawnCard && dom.mpDrawnSlot && dom.mpRightDiscardSlot) {
+      var dCard = mp.room.drawnCard;
+      var spotWrap = dom.mpDrawnSlot.querySelector('.card-wrap');
+      if (spotWrap) { spotWrap.className += ' hidden-slot'; }
+      mp.optimisticSkipKey = 'spot_' + dCard.id;
+      mpFlyCard(dCard, getStageRect(dom.mpDrawnSlot), getStageRect(dom.mpRightDiscardSlot), { duration: 300, startTilt: -4, endTilt: 2 });
+    }
+    sendMpAction('discard_drawn');
+  }
+
+  function triggerOptimisticKeepDrawn(passKnock) {
+    mpSfxCard();
+    if (mp.room && mp.room.drawnCard && dom.mpDrawnSlot && dom.mpPlayerHand) {
+      var dCard = mp.room.drawnCard;
+      var spotWrap = dom.mpDrawnSlot.querySelector('.card-wrap');
+      if (spotWrap) { spotWrap.className += ' hidden-slot'; }
+      mp.optimisticSkipKey = 'spot_' + dCard.id;
+      var handR = getStageRect(dom.mpPlayerHand);
+      mpFlyCard(dCard, getStageRect(dom.mpDrawnSlot), {
+        left: handR.left + handR.width - 120, top: handR.top + 14, width: 108, height: 152
+      }, { duration: 300, startTilt: 4, endTilt: 0 });
+    }
+    sendMpAction('keep_drawn', { passKnock: !!passKnock });
   }
 
   /* ---------------- TOUCH + MOUSE DRAG ENGINE (MULTIPLAYER HAND, DRAWN & LEFT DISCARD) ---------------- */
@@ -2598,15 +2808,11 @@
           showToast('ห้ามทิ้งไพ่ที่เพิ่งเก็บจากกองทิ้งในรอบนี้! (กันส่งไพ่ต่อ)', 'err');
           return;
         }
-        var tapNode = dom.mpPlayerHand ? dom.mpPlayerHand.querySelector('[data-card-id="' + cardId + '"]') : null;
-        mp.lastDiscardFromRect = tapNode ? getStageRect(tapNode) : null;
-        mp.selectedCardId = null;
-        mpSfxCard();
-        sendMpAction('discard', { cardId: cardId });
+        triggerOptimisticDiscard(cardId, null);
       } else {
         mpSfxSelect();
         mp.selectedCardId = cardId;
-        renderMpTable();
+        refreshMpSelectionUI();
       }
       return;
     }
@@ -2623,10 +2829,7 @@
         renderMpTable();
         return;
       }
-      mp.lastDiscardFromRect = { left: selfRect.left + dx, top: selfRect.top + dy, width: selfRect.width || 110, height: selfRect.height || 156 };
-      mp.selectedCardId = null;
-      mpSfxCard();
-      sendMpAction('discard', { cardId: cardId });
+      triggerOptimisticDiscard(cardId, { left: selfRect.left + dx, top: selfRect.top + dy, width: selfRect.width || 110, height: selfRect.height || 156 });
       return;
     }
 
@@ -2883,9 +3086,14 @@
     }
     dom.mpBtnLeaveWait.onclick = function () { sendMpAction('leave'); };
     dom.mpBtnExit.onclick = function () {
-      stopPolling();
-      clearSavedRoom();
-      openMpLobby();
+      // Rule #1: Cannot leave mid-round!
+      if (mp.room && mp.room.status === 'PLAYING' && mp.room.phase !== 'ROUND_END') {
+        mpSfxInvalid();
+        showToast('\uD83D\uDD12 ยังออกจากห้องไม่ได้! กรุณาเล่นให้จบตานี้ก่อนครับ', 'err');
+        return;
+      }
+      mpSfxSelect();
+      sendMpAction('leave');
     };
     dom.mpBtnRules.onclick = function () {
       if (dom.rulesOverlay) { dom.rulesOverlay.className = 'overlay'; }
@@ -2934,21 +3142,18 @@
       if (getMyTurnFlags().canPickLeft) { mpSfxCard(); sendMpAction('pick_left'); }
     };
     dom.mpDrawSlot.onclick = function () {
-      if (getMyTurnFlags().canDraw) { mpSfxCard(); sendMpAction('draw'); }
+      if (getMyTurnFlags().canDraw) { triggerOptimisticDraw(); }
     };
     dom.mpRightDiscardSlot.onclick = function () {
       var f = getMyTurnFlags();
-      if (f.canDecideDrawn || (f.canThok && mp.room && mp.room.drawnCard)) { mpSfxCard(); sendMpAction('discard_drawn'); return; }
+      if (f.canDecideDrawn || (f.canThok && mp.room && mp.room.drawnCard)) { triggerOptimisticDiscardDrawn(); return; }
       if (f.canDiscardHand && mp.selectedCardId) {
         if (mp.room && mp.room.pickedCardId && mp.selectedCardId === mp.room.pickedCardId) {
           mpSfxInvalid();
           showToast('ห้ามทิ้งไพ่ที่เพิ่งเก็บจากกองทิ้งในรอบนี้! (กันส่งไพ่ต่อ)', 'err');
           return;
         }
-        var cid = mp.selectedCardId;
-        mp.selectedCardId = null;
-        mpSfxCard();
-        sendMpAction('discard', { cardId: cid });
+        triggerOptimisticDiscard(mp.selectedCardId, null);
       }
     };
 
@@ -2956,11 +3161,10 @@
     dom.mpBtnKin.onclick = function () { mpSfxSelect(); sendMpAction('knock_kin'); };
     dom.mpBtnPass.onclick = function () { mpSfxSelect(); sendMpAction('pass_kin'); };
     dom.mpBtnKeep.onclick = function () {
-      mpSfxCard();
       var passKnock = !!(mp.room && mp.room.phase === 'CAN_THOK');
-      sendMpAction('keep_drawn', { passKnock: passKnock });
+      triggerOptimisticKeepDrawn(passKnock);
     };
-    dom.mpBtnDiscardDrawn.onclick = function () { mpSfxCard(); sendMpAction('discard_drawn'); };
+    dom.mpBtnDiscardDrawn.onclick = function () { triggerOptimisticDiscardDrawn(); };
     dom.mpBtnDiscardSel.onclick = function () {
       if (mp.selectedCardId) {
         if (mp.room && mp.room.pickedCardId && mp.selectedCardId === mp.room.pickedCardId) {
@@ -2968,12 +3172,7 @@
           showToast('ห้ามทิ้งไพ่ที่เพิ่งเก็บจากกองทิ้งในรอบนี้! (กันส่งไพ่ต่อ)', 'err');
           return;
         }
-        var cid = mp.selectedCardId;
-        var selNode = dom.mpPlayerHand ? dom.mpPlayerHand.querySelector('[data-card-id="' + cid + '"]') : null;
-        mp.lastDiscardFromRect = selNode ? getStageRect(selNode) : null;
-        mp.selectedCardId = null;
-        mpSfxCard();
-        sendMpAction('discard', { cardId: cid });
+        triggerOptimisticDiscard(mp.selectedCardId, null);
       }
     };
     dom.mpBtnSort.onclick = function () {
@@ -2984,12 +3183,25 @@
       playMpHandFlip(oldMapSort);
     };
 
-    dom.mpResNext.onclick = function () { mpSfxSelect(); sendMpAction('next_round'); };
+    dom.mpResNext.onclick = function () {
+      if (mp.room && mp.room.myReadyNext) { return; }
+      mpSfxSelect();
+      // Optimistic instant green color flip when you click Ready!
+      dom.mpResNext.className = 'btn btn-emerald btn-large mp-ready-active';
+      dom.mpResNext.textContent = '\u2713 พร้อมแล้ว! กำลังส่ง...';
+      dom.mpResNext.disabled = true;
+      sendMpAction('ready_next');
+    };
     dom.mpResBorrow.onclick = function () { mpSfxSelect(); sendMpAction('borrow'); };
     dom.mpResLeave.onclick = function () {
-      stopPolling();
-      clearSavedRoom();
-      openMpLobby();
+      mpSfxSelect();
+      if (mp.code && mp.token) {
+        sendMpAction('leave');
+      } else {
+        stopPolling();
+        clearSavedRoom();
+        openMpLobby();
+      }
     };
 
     var supportsPassive = false;

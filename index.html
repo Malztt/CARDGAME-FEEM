@@ -20,7 +20,7 @@
   <link rel="icon"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23124a32'/%3E%3Crect x='14' y='8' width='36' height='48' rx='6' fill='%23ffffff' stroke='%23d4af37' stroke-width='3'/%3E%3Ctext x='32' y='40' font-size='26' text-anchor='middle' fill='%23d62828'%3E%E2%99%A5%3C/text%3E%3C/svg%3E">
   <title>ไพ่ผสมสิบ (ฉบับคุณยาย)</title>
-  <link rel="stylesheet" href="style.css?v=424">
+  <link rel="stylesheet" href="style.css?v=430">
 </head>
 
 <body class="deck-1 back-red">
@@ -72,7 +72,7 @@
           </div>
 
           <h1 class="title-main-heading">ไพ่ผสมสิบ</h1>
-          <div class="title-edition-pill">ฉบับคุณยาย &bull; v4.2.4</div>
+          <div class="title-edition-pill">ฉบับคุณยาย &bull; v4.3.0</div>
           <div id="title-rank-row" class="title-rank-row">
             <span id="title-rank-badge" class="rank-badge-pill">&#127793; มือใหม่หัดจั่ว</span>
             <span id="title-streak-badge" class="streak-badge-pill hidden">&#128293; ชนะรวด 2 ตา</span>
@@ -1288,7 +1288,8 @@
           </div>
         </div>
 
-        <!-- Floating Table Emote Bubble + Toggleable Quick Thai Stickers Popover -->
+        <!-- Floating Table Emote Bubble + Your Turn Banner + Toggleable Quick Thai Stickers Popover -->
+        <div id="mp-turn-banner" class="mp-turn-banner hidden">&#11088; ตาคุณแล้ว!</div>
         <div id="mp-emote-toast" class="mp-emote-toast hidden"></div>
         <div id="mp-emote-bar" class="mp-emote-bar hidden">
           <button type="button" class="mp-emote-btn" data-emote="fast">&#128293; เร็วหน่อย!</button>
@@ -1296,6 +1297,9 @@
           <button type="button" class="mp-emote-btn" data-emote="wow">&#128079; สุดยอด!</button>
           <button type="button" class="mp-emote-btn" data-emote="haha">&#128514; ฮ่าๆ</button>
           <button type="button" class="mp-emote-btn" data-emote="pray">&#128591; สาธุ!</button>
+          <button type="button" class="mp-emote-btn" data-emote="hot">&#128526; มือขึ้น!</button>
+          <button type="button" class="mp-emote-btn" data-emote="cry">&#128557; โดนอีกแล้ว</button>
+          <button type="button" class="mp-emote-btn" data-emote="love">&#10084;&#65039; รักนะ</button>
         </div>
 
         <!-- Opponents Strip (1 to 3 friends in counter-clockwise seating) -->
@@ -1394,8 +1398,8 @@
     </div>
   </div>
 
-  <script src="game.js?v=424"></script>
-  <script src="multiplayer.js?v=424"></script>
+  <script src="game.js?v=430"></script>
+  <script src="multiplayer.js?v=430"></script>
 </body>
 
 </html>
