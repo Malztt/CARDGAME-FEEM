@@ -20,7 +20,7 @@
   <link rel="icon"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23124a32'/%3E%3Crect x='14' y='8' width='36' height='48' rx='6' fill='%23ffffff' stroke='%23d4af37' stroke-width='3'/%3E%3Ctext x='32' y='40' font-size='26' text-anchor='middle' fill='%23d62828'%3E%E2%99%A5%3C/text%3E%3C/svg%3E">
   <title>ไพ่ผสมสิบ (ฉบับคุณยาย)</title>
-  <link rel="stylesheet" href="style.css?v=351">
+  <link rel="stylesheet" href="style.css?v=402">
 </head>
 
 <body class="deck-1 back-red">
@@ -72,7 +72,11 @@
           </div>
 
           <h1 class="title-main-heading">ไพ่ผสมสิบ</h1>
-          <div class="title-edition-pill">ฉบับคุณยาย &bull; v3.5.0</div>
+          <div class="title-edition-pill">ฉบับคุณยาย &bull; v4.0.2</div>
+          <div id="title-rank-row" class="title-rank-row">
+            <span id="title-rank-badge" class="rank-badge-pill">&#127793; มือใหม่หัดจั่ว</span>
+            <span id="title-streak-badge" class="streak-badge-pill hidden">&#128293; ชนะรวด 2 ตา</span>
+          </div>
         </div>
 
         <!-- Existing Save View (Continue vs New Game) -->
@@ -283,6 +287,31 @@
                 </div>
               </div>
             </div>
+
+            <!-- 4 Table Felt Themes -->
+            <div class="studio-group">
+              <div class="lobby-section-label">พื้นโต๊ะ (4 แบบ)</div>
+              <div class="table-choices" id="lobby-table-choices">
+                <div class="table-swatch-card active" data-table="emerald" role="button" tabindex="0">
+                  <span class="table-swatch-dot dot-emerald"></span>
+                  <span class="table-swatch-name">เขียวคลาสสิก</span>
+                </div>
+                <div class="table-swatch-card" data-table="crimson" role="button" tabindex="0">
+                  <span class="table-swatch-dot dot-crimson"></span>
+                  <span class="table-swatch-name">กำมะหยี่แดง</span>
+                </div>
+                <div class="table-swatch-card" data-table="royal" role="button" tabindex="0">
+                  <span class="table-swatch-dot dot-royal"></span>
+                  <span class="table-swatch-name">น้ำเงิน VIP</span>
+                  <span class="table-lock-tag hidden">&#128274; 150฿</span>
+                </div>
+                <div class="table-swatch-card" data-table="teak" role="button" tabindex="0">
+                  <span class="table-swatch-dot dot-teak"></span>
+                  <span class="table-swatch-name">ไม้สักทอง</span>
+                  <span class="table-lock-tag hidden">&#128274; 300฿</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- RIGHT COLUMN: Game Settings + Start CTA -->
@@ -296,7 +325,11 @@
                 </div>
                 <div class="mode-card" data-mode="normal" role="button" tabindex="0">
                   <div class="mode-title">โหมดปกติ</div>
-                  <div class="mode-sub">บอทลุ้นถก / 4× / 5×</div>
+                  <div class="mode-sub">ลุ้น 4× / 5×</div>
+                </div>
+                <div class="mode-card mode-master" data-mode="master" role="button" tabindex="0">
+                  <div class="mode-title">&#129504; เซียน</div>
+                  <div class="mode-sub">บอทจำไพ่จริง</div>
                 </div>
               </div>
               <div class="mode-card mode-card-knockout" id="mode-card-knockout" data-mode="knockout" role="button"
@@ -688,7 +721,8 @@
 
           <div class="hud-right">
             <button type="button" id="btn-fullscreen" class="hud-btn" title="โหมดเต็มจอ">เต็มจอ</button>
-            <button type="button" id="btn-sound" class="hud-btn" title="เปิด/ปิดเสียง">เสียง: เปิด</button>
+            <button type="button" id="btn-sound" class="hud-btn" title="เปิด/ปิดเสียงเอฟเฟกต์">เสียง: เปิด</button>
+            <button type="button" id="btn-voice" class="hud-btn" title="เปิด/ปิดเสียงพากย์ไทย">พากย์: เปิด</button>
             <button type="button" id="btn-rules" class="hud-btn" title="กติกา">กติกา</button>
             <button type="button" id="btn-home" class="hud-btn" title="กลับหน้าแรก">หน้าแรก</button>
           </div>
@@ -724,6 +758,7 @@
 
           <!-- Center Zone: Draw Pile + Face-up Joker Card + Drawn Spotlight -->
           <div id="center-zone" class="table-zone">
+            <div id="tension-badge" class="tension-badge hidden">&#128293; ลุ้นน็อค! อีกใบเดียว</div>
             <div class="center-piles">
               <!-- Draw Pile -->
               <div class="center-pile-col">
@@ -969,6 +1004,19 @@
         </div>
       </div>
 
+      <!-- Table Theme Unlock / Purchase Modal -->
+      <div id="theme-buy-overlay" class="overlay hidden">
+        <div class="modal-card confirm-modal theme-buy-modal">
+          <div id="theme-buy-preview" class="theme-buy-preview dot-royal"></div>
+          <h2 id="theme-buy-title">ปลดล็อกพื้นโต๊ะ</h2>
+          <p id="theme-buy-desc">ซื้อปลดล็อกด้วยเงินในเกมได้เลยครับ</p>
+          <div class="modal-actions">
+            <button type="button" id="btn-theme-buy-cancel" class="btn btn-secondary">ยกเลิก</button>
+            <button type="button" id="btn-theme-buy-confirm" class="btn btn-gold btn-large">ซื้อปลดล็อก</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Knockout Exit Confirmation Modal (prevents accidental forfeit of 100 Baht buy-in) -->
       <div id="ko-exit-overlay" class="overlay hidden">
         <div class="modal-card confirm-modal">
@@ -992,7 +1040,8 @@
 
           <!-- View 1: Profile List -->
           <div id="profile-list-view">
-            <p class="profile-modal-sub">แยกเงิน สถิติ ถ้วยแชมป์ สำรับไพ่ และโหมดผู้สูงวัยของแต่ละคน (สูงสุด 6 คน)</p>
+            <p class="profile-modal-sub">แยกเงิน สถิติ ยศเซียน ถ้วยแชมป์ สำรับไพ่ พื้นโต๊ะ และโหมดผู้สูงวัย (สูงสุด 6 คน)</p>
+            <div id="profile-stats-strip" class="profile-stats-strip"></div>
             <div id="profile-cards-grid" class="profile-cards-grid"></div>
           </div>
 
@@ -1300,7 +1349,7 @@
     </div>
   </div>
 
-  <script src="game.js?v=351"></script>
+  <script src="game.js?v=402"></script>
   <!-- Online multiplayer paused for now: <script src="multiplayer.js?v=306"></script> -->
 </body>
 

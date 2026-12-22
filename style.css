@@ -52,7 +52,8 @@ button,
 .avatar-opt,
 .ko-q-btn,
 .rules-tab-btn,
-.btn-split-pair {
+.btn-split-pair,
+.table-swatch-card {
   touch-action: manipulation;
 }
 
@@ -6275,4 +6276,483 @@ body.senior-mode .profile-card-cash {
 body.senior-mode .profile-edit-btn {
   font-size: 14px;
   padding: 4px 11px;
+}
+
+/* =========================================================
+   v4.0.0 MEGA UPGRADE STYLES (100% iOS 9 Safari Compatible)
+   - 4 Table Felt Themes (Emerald / Crimson / Royal / Teak)
+   - Player Rank & Win Streak Badges + Profile Stats Strip
+   - Master AI 3-Mode Row + Bot Personality Badges
+   - 1-Card-Away Tension Pulse + Rolling Cash Flash
+   - Universal Grand Celebrations (Tong 3x / Flush 4x / Court 5x / KO Champion)
+   ========================================================= */
+
+/* --- 1. TABLE FELT THEMES (Dynamic Background & Gold Trim) --- */
+body.table-crimson #viewport-wrap {
+  background-color: #24070c;
+  background-image: -webkit-radial-gradient(center, ellipse cover, #56121d 0%, #24070c 100%);
+  background-image: radial-gradient(ellipse at center, #56121d 0%, #24070c 100%);
+}
+body.table-crimson #stage {
+  background-color: #4a1019;
+  background-image: -webkit-radial-gradient(center, ellipse cover, #741c2a 0%, #481019 62%, #29070d 100%);
+  background-image: radial-gradient(ellipse at center, #741c2a 0%, #481019 62%, #29070d 100%);
+  border-color: #2c0f08;
+  -webkit-box-shadow: inset 0 0 0 2px #d4af37;
+  box-shadow: inset 0 0 0 2px #d4af37;
+}
+body.table-crimson .studio-preview-stage {
+  background-color: rgba(74, 16, 25, 0.78);
+}
+
+body.table-royal #viewport-wrap {
+  background-color: #071428;
+  background-image: -webkit-radial-gradient(center, ellipse cover, #143666 0%, #071428 100%);
+  background-image: radial-gradient(ellipse at center, #143666 0%, #071428 100%);
+}
+body.table-royal #stage {
+  background-color: #102a52;
+  background-image: -webkit-radial-gradient(center, ellipse cover, #1d4a8a 0%, #102b54 62%, #07162e 100%);
+  background-image: radial-gradient(ellipse at center, #1d4a8a 0%, #102b54 62%, #07162e 100%);
+  border-color: #1d2738;
+  -webkit-box-shadow: inset 0 0 0 2px #d0b25c;
+  box-shadow: inset 0 0 0 2px #d0b25c;
+}
+body.table-royal .studio-preview-stage {
+  background-color: rgba(16, 42, 82, 0.78);
+}
+
+body.table-teak #viewport-wrap {
+  background-color: #1e1108;
+  background-image: -webkit-radial-gradient(center, ellipse cover, #4f2f18 0%, #1e1108 100%);
+  background-image: radial-gradient(ellipse at center, #4f2f18 0%, #1e1108 100%);
+}
+body.table-teak #stage {
+  background-color: #462914;
+  background-image: -webkit-radial-gradient(center, ellipse cover, #6c4324 0%, #472a15 62%, #28160a 100%);
+  background-image: radial-gradient(ellipse at center, #6c4324 0%, #472a15 62%, #28160a 100%);
+  border-color: #2b1608;
+  -webkit-box-shadow: inset 0 0 0 2px #e0b052;
+  box-shadow: inset 0 0 0 2px #e0b052;
+}
+body.table-teak .studio-preview-stage {
+  background-color: rgba(72, 42, 20, 0.78);
+}
+
+/* --- 2. LOBBY TABLE THEME SWATCHES + COMPACT STUDIO FIT (1024x768) --- */
+.lobby-studio-left {
+  padding: 12px 16px;
+}
+
+.lobby-studio-left .studio-preview-stage {
+  padding: 8px 12px 7px 12px;
+}
+
+.lobby-studio-left .studio-fan {
+  height: 128px;
+}
+
+.lobby-studio-left .sf-card {
+  top: 2px;
+  margin-left: -40px;
+}
+
+.lobby-studio-left .card.card-studio-hero {
+  width: 80px;
+  height: 112px;
+}
+
+.lobby-studio-left .studio-preview-meta {
+  margin-top: 6px;
+}
+
+.lobby-studio-left .studio-preview-title {
+  font-size: 18px;
+}
+
+.table-choices {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: stretch;
+  align-items: stretch;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+}
+
+.table-swatch-card {
+  position: relative;
+  width: 23.6%;
+  padding: 7px 6px;
+  border-radius: 11px;
+  -webkit-border-radius: 11px;
+  background-color: rgba(0, 0, 0, 0.30);
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-transition: border-color 0.18s ease, background-color 0.18s ease, -webkit-transform 0.15s ease;
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.15s ease;
+}
+
+.table-swatch-card.active {
+  border-color: #ffe27a;
+  background-color: rgba(255, 226, 122, 0.18);
+  -webkit-box-shadow: 0 0 12px rgba(255, 226, 122, 0.32);
+  box-shadow: 0 0 12px rgba(255, 226, 122, 0.32);
+}
+
+.table-swatch-card.is-locked {
+  opacity: 0.62;
+  border-style: dashed;
+}
+
+.table-swatch-dot {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  border-radius: 50%;
+  -webkit-border-radius: 50%;
+  border: 2px solid rgba(255, 240, 180, 0.72);
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+
+.dot-emerald { background-color: #1c6b48; }
+.dot-crimson { background-color: #7c1c2c; }
+.dot-royal   { background-color: #1c4b8f; }
+.dot-teak    { background-color: #7a4b25; }
+
+.table-swatch-name {
+  font-size: 13px;
+  font-weight: bold;
+  color: #f3f7f4;
+  white-space: nowrap;
+}
+
+.table-lock-tag {
+  position: absolute;
+  top: -8px;
+  right: -4px;
+  font-size: 10px;
+  font-weight: bold;
+  color: #ffe57f;
+  background-color: rgba(16, 16, 16, 0.92);
+  border: 1px solid rgba(255, 213, 79, 0.65);
+  border-radius: 999px;
+  -webkit-border-radius: 999px;
+  padding: 1px 6px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.theme-buy-modal {
+  text-align: center;
+}
+
+.theme-buy-preview {
+  width: 78px;
+  height: 78px;
+  margin: 0 auto 12px auto;
+  border-radius: 50%;
+  -webkit-border-radius: 50%;
+  border: 4px solid #ffe27a;
+  -webkit-box-shadow: 0 0 24px rgba(255, 213, 79, 0.45), inset 0 0 18px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 24px rgba(255, 213, 79, 0.45), inset 0 0 18px rgba(0, 0, 0, 0.35);
+}
+
+/* --- 3. 3-COLUMN MODE CARDS (EASY / NORMAL / MASTER AI) --- */
+.mode-choices .mode-card {
+  width: 32%;
+  padding: 10px 6px;
+}
+
+.mode-choices .mode-title {
+  font-size: 16px;
+}
+
+.mode-choices .mode-sub {
+  font-size: 12px;
+}
+
+.mode-card.mode-master {
+  border-color: rgba(186, 148, 255, 0.40);
+  background-color: rgba(34, 16, 56, 0.45);
+}
+
+.mode-card.mode-master.active {
+  border-color: #d9b8ff;
+  background-color: rgba(78, 36, 128, 0.72);
+  -webkit-box-shadow: 0 0 14px rgba(196, 152, 255, 0.42);
+  box-shadow: 0 0 14px rgba(196, 152, 255, 0.42);
+}
+
+/* --- 4. TITLE RANK & STREAK PILLS + PROFILE STATS STRIP --- */
+.title-rank-row {
+  margin-top: 8px;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+}
+
+.rank-badge-pill {
+  display: inline-block;
+  padding: 4px 14px;
+  border-radius: 999px;
+  -webkit-border-radius: 999px;
+  background-color: rgba(18, 44, 30, 0.82);
+  border: 1px solid rgba(255, 215, 102, 0.58);
+  color: #ffe899;
+  font-size: 14px;
+  font-weight: bold;
+  letter-spacing: 0.2px;
+  -webkit-box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32);
+}
+
+.streak-badge-pill {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  -webkit-border-radius: 999px;
+  background-color: rgba(186, 52, 16, 0.88);
+  border: 1px solid #ffba66;
+  color: #fff3d6;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.profile-stats-strip {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  margin: 0 0 12px 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  -webkit-border-radius: 12px;
+  background-color: rgba(0, 0, 0, 0.30);
+  border: 1px solid rgba(255, 213, 79, 0.28);
+}
+
+.pstat-chip {
+  display: inline-block;
+  margin: 2px 5px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  -webkit-border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+  color: #e2f2e8;
+}
+
+.pstat-chip strong {
+  color: #ffe27a;
+}
+
+/* --- 5. BOT PERSONALITY TAGS & MINI AVATARS --- */
+.solo-bot-panel .mp-opp-name {
+  -webkit-flex: 1 1 auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  font-size: 14px;
+}
+
+.bot-style-tag {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  -webkit-border-radius: 999px;
+  font-size: 10px;
+  font-weight: bold;
+  white-space: nowrap;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  vertical-align: middle;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.bot-style-safe  { background-color: rgba(46, 125, 50, 0.72); color: #d8ffe0; border-color: #7ee29a; }
+.bot-style-bold  { background-color: rgba(183, 45, 20, 0.78); color: #ffe0cc; border-color: #ff9c6e; }
+.bot-style-sharp { background-color: rgba(94, 42, 150, 0.78); color: #efe0ff; border-color: #cda6ff; }
+.bot-style-chill { background-color: rgba(26, 98, 132, 0.74); color: #d6f4ff; border-color: #7ad3f8; }
+
+.bot-avatar-dot {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  line-height: 17px;
+  text-align: center;
+  border-radius: 50%;
+  -webkit-border-radius: 50%;
+  margin-right: 4px;
+  font-size: 11px;
+  font-weight: bold;
+  vertical-align: middle;
+  border: 1px solid rgba(255, 226, 122, 0.75);
+  background-color: rgba(10, 28, 18, 0.9);
+  color: #ffe27a;
+}
+
+/* --- 6. 1-CARD-AWAY TENSION PULSE & ROLLING MONEY FLASH --- */
+@-webkit-keyframes tensionPulse {
+  0%   { -webkit-transform: translate3d(-50%, 0, 0) scale(1); transform: translate3d(-50%, 0, 0) scale(1); }
+  50%  { -webkit-transform: translate3d(-50%, -2px, 0) scale(1.06); transform: translate3d(-50%, -2px, 0) scale(1.06); }
+  100% { -webkit-transform: translate3d(-50%, 0, 0) scale(1); transform: translate3d(-50%, 0, 0) scale(1); }
+}
+@keyframes tensionPulse {
+  0%   { -webkit-transform: translate3d(-50%, 0, 0) scale(1); transform: translate3d(-50%, 0, 0) scale(1); }
+  50%  { -webkit-transform: translate3d(-50%, -2px, 0) scale(1.06); transform: translate3d(-50%, -2px, 0) scale(1.06); }
+  100% { -webkit-transform: translate3d(-50%, 0, 0) scale(1); transform: translate3d(-50%, 0, 0) scale(1); }
+}
+
+#center-zone {
+  position: relative;
+}
+
+.tension-badge {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  z-index: 12;
+  padding: 3px 14px;
+  border-radius: 999px;
+  -webkit-border-radius: 999px;
+  background-color: #b7410e;
+  background-image: -webkit-linear-gradient(left, #d84315, #f57c00, #ffb300);
+  background-image: linear-gradient(to right, #d84315, #f57c00, #ffb300);
+  border: 2px solid #fff0a8;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: bold;
+  white-space: nowrap;
+  pointer-events: none;
+  -webkit-box-shadow: 0 4px 16px rgba(255, 160, 0, 0.62);
+  box-shadow: 0 4px 16px rgba(255, 160, 0, 0.62);
+  -webkit-animation: tensionPulse 1.15s ease-in-out infinite;
+  animation: tensionPulse 1.15s ease-in-out infinite;
+}
+
+.tension-badge.is-jackpot-wait {
+  background-image: -webkit-linear-gradient(left, #8e24aa, #d81b60, #ffb300);
+  background-image: linear-gradient(to right, #8e24aa, #d81b60, #ffb300);
+  -webkit-box-shadow: 0 4px 20px rgba(236, 64, 122, 0.68);
+  box-shadow: 0 4px 20px rgba(236, 64, 122, 0.68);
+}
+
+#center-zone.is-tension .pile-slot.glow-action {
+  -webkit-box-shadow: 0 0 22px rgba(255, 196, 46, 0.88), inset 0 0 12px rgba(255, 224, 102, 0.45);
+  box-shadow: 0 0 22px rgba(255, 196, 46, 0.88), inset 0 0 12px rgba(255, 224, 102, 0.45);
+}
+
+.cash-flash-up {
+  color: #7dffb0 !important;
+  text-shadow: 0 0 10px rgba(125, 255, 176, 0.7);
+}
+
+.cash-flash-down {
+  color: #ff9c9c !important;
+  text-shadow: 0 0 10px rgba(255, 120, 120, 0.65);
+}
+
+/* --- 7. UNIVERSAL GRAND CELEBRATIONS (4x FLUSH, 5x COURT, KO CHAMPION) --- */
+.tong-modal.theme-flush {
+  border-color: #76e4f7;
+  background-color: #0b2d42;
+  background-image: -webkit-radial-gradient(center, ellipse cover, #18638c 0%, #0d3652 65%, #051929 100%);
+  background-image: radial-gradient(ellipse at center, #18638c 0%, #0d3652 65%, #051929 100%);
+  -webkit-box-shadow: 0 0 56px rgba(118, 228, 247, 0.55), 0 18px 46px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 0 56px rgba(118, 228, 247, 0.55), 0 18px 46px rgba(0, 0, 0, 0.72);
+}
+
+.tong-modal.theme-flush .tong-crown-pill {
+  background-color: #4dd0e1;
+  background-image: -webkit-linear-gradient(top, #b2ebf2, #26c6da);
+  background-image: linear-gradient(to bottom, #b2ebf2, #26c6da);
+  color: #042836;
+}
+
+.tong-modal.theme-court {
+  border-color: #ffd54f;
+  background-color: #3f0c1b;
+  background-image: -webkit-radial-gradient(center, ellipse cover, #8c1938 0%, #4d0e22 62%, #21040d 100%);
+  background-image: radial-gradient(ellipse at center, #8c1938 0%, #4d0e22 62%, #21040d 100%);
+  -webkit-box-shadow: 0 0 64px rgba(255, 202, 40, 0.65), 0 18px 48px rgba(0, 0, 0, 0.76);
+  box-shadow: 0 0 64px rgba(255, 202, 40, 0.65), 0 18px 48px rgba(0, 0, 0, 0.76);
+}
+
+.tong-modal.theme-champion {
+  border-color: #ffe57f;
+  background-color: #3a2404;
+  background-image: -webkit-radial-gradient(center, ellipse cover, #8c5c0c 0%, #472c05 62%, #1d1102 100%);
+  background-image: radial-gradient(ellipse at center, #8c5c0c 0%, #472c05 62%, #1d1102 100%);
+  -webkit-box-shadow: 0 0 68px rgba(255, 224, 102, 0.72), 0 18px 48px rgba(0, 0, 0, 0.78);
+  box-shadow: 0 0 68px rgba(255, 224, 102, 0.72), 0 18px 48px rgba(0, 0, 0, 0.78);
+}
+
+.tong-cards-fan.is-six-cards {
+  height: 150px;
+  margin-bottom: 14px;
+}
+
+.tong-cards-fan.is-six-cards .tong-fan-item {
+  margin: 0 -6px;
+}
+
+.tong-cards-fan.is-six-cards .tong-fan-item .card.card-tong-hero {
+  width: 88px;
+  height: 124px;
+  border-width: 2px;
+}
+
+.tong-fan-item.tong-six-0 { z-index: 1; -webkit-animation: tongCardSlamL 0.42s cubic-bezier(0.2, 1.25, 0.35, 1) 0.04s forwards; animation: tongCardSlamL 0.42s cubic-bezier(0.2, 1.25, 0.35, 1) 0.04s forwards; }
+.tong-fan-item.tong-six-1 { z-index: 2; -webkit-animation: tongCardSlamM 0.42s cubic-bezier(0.2, 1.25, 0.35, 1) 0.10s forwards; animation: tongCardSlamM 0.42s cubic-bezier(0.2, 1.25, 0.35, 1) 0.10s forwards; }
+.tong-fan-item.tong-six-2 { z-index: 3; -webkit-animation: tongCardSlamM 0.42s cubic-bezier(0.2, 1.25, 0.35, 1) 0.16s forwards; animation: tongCardSlamM 0.42s cubic-bezier(0.2, 1.25, 0.35, 1) 0.16s forwards; }
+.tong-fan-item.tong-six-3 { z-index: 4; -webkit-animation: tongCardSlamM 0.42s cubic-bezier(0.2, 1.25, 0.35, 1) 0.22s forwards; animation: tongCardSlamM 0.42s cubic-bezier(0.2, 1.25, 0.35, 1) 0.22s forwards; }
+.tong-fan-item.tong-six-4 { z-index: 5; -webkit-animation: tongCardSlamM 0.42s cubic-bezier(0.2, 1.25, 0.35, 1) 0.28s forwards; animation: tongCardSlamM 0.42s cubic-bezier(0.2, 1.25, 0.35, 1) 0.28s forwards; }
+.tong-fan-item.tong-six-5 { z-index: 6; -webkit-animation: tongCardSlamR 0.42s cubic-bezier(0.2, 1.25, 0.35, 1) 0.34s forwards; animation: tongCardSlamR 0.42s cubic-bezier(0.2, 1.25, 0.35, 1) 0.34s forwards; }
+
+.tong-trophy-hero {
+  font-size: 96px;
+  line-height: 1.1;
+  text-shadow: 0 0 32px rgba(255, 224, 102, 0.85), 0 8px 18px rgba(0, 0, 0, 0.55);
+  -webkit-animation: tongPayoutPop 0.5s cubic-bezier(0.2, 1.35, 0.35, 1) forwards;
+  animation: tongPayoutPop 0.5s cubic-bezier(0.2, 1.35, 0.35, 1) forwards;
+}
+
+/* Senior Mode polish for v4.0.0 elements */
+body.senior-mode .table-swatch-name {
+  font-size: 14px;
+}
+
+body.senior-mode .tension-badge {
+  font-size: 16px;
+  padding: 4px 18px;
+}
+
+body.senior-mode .rank-badge-pill {
+  font-size: 17px;
+  padding: 5px 16px;
+}
+
+body.senior-mode .bot-style-tag {
+  display: none;
+}
+
+body.senior-mode .mode-choices .mode-title {
+  font-size: 18px;
 }
