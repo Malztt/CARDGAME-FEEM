@@ -162,7 +162,8 @@
   };
   var KO_START_CHIPS = 500;
   var KO_MIN_STAKE = 1;
-  var KO_MULTIPLIER = 3;
+  var KO_MULTIPLIER = 5;
+  var KO_RUNNERUP_MULTIPLIER = 2;
   var KO_LEVELS = [
     { level: 1, name: 'Lv.1', label: 'กิน 10 / ถก 20 ฿', shortLabel: '10/20฿', kin: 10, thok: 20, tong: 30, flush: 40, court: 50 },
     { level: 2, name: 'Lv.2', label: 'กิน 20 / ถก 40 ฿', shortLabel: '20/40฿', kin: 20, thok: 40, tong: 60, flush: 80, court: 100 },
@@ -2845,8 +2846,8 @@
 
     if (dom.koLobbyPrize) {
       dom.koLobbyPrize.textContent = valid
-        ? ('ชนะรับ 3× (+' + prize + ' ฿)')
-        : 'ชนะรับ 3 เท่า';
+        ? ('ชนะรับ 5× (+' + prize + ' ฿)')
+        : 'ชนะรับ 5 เท่า';
     }
     if (dom.koLobbyNote) {
       if (cash <= 0) {
@@ -2860,7 +2861,7 @@
         dom.koLobbyNote.textContent = '\u26A0\uFE0F เงินไม่พอ (มีอยู่ ' + cash + ' ฿)';
       } else {
         dom.koLobbyNote.className = 'ko-info-note';
-        dom.koLobbyNote.textContent = 'ทุนโต๊ะคนละ 500 ฿ \u2022 ที่ 1 รับ 3× \u2022 ที่ 2 คืนทุน';
+        dom.koLobbyNote.textContent = 'ทุนโต๊ะคนละ 500 ฿ \u2022 ที่ 1 รับ 5× \u2022 ที่ 2 รับ 2×';
       }
     }
     if (dom.btnToRules && state.settings.mode === 'knockout') {
@@ -2966,7 +2967,7 @@
     dom.gameScreen.className = '';
     startNewRound(false);
 
-    showDragToast('\uD83D\uDD25 โต๊ะเดือดคัดออก! เดิมพัน ' + buyIn + ' ฿ • ที่ 1 รับ 3× (+' + prizePool + ' ฿) • ที่ 2 คืนทุน!', 'ok');
+    showDragToast('\uD83D\uDD25 โต๊ะเดือดคัดออก! เดิมพัน ' + buyIn + ' ฿ • ที่ 1 รับ 5× (+' + prizePool + ' ฿) • ที่ 2 รับ 2× (+' + (buyIn * KO_RUNNERUP_MULTIPLIER) + ' ฿)!', 'ok');
   }
 
   function showTitleScreen() {
@@ -4813,7 +4814,7 @@
 
       if (aliveBots.length < prevCount) {
         if (aliveBots.length === 1) {
-          koToasts.push('\uD83C\uDFC6 รอบชิง 1v1 กับ ' + state.bots[0].name + '! การันตีคืนทุนแล้ว — ชนะรับ 3× (+' + state.ko.prizePool + ' ฿)!');
+          koToasts.push('\uD83C\uDFC6 รอบชิง 1v1 กับ ' + state.bots[0].name + '! การันตีที่ 2 รับ 2× (+' + ((state.ko.buyIn || 0) * KO_RUNNERUP_MULTIPLIER) + ' ฿) — ชนะรับ 5× (+' + state.ko.prizePool + ' ฿)!');
         } else if (aliveBots.length === 2) {
           koToasts.push('เหลือ 3 คน! ไพ่ 10 กลับเป็นไพ่ธรรมดา');
         }
@@ -6252,16 +6253,20 @@
   }
 
   function creditKnockoutRunnerUpRefund() {
-    var refund = state.ko.buyIn || 0;
+    var runnerUpPrize = (state.ko.buyIn || 0) * KO_RUNNERUP_MULTIPLIER;
     var sw = state.ko.savedWallet;
-    if (sw && refund > 0) {
-      sw.playerScore = (sw.playerScore || 0) + refund;
+    if (sw && runnerUpPrize > 0) {
+      var repaid = Math.min(sw.playerDebt || 0, runnerUpPrize);
+      var cashGain = runnerUpPrize - repaid;
+      sw.playerDebt = (sw.playerDebt || 0) - repaid;
+      sw.playerScore = (sw.playerScore || 0) + cashGain;
       var newNet = sw.playerScore - (sw.playerDebt || 0);
       if (newNet > state.bestNetWorth) {
         state.bestNetWorth = newNet;
       }
     }
     saveData();
+    return runnerUpPrize;
   }
 
   function applyKoRematchButton() {
@@ -6308,15 +6313,15 @@
       var place = aliveBots + 1;
       state.ko.playerPlace = place;
       if (place === 2) {
-        creditKnockoutRunnerUpRefund();
+        var tongRunnerUpPrize = creditKnockoutRunnerUpRefund();
         sfxSelect();
         dom.resultBadge.className = 'result-badge';
-        dom.resultBadge.textContent = '\uD83E\uDD48 รองแชมป์! คืนทุน +' + state.ko.buyIn + ' ฿';
+        dom.resultBadge.textContent = '\uD83E\uDD48 รองแชมป์! รับ 2× (+' + tongRunnerUpPrize + ' ฿)';
         dom.resultTitle.textContent = 'รองแชมป์โต๊ะเดือด (อันดับ 2 / 4)';
-        dom.resultDesc.textContent = 'พ่ายจากโบนัส' + tongLabel + ' ในรอบชิง 1v1 แต่ได้เงินเดิมพันคืนครบ!';
+        dom.resultDesc.textContent = 'พ่ายจากโบนัส' + tongLabel + ' ในรอบชิง 1v1 แต่คว้ารางวัลรองแชมป์ 2 เท่า!';
         if (dom.koResultBanner) {
           dom.koResultBanner.className = 'ko-result-banner is-runnerup';
-          dom.koResultBanner.textContent = '\uD83E\uDD48 รองแชมป์ (อันดับ 2 / 4)! คืนเงินเดิมพัน +' + state.ko.buyIn + ' ฿ กลับกระเป๋าหลักแล้ว';
+          dom.koResultBanner.textContent = '\uD83E\uDD48 รองแชมป์ (อันดับ 2 / 4)! รับเงินรางวัล 2× (+' + tongRunnerUpPrize + ' ฿) เข้ากระเป๋าหลักแล้ว';
         }
       } else {
         sfxLose();
@@ -6538,12 +6543,12 @@
         state.ko.playerPlace = koPlace;
         dom.resultDesc.textContent = descText + jokerNote;
         if (koPlace === 2) {
-          creditKnockoutRunnerUpRefund();
+          var endRunnerUpPrize = creditKnockoutRunnerUpRefund();
           dom.resultBadge.className = 'result-badge';
-          dom.resultBadge.textContent = '\uD83E\uDD48 รองแชมป์ (อันดับ 2) คืนทุน +' + state.ko.buyIn + ' ฿';
+          dom.resultBadge.textContent = '\uD83E\uDD48 รองแชมป์ (อันดับ 2) รับ 2× (+' + endRunnerUpPrize + ' ฿)';
           if (dom.koResultBanner) {
             dom.koResultBanner.className = 'ko-result-banner is-runnerup';
-            dom.koResultBanner.textContent = '\uD83E\uDD48 รองแชมป์โต๊ะเดือด (อันดับ 2 / 4)! คืนเงินเดิมพัน +' + state.ko.buyIn + ' ฿ กลับกระเป๋าหลักแล้ว';
+            dom.koResultBanner.textContent = '\uD83E\uDD48 รองแชมป์โต๊ะเดือด (อันดับ 2 / 4)! รับเงินรางวัล 2× (+' + endRunnerUpPrize + ' ฿) เข้ากระเป๋าหลักแล้ว';
           }
         } else {
           if (dom.koResultBanner) {
@@ -6669,7 +6674,7 @@
           crownText: '\uD83C\uDFC6 แชมป์โต๊ะเดือดคัดออก! \uD83C\uDFC6',
           titleText: 'คุณคว้าแชมป์โต๊ะเดือด!',
           subText: 'ชนะทุกคนบนโต๊ะ สะสมแล้ว ' + state.trophies + ' ถ้วยแชมป์!',
-          payoutText: 'รับรางวัล +' + state.ko.prizePool + ' ฿ (3×)',
+          payoutText: 'รับรางวัล +' + state.ko.prizePool + ' ฿ (5×)',
           btnText: 'ดูสรุปผล \u2192',
           voiceKeys: grandVoiceKeys,
           voiceMood: grandVoiceMood,
@@ -7958,7 +7963,7 @@
           crownText: '\uD83C\uDFC6 แชมป์โต๊ะเดือดคัดออก! \uD83C\uDFC6',
           titleText: 'คุณคว้าแชมป์โต๊ะเดือด!',
           subText: 'ชนะทุกคนบนโต๊ะ คว้าถ้วยแชมป์สำเร็จ!',
-          payoutText: 'รับรางวัล +300 ฿ (3×)',
+          payoutText: 'รับรางวัล +500 ฿ (5×)',
           btnText: 'รับทราบ',
           voiceKeys: ['champion'],
           voiceMood: 'excited',
