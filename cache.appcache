@@ -1,10 +1,11 @@
 CACHE MANIFEST
-# Version 4.0.2 - Studio Bright Thai Neural MP3 Voice Announcer (67 clips: all 52 cards + 15 cheerful callouts)
+# Version 4.2.3 - Online button label, Add/Remove Bots in Online Room, Real Wallet Fix & Strict 0-Baht Kick (Zero Debt Online)
 
 CACHE:
 index.html
-style.css?v=402
-game.js?v=402
+style.css?v=423
+game.js?v=423
+multiplayer.js?v=423
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg

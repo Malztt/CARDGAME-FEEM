@@ -20,7 +20,7 @@
   <link rel="icon"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23124a32'/%3E%3Crect x='14' y='8' width='36' height='48' rx='6' fill='%23ffffff' stroke='%23d4af37' stroke-width='3'/%3E%3Ctext x='32' y='40' font-size='26' text-anchor='middle' fill='%23d62828'%3E%E2%99%A5%3C/text%3E%3C/svg%3E">
   <title>ไพ่ผสมสิบ (ฉบับคุณยาย)</title>
-  <link rel="stylesheet" href="style.css?v=402">
+  <link rel="stylesheet" href="style.css?v=423">
 </head>
 
 <body class="deck-1 back-red">
@@ -72,7 +72,7 @@
           </div>
 
           <h1 class="title-main-heading">ไพ่ผสมสิบ</h1>
-          <div class="title-edition-pill">ฉบับคุณยาย &bull; v4.0.2</div>
+          <div class="title-edition-pill">ฉบับคุณยาย &bull; v4.2.3</div>
           <div id="title-rank-row" class="title-rank-row">
             <span id="title-rank-badge" class="rank-badge-pill">&#127793; มือใหม่หัดจั่ว</span>
             <span id="title-streak-badge" class="streak-badge-pill hidden">&#128293; ชนะรวด 2 ตา</span>
@@ -138,10 +138,9 @@
           </div>
         </div>
 
-        <!-- Online Multiplayer Entry (paused for now — remove hidden & uncomment multiplayer.js to re-enable) -->
-        <div class="title-mp-row hidden">
-          <button type="button" id="btn-open-mp" class="btn btn-emerald btn-large">เล่นกับเพื่อน (2&ndash;4 คน
-            ออนไลน์)</button>
+        <!-- Online Multiplayer Entry (2-4 players cross-device, Solo stays 100% offline!) -->
+        <div class="title-mp-row">
+          <button type="button" id="btn-open-mp" class="btn btn-emerald btn-large">ออนไลน์</button>
         </div>
       </div>
 
@@ -1098,51 +1097,79 @@
       </div>
 
       <!-- ===================================================
-           MULTIPLAYER LOBBY SCREEN (2-4 PLAYERS ONLINE)
+           MULTIPLAYER LOBBY SCREEN (2-4 PLAYERS ONLINE — v4.2.0 VIP LOUNGE)
            =================================================== -->
       <div id="mp-lobby-screen" class="hidden">
         <div class="mp-lobby-header">
-          <div>
-            <h1 class="lobby-title">เล่นกับเพื่อน <span class="lobby-sub-badge">2&ndash;4 คน ออนไลน์</span></h1>
-            <p class="lobby-subtitle">สร้างห้องรับรหัส 4 หลัก หรือกรอกรหัสเข้าวงไพ่เพื่อน (ไม่ต้องเปิดคอม)</p>
+          <div class="mp-lobby-title-col">
+            <h1 class="lobby-title">&#128101; วงไพ่ออนไลน์ <span class="lobby-sub-badge">2&ndash;4 คน ข้ามเครื่อง</span></h1>
+            <p class="lobby-subtitle">ชวนครอบครัวหรือเพื่อนล้อมวงเล่นด้วยกันแบบเรียลไทม์ &bull; ใช้รหัส 4 หลัก</p>
           </div>
-          <button type="button" id="mp-btn-back-title" class="hud-btn lobby-back-btn">&larr; กลับหน้าหลัก</button>
+          <div class="mp-lobby-header-right">
+            <span id="mp-net-pill" class="mp-net-pill is-online"><span class="mp-net-dot"></span> พร้อมออนไลน์</span>
+            <button type="button" id="mp-btn-back-title" class="hud-btn lobby-back-btn">&larr; กลับหน้าหลัก</button>
+          </div>
         </div>
 
         <div id="mp-error-banner" class="mp-error-banner hidden"></div>
 
-        <!-- Setup View: Create or Join -->
+        <!-- Setup View: Luxury Identity & Studio Bar + Create / Join Hero Cards -->
         <div id="mp-setup-view">
-          <div class="mp-profile-bar">
-            <div class="mp-field-inline">
-              <label for="mp-name-input" class="mp-label">ชื่อของคุณ:</label>
-              <input type="text" id="mp-name-input" class="mp-input" maxlength="14" placeholder="เช่น บาส, ฟ้า">
-            </div>
-            <div class="mp-field-inline">
-              <span class="mp-label">สำรับ:</span>
-              <div id="mp-deck-pills" class="mp-pill-group">
-                <button type="button" class="mp-pill active" data-mp-deck="deck1">สำรับ 1</button>
-                <button type="button" class="mp-pill" data-mp-deck="deck2">สำรับ 2</button>
-                <button type="button" class="mp-pill" data-mp-deck="deck3">สำรับ 3</button>
+          <div class="mp-studio-strip">
+            <!-- Player Avatar + Name -->
+            <div class="mp-identity-box">
+              <button type="button" id="mp-avatar-cycle" class="mp-avatar-cycle" title="แตะเปลี่ยนตราสัญลักษณ์">
+                <span id="mp-my-avatar" class="avatar-medallion av-md av-spade">&#9824;</span>
+                <span class="mp-avatar-hint">เปลี่ยน</span>
+              </button>
+              <div class="mp-name-col">
+                <label for="mp-name-input" class="mp-label">ชื่อที่จะโชว์ในโต๊ะ</label>
+                <input type="text" id="mp-name-input" class="mp-input" maxlength="14" placeholder="เช่น คุณยาย, ฟีม">
+                <div id="mp-wallet-badge" class="mp-wallet-badge">&#128176; เงินกระเป๋าจริง: <strong>100 ฿</strong></div>
               </div>
             </div>
-            <div class="mp-field-inline">
-              <span class="mp-label">หลังไพ่:</span>
-              <div id="mp-back-pills" class="mp-pill-group">
-                <button type="button" class="mp-pill active" data-mp-back="red">แดง</button>
-                <button type="button" class="mp-pill" data-mp-back="blue">น้ำเงิน</button>
-                <button type="button" class="mp-pill" data-mp-back="green">เขียว</button>
-                <button type="button" class="mp-pill" data-mp-back="gold">ทอง</button>
+
+            <!-- Live Mini Card Preview + Compact Deck & Back Pickers -->
+            <div class="mp-card-studio-mini">
+              <div class="mp-mini-fan">
+                <div id="mp-preview-back" class="card mp-mini-preview-card sprite-back back-pos-red"></div>
+                <div id="mp-preview-face" class="card mp-mini-preview-card mp-mini-face sprite-face sprite-deck1" style="background-position: 100% 33.3333%;"></div>
+              </div>
+              <div class="mp-pickers-col">
+                <div class="mp-picker-row">
+                  <span class="mp-label">หน้าไพ่</span>
+                  <div id="mp-deck-pills" class="mp-pill-group">
+                    <button type="button" class="mp-pill active" data-mp-deck="deck1">คลาสสิก</button>
+                    <button type="button" class="mp-pill" data-mp-deck="deck2">การ์ตูน</button>
+                    <button type="button" class="mp-pill" data-mp-deck="deck3">ดำทอง</button>
+                    <button type="button" class="mp-pill" data-mp-deck="deck4">ดาราทอง</button>
+                    <button type="button" class="mp-pill" data-mp-deck="deck5">สีสัน</button>
+                  </div>
+                </div>
+                <div class="mp-picker-row">
+                  <span class="mp-label">หลังไพ่</span>
+                  <div id="mp-back-pills" class="mp-pill-group">
+                    <button type="button" class="mp-pill active" data-mp-back="red">แดง</button>
+                    <button type="button" class="mp-pill" data-mp-back="blue">น้ำเงิน</button>
+                    <button type="button" class="mp-pill" data-mp-back="green">เขียว</button>
+                    <button type="button" class="mp-pill" data-mp-back="gold">ดำทอง</button>
+                    <button type="button" class="mp-pill" data-mp-back="sun">เหลือง</button>
+                    <button type="button" class="mp-pill" data-mp-back="purple">ม่วง</button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
           <div class="mp-two-col">
-            <!-- Left: Create Room -->
-            <div class="mp-card">
-              <h2 class="mp-card-title">สร้างห้องใหม่ (เป็นเจ้ามือ)</h2>
+            <!-- Left: Create Room (Host VIP Card) -->
+            <div class="mp-card mp-card-create">
+              <div class="mp-card-head">
+                <span class="mp-card-badge badge-host">&#128081; เจ้ามือ</span>
+                <h2 class="mp-card-title">สร้างโต๊ะใหม่</h2>
+              </div>
               <div class="mp-opt-row">
-                <span class="mp-opt-label">จำนวนผู้เล่นสูงสุด</span>
+                <span class="mp-opt-label">จำนวนผู้เล่นในวง</span>
                 <div class="mp-pill-group" id="mp-maxplayers-group">
                   <button type="button" class="mp-pill" data-val="2">2 คน</button>
                   <button type="button" class="mp-pill" data-val="3">3 คน</button>
@@ -1150,12 +1177,8 @@
                 </div>
               </div>
               <div class="mp-opt-row">
-                <span class="mp-opt-label">เงินตั้งต้นคนละ</span>
-                <div class="mp-pill-group" id="mp-cash-group">
-                  <button type="button" class="mp-pill active" data-val="100">100 ฿</button>
-                  <button type="button" class="mp-pill" data-val="200">200 ฿</button>
-                  <button type="button" class="mp-pill" data-val="500">500 ฿</button>
-                </div>
+                <span class="mp-opt-label">กติกาเงินออนไลน์</span>
+                <span class="mp-wallet-rule-chip">&#128176; ใช้เงินจริง &bull; ไม่มีกู้หนี้ &bull; หมดตัวโดนดีดออก</span>
               </div>
               <div class="mp-opt-row">
                 <span class="mp-opt-label">เรทเดิมพันต่อตา</span>
@@ -1165,56 +1188,65 @@
                   <button type="button" class="mp-pill" data-val="high">20 / 40 ฿</button>
                 </div>
               </div>
-              <div class="mp-opt-row">
-                <span class="mp-opt-label">โหมดตัวช่วย</span>
-                <div class="mp-pill-group" id="mp-mode-group">
-                  <button type="button" class="mp-pill active" data-val="easy">โหมดง่าย</button>
-                  <button type="button" class="mp-pill" data-val="normal">โหมดปกติ</button>
-                </div>
+              <div class="mp-opt-row mp-opt-row-last">
+                <span class="mp-opt-label">กติกาพิเศษ</span>
+                <span class="mp-rules-chips">5× ไพ่ขอบ &bull; 4× ดอกล้วน &bull; 3× ตอง</span>
               </div>
               <div class="mp-card-cta">
-                <button type="button" id="mp-btn-create" class="btn btn-gold btn-large">สร้างห้องเลย!</button>
+                <button type="button" id="mp-btn-create" class="btn btn-gold btn-xl pulse-btn">สร้างห้องรับรหัส 4 หลัก &rarr;</button>
               </div>
             </div>
 
-            <!-- Right: Join Room -->
+            <!-- Right: Join Room (Friend PIN Card) -->
             <div class="mp-card mp-card-join">
-              <h2 class="mp-card-title">เข้าห้องเพื่อน</h2>
-              <p class="mp-join-desc">ขอเลขห้อง 4 หลักจากเพื่อนที่กดสร้างห้อง แล้วกรอกด้านล่างได้เลยครับ</p>
-              <input type="tel" id="mp-code-input" class="mp-code-input" maxlength="4" placeholder="0000"
-                autocomplete="off">
-              <div class="mp-card-cta">
-                <button type="button" id="mp-btn-join" class="btn btn-emerald btn-large">เข้าห้องนี้</button>
+              <div class="mp-card-head mp-card-head-center">
+                <span class="mp-card-badge badge-join">&#128682; เข้าวง</span>
+                <h2 class="mp-card-title">เข้าห้องเพื่อน</h2>
+              </div>
+              <p class="mp-join-desc">ขอเลขห้อง 4 หลักจากเพื่อนที่กดสร้างห้อง หรือกดลิงก์ที่เพื่อนส่งให้ได้เลย</p>
+              <div class="mp-pin-wrap">
+                <input type="tel" id="mp-code-input" class="mp-code-input" maxlength="4" placeholder="0000"
+                  autocomplete="off" inputmode="numeric">
+              </div>
+              <div class="mp-card-cta mp-join-cta">
+                <button type="button" id="mp-btn-join" class="btn btn-emerald btn-xl">เข้าโต๊ะนี้เลย!</button>
               </div>
               <div id="mp-rejoin-box" class="mp-rejoin-box hidden">
-                <button type="button" id="mp-btn-rejoin" class="btn btn-secondary">กลับเข้าห้องเดิม (<span
+                <button type="button" id="mp-btn-rejoin" class="btn btn-secondary">&#8634; กลับเข้าห้องเดิม (<span
                     id="mp-rejoin-code">----</span>)</button>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Waiting Room View -->
+        <!-- Waiting Room View (VIP Pre-Match Lounge) -->
         <div id="mp-waiting-view" class="hidden">
           <div class="mp-waiting-top">
-            <div class="mp-code-hero">
-              <span class="mp-code-hero-label">รหัสห้อง</span>
-              <strong id="mp-wait-code" class="mp-code-hero-val">----</strong>
+            <div class="mp-code-plaque">
+              <div class="mp-code-hero">
+                <span class="mp-code-hero-label">รหัสห้อง 4 หลัก (บอกเพื่อนได้เลย)</span>
+                <strong id="mp-wait-code" class="mp-code-hero-val">----</strong>
+              </div>
+              <div class="mp-share-btns">
+                <button type="button" id="mp-btn-share-native" class="btn btn-gold">&#128228; แชร์เข้าไลน์ / ชวนเพื่อน</button>
+                <button type="button" id="mp-btn-copy-code" class="btn btn-secondary">คัดลอกรหัส</button>
+                <button type="button" id="mp-btn-copy-link" class="btn btn-emerald">คัดลอกลิงก์</button>
+              </div>
             </div>
-            <div class="mp-share-btns">
-              <button type="button" id="mp-btn-copy-code" class="btn btn-secondary">คัดลอกรหัส</button>
-              <button type="button" id="mp-btn-copy-link" class="btn btn-emerald">คัดลอกลิงก์ชวนเพื่อน</button>
-            </div>
-            <div id="mp-wait-meta" class="mp-wait-meta">ทุน 100 ฿ &bull; กิน 1฿ / ถก 2฿ &bull; โหมดง่าย</div>
+            <div id="mp-wait-meta" class="mp-wait-meta">ทุน 100 ฿ &bull; กิน 1฿ / ถก 2฿ &bull; สูงสุด 4 คน</div>
           </div>
 
+          <div class="mp-wait-ring-label">&#8634; ลำดับการเล่นวนทวนเข็มนาฬิกา (ซ้าย &rarr; ขวา)</div>
           <div id="mp-wait-seats" class="mp-wait-seats"></div>
 
           <div class="mp-wait-footer">
             <button type="button" id="mp-btn-leave-wait" class="btn btn-danger">ออกจากห้อง</button>
-            <div id="mp-wait-hint" class="mp-wait-hint">รอเพื่อนเข้าห้องอย่างน้อย 2 คน...</div>
+            <div class="mp-wait-footer-mid">
+              <div id="mp-wait-hint" class="mp-wait-hint">รอเพื่อนเข้าห้องอย่างน้อย 2 คน...</div>
+              <button type="button" id="mp-btn-add-bot" class="btn btn-secondary hidden">+ เพิ่มบอทเข้าโต๊ะ</button>
+            </div>
             <button type="button" id="mp-btn-start-match"
-              class="btn btn-gold btn-xl pulse-btn hidden">เริ่มแจกไพ่!</button>
+              class="btn btn-gold btn-xl pulse-btn hidden">&#127183; แจกไพ่เริ่มวง!</button>
           </div>
         </div>
       </div>
@@ -1226,7 +1258,7 @@
         <!-- Top HUD Bar -->
         <div class="mp-top-bar">
           <div class="hud-left">
-            <div class="mp-room-pill">ห้อง <strong id="mp-hud-code">----</strong></div>
+            <div class="mp-room-pill"><span class="mp-live-dot"></span> ห้อง <strong id="mp-hud-code">----</strong></div>
             <div class="money-pill player-money-pill">
               <img id="mp-hud-wealth-icon" src="assets/money/pouch.png" alt="" class="ui-money-icon">
               <span id="mp-hud-my-name" class="score-label">คุณ</span>
@@ -1249,9 +1281,21 @@
           </div>
 
           <div class="hud-right">
+            <button type="button" id="mp-btn-emote" class="hud-btn" title="ส่งสติ๊กเกอร์แซวเพื่อน">&#128516; แซว</button>
+            <button type="button" id="mp-btn-voice" class="hud-btn" title="เปิด/ปิดเสียงพากย์ไทย">พากย์: เปิด</button>
             <button type="button" id="mp-btn-rules" class="hud-btn">กติกา</button>
             <button type="button" id="mp-btn-exit" class="hud-btn hud-btn-warn">ออกห้อง</button>
           </div>
+        </div>
+
+        <!-- Floating Table Emote Bubble + Toggleable Quick Thai Stickers Popover -->
+        <div id="mp-emote-toast" class="mp-emote-toast hidden"></div>
+        <div id="mp-emote-bar" class="mp-emote-bar hidden">
+          <button type="button" class="mp-emote-btn" data-emote="fast">&#128293; เร็วหน่อย!</button>
+          <button type="button" class="mp-emote-btn" data-emote="nokin">&#128561; อย่ากินนะ!</button>
+          <button type="button" class="mp-emote-btn" data-emote="wow">&#128079; สุดยอด!</button>
+          <button type="button" class="mp-emote-btn" data-emote="haha">&#128514; ฮ่าๆ</button>
+          <button type="button" class="mp-emote-btn" data-emote="pray">&#128591; สาธุ!</button>
         </div>
 
         <!-- Opponents Strip (1 to 3 friends in counter-clockwise seating) -->
@@ -1264,11 +1308,12 @@
             <div id="mp-left-discard-slot" class="pile-slot" role="button">
               <div class="empty-slot-label">ยังไม่มีไพ่ทิ้ง</div>
             </div>
-            <div id="mp-left-hint" class="zone-hint hidden">แตะเพื่อเก็บไพ่ใบนี้</div>
+            <div id="mp-left-hint" class="zone-hint hidden">ลากหรือแตะเก็บ</div>
             <div id="mp-left-count" class="pile-count">0 ใบ</div>
           </div>
 
           <div id="mp-center-zone" class="table-zone center-zone">
+            <div id="mp-tension-badge" class="tension-badge hidden">&#128293; ลุ้นน็อค! อีกใบเดียว</div>
             <div class="center-piles">
               <div class="center-pile-col">
                 <div class="zone-title">กองจั่วกลาง</div>
@@ -1349,8 +1394,8 @@
     </div>
   </div>
 
-  <script src="game.js?v=402"></script>
-  <!-- Online multiplayer paused for now: <script src="multiplayer.js?v=306"></script> -->
+  <script src="game.js?v=423"></script>
+  <script src="multiplayer.js?v=423"></script>
 </body>
 
 </html>

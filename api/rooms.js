@@ -165,15 +165,21 @@ module.exports = async function handler(req, res) {
 
       // 1. Create Room
       if (action === 'create') {
+        var reqCash = (typeof body.cash === 'number') ? body.cash : parseInt(body.cash, 10);
+        if (isNaN(reqCash) || reqCash <= 0) {
+          sendJson(res, 400, { error: 'เงินในกระเป๋าหมด (0 ฿) ไม่สามารถสร้างห้องออนไลน์ได้ — ไปเล่นโหมดปกติเก็บเงินก่อนนะ!' });
+          return;
+        }
         var tries;
         var created = null;
         for (tries = 0; tries < 8; tries++) {
           var newCode = engine.genRoomCode();
           var doc = engine.createRoomDoc(newCode, body.name, {
-            startingMoney: parseInt(body.startingMoney, 10) || 100,
+            cash: reqCash,
             bet: body.bet,
             mode: body.mode,
-            maxPlayers: parseInt(body.maxPlayers, 10) || 4
+            maxPlayers: parseInt(body.maxPlayers, 10) || 4,
+            avatar: body.avatar
           });
           try {
             await insertRoom(doc);
@@ -212,7 +218,8 @@ module.exports = async function handler(req, res) {
             return;
           }
           var expectedVer = roomToJoin.version;
-          var joined = engine.joinRoom(roomToJoin, body.name);
+          var joinCash = (typeof body.cash === 'number') ? body.cash : parseInt(body.cash, 10);
+          var joined = engine.joinRoom(roomToJoin, body.name, body.avatar, joinCash);
           if (joined.error) {
             sendJson(res, 400, { error: joined.error });
             return;

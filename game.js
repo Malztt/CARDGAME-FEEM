@@ -758,44 +758,18 @@
     writeProfileStore();
   }
 
-  /* ---------------- AUDIO (Web Audio API + Studio MP3 Voice Player, Unlocked on Gesture) ---------------- */
+  /* ---------------- AUDIO (Web Audio API + Studio MP3 Buffer Voice Engine, Unlocked on Gesture) ---------------- */
   var audioCtx = null;
   var audioUnlocked = false;
+  var voiceBufferCache = {};
+  var voiceCurrentSrc = null;
   var voiceAudioEl = null;
-  var voiceAudioUnlocked = false;
   var voiceQueue = [];
   var voicePlaySeq = 0;
-
-  function unlockVoiceAudio() {
-    if (voiceAudioUnlocked || typeof window.Audio !== 'function') { return; }
-    try {
-      if (!voiceAudioEl) {
-        voiceAudioEl = new window.Audio();
-        voiceAudioEl.preload = 'auto';
-      }
-      // 44-byte silent WAV unlocks HTML5 Audio for delayed callbacks on iOS Safari / iPad Gen 2!
-      voiceAudioEl.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
-      voiceAudioEl.volume = 0.01;
-      var p = voiceAudioEl.play();
-      if (p && p.then) {
-        p.then(function () {
-          voiceAudioEl.pause();
-          voiceAudioEl.volume = 0.96;
-          voiceAudioUnlocked = true;
-        }).catch(function () {
-          voiceAudioEl.volume = 0.96;
-        });
-      } else {
-        voiceAudioEl.volume = 0.96;
-        voiceAudioUnlocked = true;
-      }
-    } catch (e) { /* ignore */ }
-  }
 
   function unlockAudio() {
     audioUnlocked = true;
     ensureAudio();
-    unlockVoiceAudio();
   }
 
   function ensureAudio() {
@@ -948,140 +922,125 @@
     if (isPlayerWin) { sfxWin(); } else { sfxLose(); }
   }
 
-  /* ---------------- THAI VOICE ANNOUNCER (Web Speech API, Safe No-Op on iOS 9) ---------------- */
-  var cachedThaiVoice = null;
-  var speechSupported = (typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function');
-
-  function findThaiVoice() {
-    if (!speechSupported) { return null; }
-    try {
-      var voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-      var thaiList = [];
-      var i;
-      for (i = 0; i < voices.length; i++) {
-        if (voices[i] && voices[i].lang && voices[i].lang.toLowerCase().indexOf('th') === 0) {
-          thaiList.push(voices[i]);
-        }
-      }
-      if (thaiList.length === 0) { return null; }
-      // Prefer bright, warm female Thai voices (Premwadee / Kanya / Google / Achara / Siri) over deeper male voices
-      var preferred = ['premwadee', 'kanya', 'google', 'achara', 'siri', 'female'];
-      var p, vName;
-      for (p = 0; p < preferred.length; p++) {
-        for (i = 0; i < thaiList.length; i++) {
-          vName = (thaiList[i].name || '').toLowerCase();
-          if (vName.indexOf(preferred[p]) !== -1) {
-            cachedThaiVoice = thaiList[i];
-            return cachedThaiVoice;
-          }
-        }
-      }
-      cachedThaiVoice = thaiList[0];
-      return cachedThaiVoice;
-    } catch (e) { /* ignore */ }
-    return null;
-  }
-
+  /* ---------------- BRIGHT THAI STUDIO MP3 VOICE ENGINE (Web Audio API Buffer + HTML5 Fallback, Zero Robotic TTS) ---------------- */
   function stopVoicePlayback() {
     voicePlaySeq += 1;
     voiceQueue = [];
+    if (voiceCurrentSrc) {
+      try {
+        voiceCurrentSrc.onended = null;
+        voiceCurrentSrc.stop(0);
+      } catch (e0) { /* ignore */ }
+      voiceCurrentSrc = null;
+    }
     if (voiceAudioEl) {
       try {
         voiceAudioEl.onended = null;
         voiceAudioEl.onerror = null;
         voiceAudioEl.pause();
-      } catch (e) { /* ignore */ }
+      } catch (e1) { /* ignore */ }
     }
-    if (speechSupported) {
-      try {
-        if (window.speechSynthesis.cancel) { window.speechSynthesis.cancel(); }
-      } catch (e2) { /* ignore */ }
+  }
+
+  function loadVoiceBuffer(ctx, key, cb) {
+    if (voiceBufferCache[key]) {
+      cb(voiceBufferCache[key]);
+      return;
     }
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', 'assets/voice/' + key + '.mp3?v=422', true);
+    xhr.responseType = 'arraybuffer';
+    xhr.onload = function () {
+      if (xhr.status >= 200 && xhr.status < 300 && xhr.response) {
+        try {
+          ctx.decodeAudioData(xhr.response, function (decoded) {
+            voiceBufferCache[key] = decoded;
+            cb(decoded);
+          }, function () {
+            cb(null);
+          });
+        } catch (eDec) {
+          cb(null);
+        }
+      } else {
+        cb(null);
+      }
+    };
+    xhr.onerror = function () { cb(null); };
+    try { xhr.send(null); } catch (eS) { cb(null); }
   }
 
   function playVoiceClips(keys, fallbackText, mood) {
     if (!state.settings.sound || state.settings.voice === false) { return; }
-    if (!keys || keys.length === 0) {
-      if (fallbackText) { speakThai(fallbackText, mood); }
-      return;
-    }
-    if (typeof window.Audio !== 'function') {
-      if (fallbackText) { speakThai(fallbackText, mood); }
-      return;
-    }
+    if (!keys || keys.length === 0) { return; }
 
     stopVoicePlayback();
     var mySeq = voicePlaySeq;
     voiceQueue = keys.slice();
+    var rateVal = (mood === 'excited') ? 1.15 : ((mood === 'oops') ? 1.06 : 1.12);
+
+    function playNextHtml5(key) {
+      if (typeof window.Audio !== 'function') { return; }
+      try {
+        if (!voiceAudioEl) { voiceAudioEl = new window.Audio(); }
+        voiceAudioEl.volume = 0.96;
+        voiceAudioEl.onended = function () {
+          if (mySeq === voicePlaySeq && voiceQueue.length > 0) { playNext(); }
+        };
+        voiceAudioEl.onloadedmetadata = function () {
+          try {
+            if ('preservesPitch' in voiceAudioEl) { voiceAudioEl.preservesPitch = false; }
+            if ('webkitPreservesPitch' in voiceAudioEl) { voiceAudioEl.webkitPreservesPitch = false; }
+            voiceAudioEl.playbackRate = rateVal;
+          } catch (eR) { /* ignore */ }
+        };
+        voiceAudioEl.src = 'assets/voice/' + key + '.mp3?v=422';
+        var pr = voiceAudioEl.play();
+        if (pr && pr.catch) { pr.catch(function () {}); }
+      } catch (eH) { /* ignore */ }
+    }
 
     function playNext() {
       if (mySeq !== voicePlaySeq || voiceQueue.length === 0) { return; }
       var key = voiceQueue.shift();
-      try {
-        if (!voiceAudioEl) {
-          voiceAudioEl = new window.Audio();
-        }
-        voiceAudioEl.volume = 0.96;
-        voiceAudioEl.onended = function () {
-          if (mySeq === voicePlaySeq && voiceQueue.length > 0) {
-            playNext();
+      var ctx = ensureAudio();
+      if (ctx && typeof ctx.decodeAudioData === 'function') {
+        loadVoiceBuffer(ctx, key, function (buf) {
+          if (mySeq !== voicePlaySeq) { return; }
+          if (!buf) {
+            playNextHtml5(key);
+            return;
           }
-        };
-        voiceAudioEl.onerror = function () {
-          if (mySeq === voicePlaySeq && fallbackText) {
-            speakThai(fallbackText, mood);
-            voiceQueue = [];
+          try {
+            var src = ctx.createBufferSource();
+            var gain = ctx.createGain();
+            src.buffer = buf;
+            src.playbackRate.value = rateVal;
+            gain.gain.value = 1.0;
+            src.connect(gain);
+            gain.connect(ctx.destination);
+            voiceCurrentSrc = src;
+            src.onended = function () {
+              if (voiceCurrentSrc === src) { voiceCurrentSrc = null; }
+              if (mySeq === voicePlaySeq && voiceQueue.length > 0) {
+                playNext();
+              }
+            };
+            src.start(0);
+          } catch (ePlay) {
+            playNextHtml5(key);
           }
-        };
-        voiceAudioEl.src = 'assets/voice/' + key + '.mp3?v=402';
-        try {
-          if ('preservesPitch' in voiceAudioEl) { voiceAudioEl.preservesPitch = false; }
-          if ('webkitPreservesPitch' in voiceAudioEl) { voiceAudioEl.webkitPreservesPitch = false; }
-          voiceAudioEl.playbackRate = (mood === 'excited') ? 1.15 : ((mood === 'oops') ? 1.06 : 1.11);
-        } catch (eRate) { /* ignore on older browsers */ }
-        var pr = voiceAudioEl.play();
-        if (pr && pr.catch) {
-          pr.catch(function () {
-            if (mySeq === voicePlaySeq && fallbackText) {
-              speakThai(fallbackText, mood);
-              voiceQueue = [];
-            }
-          });
-        }
-      } catch (e) {
-        if (fallbackText) { speakThai(fallbackText, mood); }
+        });
+      } else {
+        playNextHtml5(key);
       }
     }
 
     playNext();
   }
 
-  function speakThai(text, mood) {
-    if (!speechSupported || !state.settings.sound || !state.settings.voice || !text) { return; }
-    try {
-      if (window.speechSynthesis.cancel) {
-        window.speechSynthesis.cancel();
-      }
-      var utt = new window.SpeechSynthesisUtterance(text);
-      utt.lang = 'th-TH';
-      if (mood === 'excited') {
-        utt.rate = 1.16;
-        utt.pitch = 1.28;
-      } else if (mood === 'oops') {
-        utt.rate = 1.08;
-        utt.pitch = 1.08;
-      } else {
-        // Cheerful, lively default tone!
-        utt.rate = 1.14;
-        utt.pitch = 1.22;
-      }
-      utt.volume = 0.92;
-      var v = cachedThaiVoice || findThaiVoice();
-      if (v) { utt.voice = v; }
-      window.speechSynthesis.speak(utt);
-    } catch (e) {
-      // Gracefully ignore on devices without speech synthesis
-    }
+  function speakThai() {
+    // Deprecated: All voices now play bright studio MP3 clips via playVoiceClips (never robotic device TTS!)
   }
 
   /* ---------------- TIMERS & FX CLEANUP ---------------- */
@@ -7438,17 +7397,48 @@
   function init() {
     cacheDom();
     loadSavedData();
-    if (speechSupported) {
-      findThaiVoice();
-      if (window.speechSynthesis && typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
-        window.speechSynthesis.onvoiceschanged = findThaiVoice;
-      }
-    }
     syncLobbyUI();
     bindEvents();
     fitStage();
     showTitleScreen();
     registerServiceWorker();
+    window.showGrandCelebration = showTongCelebration;
+    window.playStudioVoice = playVoiceClips;
+    window.stopStudioVoice = stopVoicePlayback;
+    window.getActiveProfileWallet = function () {
+      var act = getActiveProfile();
+      var sw = (state.ko && state.ko.active && state.ko.savedWallet) ? state.ko.savedWallet : null;
+      return {
+        name: act ? act.name : 'ผู้เล่น 1',
+        avatar: normalizeAvatarKey(act ? act.avatar : PROFILE_AVATARS[0]),
+        cash: sw ? sw.playerScore : state.playerScore,
+        debt: sw ? sw.playerDebt : state.playerDebt,
+        wins: state.totalWins || 0,
+        deck: state.settings.deck || 'deck1',
+        back: state.settings.back || 'red',
+        sound: state.settings.sound !== false,
+        voice: state.settings.voice !== false
+      };
+    };
+    window.syncOnlineWalletToProfile = function (newCash, newDebt, addedWins) {
+      if (typeof newCash !== 'number' || isNaN(newCash)) { return; }
+      state.hasSave = true;
+      state.playerScore = Math.max(0, Math.floor(newCash));
+      if (typeof newDebt === 'number' && !isNaN(newDebt)) {
+        state.playerDebt = Math.max(0, Math.floor(newDebt));
+      }
+      if (typeof addedWins === 'number' && addedWins > 0) {
+        state.totalWins = (state.totalWins || 0) + addedWins;
+      }
+      var curNet = getNetWorth();
+      if (curNet > state.bestNetWorth) {
+        state.bestNetWorth = curNet;
+      }
+      lastDisplayedPlayerCash = state.playerScore;
+      saveData();
+      syncTitleUI();
+      syncLobbyUI();
+    };
 
     window.previewGrandWin = function (kind) {
       unlockAudio();
