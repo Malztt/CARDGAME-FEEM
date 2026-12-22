@@ -5,9 +5,6 @@ Gemini_Generated_Image*.png
 Pasted text.txt
 start-ipad-server.py
 dev-server.js
-# Online multiplayer paused for now (remove these 2 lines when re-enabling online mode)
-api/
-multiplayer.js
 __pycache__/
 *.pyc
 .DS_Store
