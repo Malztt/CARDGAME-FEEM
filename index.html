@@ -20,7 +20,7 @@
   <link rel="icon"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23124a32'/%3E%3Crect x='14' y='8' width='36' height='48' rx='6' fill='%23ffffff' stroke='%23d4af37' stroke-width='3'/%3E%3Ctext x='32' y='40' font-size='26' text-anchor='middle' fill='%23d62828'%3E%E2%99%A5%3C/text%3E%3C/svg%3E">
   <title>ไพ่ผสมสิบ (ฉบับคุณยาย)</title>
-  <link rel="stylesheet" href="style.css?v=442">
+  <link rel="stylesheet" href="style.css?v=459">
 </head>
 
 <body class="deck-1 back-red">
@@ -72,7 +72,7 @@
           </div>
 
           <h1 class="title-main-heading">ไพ่ผสมสิบ</h1>
-          <div class="title-edition-pill">ฉบับคุณยาย &bull; v4.4.2</div>
+          <div class="title-edition-pill">ฉบับคุณยาย &bull; v4.5.9</div>
           <div id="title-rank-row" class="title-rank-row">
             <span id="title-rank-badge" class="rank-badge-pill">&#127793; มือใหม่หัดจั่ว</span>
             <span id="title-streak-badge" class="streak-badge-pill hidden">&#128293; ชนะรวด 2 ตา</span>
@@ -188,6 +188,8 @@
             <button type="button" id="btn-lobby-shop" class="hud-btn lobby-shop-btn"
               title="ร้านค้าหน้าไพ่ หลังไพ่ และพื้นโต๊ะใหม่ๆ">&#127978; ร้านค้า <span id="lobby-shop-badge"
                 class="shop-count-badge">29</span></button>
+            <button type="button" id="btn-lobby-stats" class="hud-btn lobby-back-btn"
+              title="สถิติส่วนตัวและรหัสย้ายเซฟข้ามเครื่อง">&#128202; สถิติ</button>
             <button type="button" id="btn-lobby-senior" class="hud-btn lobby-back-btn senior-toggle-btn"
               title="โหมดผู้สูงวัย (ตัวหนังสือและไพ่ใหญ่พิเศษ)">&#128083; ผู้สูงวัย</button>
             <button type="button" id="btn-lobby-rules" class="hud-btn lobby-back-btn"
@@ -302,8 +304,10 @@
                   <span class="ko-mode-title">&#128293; โหมดโต๊ะเดือดคัดออก</span>
                   <span id="lobby-ko-trophy-pill" class="ko-trophy-pill">&#127942; 0</span>
                 </div>
-                <div class="ko-mode-sub">เดิมพันเอง &bull; ที่ 1 รับ <strong>5×</strong> &#127942; &bull; ที่ 2 รับ <strong>2×</strong>
-                  &#129352;</div>
+                <div class="ko-mode-sub">เดิมพันเอง &bull; ที่ 1 รับ <strong>5×</strong> &#127942; &bull; ที่ 2 รับ
+                  <strong>2×</strong>
+                  &#129352;
+                </div>
               </div>
             </div>
 
@@ -365,6 +369,15 @@
                 <span class="ko-info-v ko-fire">10/20 &rarr; 20/40 &rarr; 30/60 &rarr; 50/100 ฿</span>
               </div>
               <div id="ko-lobby-note" class="ko-info-note">ทุนโต๊ะคนละ 500 ฿ &bull; ที่ 1 รับ 5× &bull; ที่ 2 รับ 2×
+              </div>
+            </div>
+
+            <div class="studio-setting-block" id="lobby-speed-block">
+              <div class="lobby-section-label">ความเร็วเกม</div>
+              <div class="mp-pill-group studio-speed-pills" id="lobby-speed-choices">
+                <button type="button" class="mp-pill" data-speed="slow">&#128034; ช้า-สบายตา</button>
+                <button type="button" class="mp-pill active" data-speed="normal">&#9889; ปกติ</button>
+                <button type="button" class="mp-pill" data-speed="fast">&#128640; ไวทันใจ</button>
               </div>
             </div>
 
@@ -688,13 +701,20 @@
           </div>
 
           <div class="hud-right">
+            <button type="button" id="btn-speed" class="hud-btn" title="ปรับความเร็วเกม (ช้า / ปกติ / ไว)">&#9889;
+              ปกติ</button>
             <button type="button" id="btn-fullscreen" class="hud-btn" title="โหมดเต็มจอ">เต็มจอ</button>
-            <button type="button" id="btn-sound" class="hud-btn" title="เปิด/ปิดเสียงเอฟเฟกต์">เสียง: เปิด</button>
-            <button type="button" id="btn-voice" class="hud-btn" title="เปิด/ปิดเสียงพากย์ไทย">พากย์: เปิด</button>
+            <button type="button" id="btn-sound" class="hud-btn is-audio-on" title="เปิด/ปิดเสียงเอฟเฟกต์">&#128266;
+              เสียง: เปิด</button>
+            <button type="button" id="btn-voice" class="hud-btn is-audio-on"
+              title="เปิด/ปิดเสียงพากย์ไทย">&#127897;&#65039; พากย์: เปิด</button>
             <button type="button" id="btn-rules" class="hud-btn" title="กติกา">กติกา</button>
             <button type="button" id="btn-home" class="hud-btn" title="กลับหน้าแรก">หน้าแรก</button>
           </div>
         </div>
+
+        <!-- Floating Solo Your Turn Banner -->
+        <div id="solo-turn-banner" class="mp-turn-banner hidden">&#11088; ตาคุณแล้ว!</div>
 
         <!-- Bot Area: Top-Left Bot Cash Pile + Bot 5 Cards + Speech -->
         <div id="bot-area">
@@ -745,11 +765,13 @@
                 <div id="dead-card-note" class="dead-note">ไม่มีไพ่ขี้</div>
               </div>
 
-              <!-- Drawn Card Face-Up Spotlight (pops up big when opened!) -->
-              <div id="drawn-spotlight" class="center-pile-col hidden">
-                <div id="drawn-spotlight-title" class="zone-title spotlight-title">เปิดจั่ว</div>
-                <div id="drawn-card-slot" class="pile-slot spotlight-slot"></div>
-                <div id="drawn-spotlight-sub" class="spotlight-sub">เปิดทุกคนเห็น</div>
+              <!-- Drawn Card Face-Up Spotlight (always visible as empty frame when idle!) -->
+              <div id="drawn-spotlight" class="center-pile-col">
+                <div id="drawn-spotlight-title" class="zone-title spotlight-title">ช่องเปิดจั่ว</div>
+                <div id="drawn-card-slot" class="pile-slot spotlight-slot is-empty">
+                  <div class="empty-slot-label">รอเปิดจั่ว</div>
+                </div>
+                <div id="drawn-spotlight-sub" class="spotlight-sub">&nbsp;</div>
               </div>
             </div>
           </div>
@@ -1030,6 +1052,10 @@
             <p class="profile-modal-sub">แยกเงิน สถิติ ยศเซียน ถ้วยแชมป์ สำรับไพ่ พื้นโต๊ะ และโหมดผู้สูงวัย (สูงสุด 6
               คน)</p>
             <div id="profile-stats-strip" class="profile-stats-strip"></div>
+            <div class="profile-analytics-bar">
+              <button type="button" id="btn-profile-open-analytics" class="btn btn-emerald">&#128202; สถิติละเอียด &amp;
+                &#128190; ย้ายเซฟข้ามเครื่อง</button>
+            </div>
             <div id="profile-cards-grid" class="profile-cards-grid"></div>
           </div>
 
@@ -1078,6 +1104,98 @@
         </div>
       </div>
 
+      <!-- Profile Analytics & Cross-Device Save Transfer Modal -->
+      <div id="analytics-overlay" class="overlay hidden">
+        <div class="modal-card analytics-modal">
+          <div class="modal-header">
+            <h2 id="analytics-modal-title">&#128202; สถิติส่วนตัว &amp; ย้ายเซฟ</h2>
+            <button type="button" id="btn-close-analytics" class="btn-close">&times;</button>
+          </div>
+          <div id="analytics-tabs" class="shop-tabs">
+            <button type="button" class="shop-tab-btn active" data-atab="stats">&#128202; สถิติส่วนตัว</button>
+            <button type="button" class="shop-tab-btn" data-atab="transfer">&#128190; ย้ายเซฟข้ามเครื่อง</button>
+          </div>
+
+          <!-- Tab 1: Personal Analytics Dashboard -->
+          <div id="analytics-panel-stats" class="analytics-panel">
+            <div class="analytics-hero">
+              <span id="an-avatar" class="avatar-medallion av-lg av-spade">&#9824;</span>
+              <div class="analytics-hero-info">
+                <div class="analytics-hero-top">
+                  <strong id="an-name" class="analytics-hero-name">ผู้เล่น 1</strong>
+                  <span id="an-rank" class="rank-badge-pill">&#127793; มือใหม่หัดจั่ว</span>
+                </div>
+                <div id="an-streak-line" class="analytics-streak-line">ชนะรวดตอนนี้: 0 ตา &bull; สถิติชนะรวดสูงสุด: 0 ตา
+                </div>
+              </div>
+            </div>
+
+            <div class="analytics-kpi-row">
+              <div class="analytics-kpi-card">
+                <div class="analytics-kpi-label">อัตราชนะ (Win Rate)</div>
+                <div id="an-winrate" class="analytics-kpi-val is-gold">0%</div>
+                <div id="an-games-sub" class="analytics-kpi-sub">ชนะ 0 / 0 ตา</div>
+              </div>
+              <div class="analytics-kpi-card">
+                <div class="analytics-kpi-label">เงินที่มีตอนนี้</div>
+                <div id="an-cash" class="analytics-kpi-val is-mint">100 ฿</div>
+                <div id="an-best-sub" class="analytics-kpi-sub">สูงสุด 100 ฿</div>
+              </div>
+              <div class="analytics-kpi-card">
+                <div class="analytics-kpi-label">แชมป์โต๊ะเดือด</div>
+                <div id="an-trophies" class="analytics-kpi-val is-gold">&#127942; 0</div>
+                <div id="an-items-sub" class="analytics-kpi-sub">ของสะสม 7 ชิ้น</div>
+              </div>
+            </div>
+
+            <div class="analytics-section-title">สถิติการชนะแยกตามท่า</div>
+            <div id="an-hand-grid" class="analytics-hand-grid"></div>
+          </div>
+
+          <!-- Tab 2: One-Time 6-Digit Cross-Device Transfer (Anti-Duplication via MongoDB!) -->
+          <div id="analytics-panel-transfer" class="analytics-panel hidden">
+            <div class="transfer-box">
+              <div class="transfer-box-head">
+                <strong>1. &#128228; ย้ายโปรไฟล์นี้ออกไปเครื่องใหม่ (ใช้ได้ครั้งเดียว)</strong>
+                <span class="transfer-hint">สร้างรหัส 6 หลักแล้วย้ายออก <strong>(เครื่องเดิมจะถูกล้างโปรไฟล์นี้ทันที
+                    เพื่อป้องกันไอดีซ้ำ!)</strong></span>
+              </div>
+              <div id="transfer-idle-box">
+                <button type="button" id="btn-create-transfer"
+                  class="btn btn-gold btn-large transfer-full-btn">&#128228; สร้างรหัสย้าย 6 หลัก
+                  (ล้างเครื่องนี้ทันที)</button>
+              </div>
+              <div id="transfer-active-box" class="transfer-active-box hidden">
+                <div class="transfer-code-label">รหัสย้ายเครื่อง 6 หลัก (กรอกในเครื่องใหม่ภายใน 15 นาที)</div>
+                <div id="transfer-code-display" class="transfer-code-display">000 000</div>
+                <div id="transfer-active-meta" class="transfer-active-meta">ล้างออกจากเครื่องนี้แล้ว • รับได้ 1
+                  เครื่องเท่านั้น</div>
+                <div class="transfer-btn-row">
+                  <button type="button" id="btn-copy-save-code" class="btn btn-gold">&#128203; คัดลอกรหัส</button>
+                  <button type="button" id="btn-cancel-transfer" class="btn btn-secondary">&#8617;&#65039; ยกเลิกการย้าย
+                    (ดึงกลับ)</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="transfer-box">
+              <div class="transfer-box-head">
+                <strong>2. &#128229; รับเซฟจากเครื่องเก่า (กรอกรหัส 6 หลัก)</strong>
+                <span class="transfer-hint">กรอกรหัส 6 หลักที่ได้จากเครื่องเก่า เงิน + ของในร้าน + ถ้วยแชมป์ +
+                  สถิติจะย้ายมาครบทันที</span>
+              </div>
+              <div class="transfer-claim-row">
+                <input type="tel" id="transfer-claim-input" class="transfer-claim-input" maxlength="6"
+                  placeholder="000000" autocomplete="off" inputmode="numeric">
+                <button type="button" id="btn-claim-transfer" class="btn btn-emerald btn-large">&#128229;
+                  รับเซฟเลย!</button>
+              </div>
+              <div id="save-import-status" class="transfer-status hidden"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- iPhone Fullscreen Guide Modal (shown on iOS Safari which restricts JS requestFullscreen) -->
       <div id="fullscreen-overlay" class="overlay hidden">
         <div class="modal-card confirm-modal">
@@ -1106,6 +1224,8 @@
           </div>
           <div class="mp-lobby-header-right">
             <span id="mp-net-pill" class="mp-net-pill is-online"><span class="mp-net-dot"></span> พร้อมออนไลน์</span>
+            <button type="button" id="mp-btn-senior" class="hud-btn lobby-back-btn senior-toggle-btn"
+              title="โหมดผู้สูงวัย (ตัวหนังสือและไพ่ใหญ่พิเศษ)">&#128083; ผู้สูงวัย</button>
             <button type="button" id="mp-btn-back-title" class="hud-btn lobby-back-btn">&larr; กลับหน้าหลัก</button>
           </div>
         </div>
@@ -1275,8 +1395,8 @@
 
           <div class="hud-center">
             <div class="round-pill">
-              <span class="round-item">ตาที่ <strong id="mp-hud-round">1</strong></span>
-              <span class="round-sep">|</span>
+              <span class="round-item round-item-num">ตาที่ <strong id="mp-hud-round">1</strong></span>
+              <span class="round-sep round-sep-num">|</span>
               <span class="round-item joker-tag">โจ๊ก: <strong id="mp-hud-joker">-</strong></span>
               <span class="round-sep">|</span>
               <span class="round-item dead-tag">ไพ่ขี้: <strong id="mp-hud-dead">-</strong></span>
@@ -1288,7 +1408,8 @@
           <div class="hud-right">
             <button type="button" id="mp-btn-emote" class="hud-btn" title="ส่งสติ๊กเกอร์แซวเพื่อน">&#128516;
               แซว</button>
-            <button type="button" id="mp-btn-voice" class="hud-btn" title="เปิด/ปิดเสียงพากย์ไทย">พากย์: เปิด</button>
+            <button type="button" id="mp-btn-voice" class="hud-btn is-audio-on"
+              title="เปิด/ปิดเสียงพากย์ไทย">&#127897;&#65039; พากย์: เปิด</button>
             <button type="button" id="mp-btn-rules" class="hud-btn">กติกา</button>
             <button type="button" id="mp-btn-exit" class="hud-btn hud-btn-warn">ออกห้อง</button>
           </div>
@@ -1338,10 +1459,12 @@
                 <div id="mp-dead-note" class="dead-note">ไม่มีไพ่ขี้</div>
               </div>
 
-              <div id="mp-drawn-spotlight" class="center-pile-col hidden">
-                <div id="mp-drawn-title" class="zone-title spotlight-title">ไพ่เปิดจั่ว</div>
-                <div id="mp-drawn-slot" class="pile-slot spotlight-slot"></div>
-                <div id="mp-drawn-sub" class="spotlight-sub">เปิดให้เห็นทุกคน</div>
+              <div id="mp-drawn-spotlight" class="center-pile-col">
+                <div id="mp-drawn-title" class="zone-title spotlight-title">ช่องเปิดจั่ว</div>
+                <div id="mp-drawn-slot" class="pile-slot spotlight-slot is-empty">
+                  <div class="empty-slot-label">รอเปิดจั่ว</div>
+                </div>
+                <div id="mp-drawn-sub" class="spotlight-sub">&nbsp;</div>
               </div>
             </div>
           </div>
@@ -1404,8 +1527,8 @@
     </div>
   </div>
 
-  <script src="game.js?v=442"></script>
-  <script src="multiplayer.js?v=442"></script>
+  <script src="game.js?v=459"></script>
+  <script src="multiplayer.js?v=459"></script>
 </body>
 
 </html>

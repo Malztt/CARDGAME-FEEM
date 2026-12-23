@@ -194,6 +194,7 @@
     dom.btnOpenMp = $('btn-open-mp');
     dom.mpLobbyScreen = $('mp-lobby-screen');
     dom.mpGameScreen = $('mp-game-screen');
+    dom.mpBtnSenior = $('mp-btn-senior');
     dom.mpBtnBackTitle = $('mp-btn-back-title');
     dom.mpErrorBanner = $('mp-error-banner');
 
@@ -672,14 +673,20 @@
       return;
     }
     var options = opts || {};
-    var duration = options.duration || 380;
+    var spdMult = (typeof window.getGameSpeedMult === 'function') ? window.getGameSpeedMult() : 1;
+    var dramaticPeek = !!options.dramaticPeek;
+    var duration = Math.round((options.duration || 380) * spdMult);
+    if (dramaticPeek) {
+      duration = Math.max(820, Math.round(duration * 1.65));
+      if (typeof window.sfxDramaticPeekGlobal === 'function') { window.sfxDramaticPeekGlobal(); }
+    }
     var flipToFace = !!options.flipToFace;
     var faceDown = !!options.faceDown;
     var startTilt = options.startTilt || 0;
     var endTilt = options.endTilt || 0;
 
     var mover = document.createElement('div');
-    mover.className = 'fx-card-mover';
+    mover.className = 'fx-card-mover' + (dramaticPeek ? ' is-dramatic-peek' : '');
     mover.style.width = (toRect.width || 100) + 'px';
     mover.style.height = (toRect.height || 140) + 'px';
 
@@ -970,15 +977,16 @@
     // Never play card-flight transitions while already sitting at ROUND_END (e.g. players clicking Ready or leaving)
     if (prevRoom.phase === 'ROUND_END' && room.phase === 'ROUND_END') { return; }
 
-    // 1. Center Deck -> Spotlight 3D Flip!
+    // 1. Center Deck -> Spotlight 3D Flip (with Dramatic Slow-Mo Peek when YOU draw a Win or Joker!)
     if (!prevRoom.drawnCard && room.drawnCard) {
       var spotWrap = dom.mpDrawnSlot ? dom.mpDrawnSlot.querySelector('.card-wrap') : null;
       if (spotWrap && spotWrap.className.indexOf('hidden-slot') === -1) {
         spotWrap.className += ' hidden-slot';
       }
-      mpSfxCard();
+      var isMpDramatic = (room.drawnOwnerSeat === room.mySeat && (room.phase === 'CAN_THOK' || isJoker(room.drawnCard)));
+      if (!isMpDramatic) { mpSfxCard(); }
       mpFlyCard(room.drawnCard, getStageRect(dom.mpDrawSlot), getStageRect(dom.mpDrawnSlot), {
-        duration: 420, flipToFace: true, startTilt: -5, endTilt: 0
+        duration: 420, flipToFace: true, dramaticPeek: isMpDramatic, startTilt: -5, endTilt: 0
       }, function () {
         if (spotWrap) { spotWrap.className = spotWrap.className.replace(' hidden-slot', ''); }
       });
@@ -1247,6 +1255,7 @@
     stopPolling();
     clearMpFxTimers();
     cancelMpDrag();
+    if (typeof window.clearPlayerTurnTitle === 'function') { window.clearPlayerTurnTitle(); }
     dom.mpLobbyScreen.className = 'hidden';
     dom.mpGameScreen.className = 'hidden';
     dom.mpResultOverlay.className = 'overlay hidden';
@@ -1575,12 +1584,14 @@
 
     renderMpTable();
 
-    // Flash crisp "⭐ ตาคุณแล้ว!" banner + gentle chime whenever turn transitions to YOU!
-    var isNowMyTurn = (room.status === 'PLAYING' && room.phase === 'CHOOSE' && room.turnSeat === room.mySeat);
+    // Flash crisp "⭐ ตาคุณแล้ว!" banner + gentle chime + tab title flash whenever turn transitions to YOU!
+    var isNowMyTurn = (room.status === 'PLAYING' && (room.phase === 'CHOOSE' && room.turnSeat === room.mySeat || (room.phase === 'STEAL_KIN' && room.kinPromptSeat === room.mySeat)));
     if (isNowMyTurn && !mp.wasMyTurn) {
       showMpTurnBanner();
+    } else if (!isNowMyTurn && typeof window.clearPlayerTurnTitle === 'function') {
+      window.clearPlayerTurnTitle();
     }
-    mp.wasMyTurn = (room.status === 'PLAYING' && room.phase !== 'ROUND_END' && room.turnSeat === room.mySeat);
+    mp.wasMyTurn = (room.status === 'PLAYING' && room.phase !== 'ROUND_END' && (room.turnSeat === room.mySeat || (room.phase === 'STEAL_KIN' && room.kinPromptSeat === room.mySeat)));
 
     // Smooth GPU Animations: Deal sequence on New Round, or Card Flight on every action!
     if (isNewRound) {
@@ -1709,9 +1720,13 @@
   }
 
   function showMpTurnBanner() {
+    if (typeof window.notifyPlayerTurn === 'function') {
+      window.notifyPlayerTurn('online');
+    } else {
+      mpPlayTone(587.33, 0.08, 'sine', 0.1, 0);
+      mpPlayTone(880, 0.12, 'triangle', 0.11, 0.07);
+    }
     if (!dom.mpTurnBanner) { return; }
-    mpPlayTone(587.33, 0.08, 'sine', 0.1, 0);
-    mpPlayTone(880, 0.12, 'triangle', 0.11, 0.07);
     dom.mpTurnBanner.className = 'mp-turn-banner hidden';
     var _f = dom.mpTurnBanner.offsetWidth;
     void _f;
@@ -1895,7 +1910,8 @@
     dom.mpHudDeck.textContent = String(r.deckCount);
 
     if (dom.mpBtnVoice) {
-      dom.mpBtnVoice.textContent = mp.prefs.voice ? 'พากย์: เปิด' : 'พากย์: ปิด';
+      dom.mpBtnVoice.className = 'hud-btn ' + (mp.prefs.voice ? 'is-audio-on' : 'is-audio-off');
+      dom.mpBtnVoice.textContent = mp.prefs.voice ? '\uD83C\uDF99\uFE0F พากย์: เปิด' : '\uD83D\uDD15 พากย์: ปิด';
     }
     // Rule #1: Lock Exit button visually until round finishes!
     if (dom.mpBtnExit) {
@@ -2128,9 +2144,14 @@
         dom.mpDrawnSub.textContent = 'เปิดให้เห็นทุกคน';
       }
     } else {
-      mp.rc.drawn = 'none';
-      dom.mpDrawnSpotlight.className = 'center-pile-col hidden';
-      dom.mpDrawnSlot.innerHTML = '';
+      dom.mpDrawnSpotlight.className = 'center-pile-col';
+      dom.mpDrawnSlot.className = 'pile-slot spotlight-slot is-empty';
+      if (mp.rc.drawn !== 'none') {
+        mp.rc.drawn = 'none';
+        dom.mpDrawnSlot.innerHTML = '<div class="empty-slot-label">รอเปิดจั่ว</div>';
+      }
+      dom.mpDrawnTitle.textContent = 'ช่องเปิดจั่ว';
+      dom.mpDrawnSub.textContent = '\u00A0';
     }
 
     // Right Discard Pile (Own — Smart Diff)
@@ -3023,6 +3044,14 @@
     dom.mpBtnBackTitle.onclick = function () {
       closeMpToTitle();
     };
+    if (dom.mpBtnSenior) {
+      dom.mpBtnSenior.onclick = function () {
+        if (typeof window.toggleSeniorModeGlobal === 'function') {
+          var isOn = window.toggleSeniorModeGlobal();
+          showToast(isOn ? 'เปิดโหมดผู้สูงวัยแล้ว (ตัวหนังสือและไพ่ใหญ่ขึ้น!)' : 'ปิดโหมดผู้สูงวัยแล้ว', 'ok');
+        }
+      };
+    }
 
     function bindPillGroup(selector, attr, onPick) {
       var nodes = document.querySelectorAll(selector);
@@ -3189,7 +3218,8 @@
     if (dom.mpBtnVoice) {
       dom.mpBtnVoice.onclick = function () {
         mp.prefs.voice = !mp.prefs.voice;
-        dom.mpBtnVoice.textContent = mp.prefs.voice ? 'พากย์: เปิด' : 'พากย์: ปิด';
+        dom.mpBtnVoice.className = 'hud-btn ' + (mp.prefs.voice ? 'is-audio-on' : 'is-audio-off');
+        dom.mpBtnVoice.textContent = mp.prefs.voice ? '\uD83C\uDF99\uFE0F พากย์: เปิด' : '\uD83D\uDD15 พากย์: ปิด';
         if (mp.prefs.voice) { playMpVoice(['voice_on'], 'cheerful'); }
       };
     }

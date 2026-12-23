@@ -4,6 +4,7 @@ var http = require('http');
 var fs = require('fs');
 var path = require('path');
 var roomsHandler = require('./api/rooms');
+var transferHandler = require('./api/transfer');
 
 var PORT = parseInt(process.env.PORT, 10) || 8080;
 var ROOT = __dirname;
@@ -30,6 +31,10 @@ var server = http.createServer(function (req, res) {
 
   if (pathname === '/api/rooms' || pathname === '/api/rooms/') {
     roomsHandler(req, res);
+    return;
+  }
+  if (pathname === '/api/transfer' || pathname === '/api/transfer/') {
+    transferHandler(req, res);
     return;
   }
 

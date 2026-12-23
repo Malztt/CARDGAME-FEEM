@@ -2628,6 +2628,13 @@ button,
   transition: transform 0.35s cubic-bezier(0.22, 1.32, 0.36, 1), box-shadow 0.3s ease;
 }
 
+.pile-slot.spotlight-slot.is-empty {
+  border: 2px dashed rgba(255, 255, 255, 0.26);
+  background-color: rgba(0, 0, 0, 0.20);
+  -webkit-box-shadow: none;
+  box-shadow: none;
+}
+
 .pile-slot.glow-action {
   border: 3px solid #ffd54f;
   -webkit-animation: slotBreath 1.8s ease-in-out infinite;
@@ -2943,7 +2950,7 @@ button,
   -webkit-align-items: flex-end;
   align-items: flex-end;
   padding: 6px 14px 4px 14px;
-  margin: 0 10px 0 10px;
+  margin: 0 10px 14px 10px;
   border-radius: 16px;
   -webkit-border-radius: 16px;
   background-color: transparent;
@@ -5243,23 +5250,33 @@ body.senior-mode .card.card-rule {
   height: 85px;
 }
 
-/* --- Senior Mode: Game Table (Giant Cards & Buttons, Keep Cash Mats with Big Numbers!) --- */
+/* --- Senior Mode: Game Table (Giant Cards & Buttons, Hide Under-Card Labels for Max Card Size!) --- */
 body.senior-mode .round-item-num,
 body.senior-mode .round-sep-num,
 body.senior-mode #btn-fullscreen,
 body.senior-mode .pile-count,
 body.senior-mode .zone-hint,
-body.senior-mode .spotlight-sub {
+body.senior-mode .spotlight-sub,
+body.senior-mode .dead-note {
   display: none !important;
 }
 
 body.senior-mode .bot-cash-mat {
   top: 4px;
-  height: 104px;
+  left: 12px;
+  height: 100px;
 }
 
 body.senior-mode .player-cash-mat {
-  width: 212px;
+  left: 12px;
+  bottom: 22px;
+  width: 202px;
+  height: 196px;
+}
+
+body.senior-mode #stage.widescreen-stage .bot-cash-mat,
+body.senior-mode #stage.widescreen-stage .player-cash-mat {
+  left: 18px;
 }
 
 body.senior-mode .cash-mat-header {
@@ -5273,14 +5290,14 @@ body.senior-mode .cash-owner {
 }
 
 body.senior-mode .cash-amount {
-  font-size: 30px;
+  font-size: 26px;
   line-height: 1.05;
   color: #ffe57f;
   white-space: nowrap;
 }
 
 body.senior-mode #top-bar {
-  height: 58px;
+  height: 56px;
   padding: 0 14px;
 }
 
@@ -5318,7 +5335,7 @@ body.senior-mode #top-bar .hud-btn {
 }
 
 body.senior-mode #bot-area {
-  height: 112px;
+  height: 110px;
 }
 
 body.senior-mode #bot-hand .card.card-sm {
@@ -5348,39 +5365,60 @@ body.senior-mode .solo-bot-speech.is-idle {
   visibility: hidden;
 }
 
-body.senior-mode #table-center {
-  height: 270px;
+body.senior-mode #table-center,
+body.senior-mode #mp-table-center {
+  height: 268px;
+  padding: 2px 16px;
+}
+
+body.senior-mode #center-zone,
+body.senior-mode #mp-center-zone {
+  height: 256px;
+  padding: 6px 12px;
+}
+
+body.senior-mode .center-pile-col {
+  margin: 0 8px;
 }
 
 body.senior-mode .zone-title {
   font-size: 18px;
-  margin-bottom: 5px;
+  margin-bottom: 4px;
 }
 
 body.senior-mode .pile-slot {
-  width: 126px;
-  height: 178px;
+  width: 140px;
+  height: 198px;
+}
+
+body.senior-mode .pile-slot.spotlight-slot.spotlight-pop {
+  -webkit-transform: translate3d(0, -4px, 0) scale(1.05);
+  transform: translate3d(0, -4px, 0) scale(1.05);
 }
 
 body.senior-mode .card.card-md {
-  width: 122px;
-  height: 172px;
-  border-radius: 11px;
-  -webkit-border-radius: 11px;
+  width: 136px;
+  height: 192px;
+  border-radius: 12px;
+  -webkit-border-radius: 12px;
+}
+
+body.senior-mode #stage.widescreen-stage .pile-slot {
+  width: 148px;
+  height: 210px;
+}
+
+body.senior-mode #stage.widescreen-stage .card.card-md {
+  width: 144px;
+  height: 204px;
 }
 
 body.senior-mode .empty-slot-label {
-  font-size: 17px;
-}
-
-body.senior-mode .dead-note {
-  font-size: 16px;
-  padding: 3px 12px;
-  margin-top: 6px;
+  font-size: 18px;
 }
 
 body.senior-mode #action-bar {
-  height: 68px;
+  height: 66px;
   padding: 0 18px;
 }
 
@@ -5396,19 +5434,42 @@ body.senior-mode #action-buttons .btn {
 }
 
 body.senior-mode #player-area {
-  height: 262px;
-  padding: 20px 14px 8px 232px;
+  height: 264px;
+  padding: 8px 12px 18px 218px;
+  -webkit-align-items: flex-end;
+  align-items: flex-end;
 }
 
 body.senior-mode #player-hand .card {
-  width: 120px;
-  height: 170px;
+  width: 122px;
+  height: 172px;
   border-radius: 11px;
   -webkit-border-radius: 11px;
 }
 
 body.senior-mode #player-hand>.card-wrap {
-  margin: 0 5px;
+  margin: 0 3px;
+}
+
+body.senior-mode .hand-pair-group {
+  padding: 2px 6px 4px 6px;
+  margin: 0 4px 16px 4px;
+}
+
+body.senior-mode .hand-pair-group .card-wrap.v-left {
+  -webkit-transform: rotate(-6deg) translate3d(3px, -2px, 0);
+  transform: rotate(-6deg) translate3d(3px, -2px, 0);
+}
+
+body.senior-mode .hand-pair-group .card-wrap.v-right {
+  -webkit-transform: rotate(6deg) translate3d(-3px, -2px, 0);
+  transform: rotate(6deg) translate3d(-3px, -2px, 0);
+}
+
+body.senior-mode .hand-pair-group .card-wrap.selected,
+body.senior-mode .hand-pair-group .card-wrap.selected:hover {
+  -webkit-transform: translate3d(0, -22px, 0) scale(1.03) rotate(0deg);
+  transform: translate3d(0, -22px, 0) scale(1.03) rotate(0deg);
 }
 
 body.senior-mode #player-hand .hand-pair-group .card-wrap {
@@ -5416,20 +5477,20 @@ body.senior-mode #player-hand .hand-pair-group .card-wrap {
 }
 
 body.senior-mode #player-hand .hand-pair-group .card-wrap.v-right {
-  margin-left: -60px;
+  margin-left: -61px;
 }
 
 body.senior-mode #stage.widescreen-stage #player-area {
-  padding: 20px 224px 8px 224px;
+  padding: 8px 18px 18px 228px;
 }
 
 body.senior-mode #stage.widescreen-stage #player-hand .card {
-  width: 132px;
-  height: 186px;
+  width: 134px;
+  height: 188px;
 }
 
 body.senior-mode #stage.widescreen-stage #player-hand>.card-wrap {
-  margin: 0 7px;
+  margin: 0 5px;
 }
 
 body.senior-mode #stage.widescreen-stage #player-hand .hand-pair-group .card-wrap {
@@ -5437,7 +5498,7 @@ body.senior-mode #stage.widescreen-stage #player-hand .hand-pair-group .card-wra
 }
 
 body.senior-mode #stage.widescreen-stage #player-hand .hand-pair-group .card-wrap.v-right {
-  margin-left: -66px;
+  margin-left: -67px;
 }
 
 body.senior-mode .card-badge {
@@ -8826,4 +8887,743 @@ body.senior-mode .theme-buy-modal .btn {
   font-size: 20px;
   padding: 12px 22px;
   min-height: 52px;
+}
+
+/* =========================================================
+   v4.4.2 SENIOR MODE: FULL ONLINE MULTIPLAYER SUPPORT
+   (Lobby, Waiting Room, Game Table, Big Hand, Result Modal — 100% iOS 9 Safe)
+   ========================================================= */
+
+/* --- Senior Mode: Online Lobby & Waiting Room --- */
+body.senior-mode #mp-lobby-screen .lobby-subtitle,
+body.senior-mode #mp-lobby-screen .mp-join-desc,
+body.senior-mode #mp-lobby-screen .mp-opt-row-last,
+body.senior-mode #mp-lobby-screen .mp-avatar-hint,
+body.senior-mode #mp-lobby-screen .mp-wait-ring-label {
+  display: none !important;
+}
+
+body.senior-mode .mp-net-pill {
+  font-size: 16px;
+  padding: 7px 14px;
+}
+
+body.senior-mode .mp-label,
+body.senior-mode .mp-opt-label {
+  font-size: 16px;
+}
+
+body.senior-mode .mp-input {
+  font-size: 21px;
+  padding: 8px 14px;
+  height: 46px;
+}
+
+body.senior-mode .mp-wallet-badge {
+  font-size: 18px;
+}
+
+body.senior-mode .mp-wallet-badge strong {
+  font-size: 21px;
+}
+
+body.senior-mode .mp-pill {
+  font-size: 17px;
+  padding: 7px 13px;
+}
+
+body.senior-mode #mp-deck-pills .mp-pill,
+body.senior-mode #mp-back-pills .mp-pill {
+  font-size: 15px;
+  padding: 5px 10px;
+}
+
+body.senior-mode .mp-card-title {
+  font-size: 24px;
+}
+
+body.senior-mode .mp-card-badge {
+  font-size: 15px;
+  padding: 4px 12px;
+}
+
+body.senior-mode .mp-wallet-rule-chip {
+  font-size: 15px;
+  padding: 5px 11px;
+}
+
+body.senior-mode .mp-code-input {
+  font-size: 46px;
+  height: 76px;
+  letter-spacing: 12px;
+}
+
+body.senior-mode .mp-card-cta .btn-xl {
+  font-size: 23px;
+  padding: 15px 24px;
+  min-height: 60px;
+}
+
+body.senior-mode #mp-btn-rejoin {
+  font-size: 18px;
+  padding: 10px 18px;
+}
+
+body.senior-mode .mp-code-hero-label {
+  font-size: 16px;
+}
+
+body.senior-mode .mp-code-hero-val {
+  font-size: 56px;
+}
+
+body.senior-mode .mp-share-btns .btn {
+  font-size: 18px;
+  padding: 10px 16px;
+  min-height: 48px;
+}
+
+body.senior-mode .mp-wait-meta {
+  font-size: 17px;
+}
+
+body.senior-mode .mp-seat-num {
+  font-size: 15px;
+}
+
+body.senior-mode .mp-seat-name {
+  font-size: 21px;
+}
+
+body.senior-mode .mp-seat-cash {
+  font-size: 21px;
+}
+
+body.senior-mode .mp-seat-tag {
+  font-size: 15px;
+}
+
+body.senior-mode .mp-wait-hint {
+  font-size: 18px;
+}
+
+body.senior-mode .mp-wait-footer .btn {
+  font-size: 20px;
+  padding: 12px 20px;
+  min-height: 52px;
+}
+
+body.senior-mode .mp-wait-footer .btn-xl {
+  font-size: 23px;
+  min-height: 58px;
+}
+
+/* --- Senior Mode: Online Game Table (Matches Solo Giant Cards & Buttons!) --- */
+body.senior-mode .mp-top-bar {
+  height: 56px;
+  padding: 0 12px;
+}
+
+body.senior-mode .mp-room-pill {
+  font-size: 17px;
+  padding: 5px 11px;
+  margin-right: 7px;
+}
+
+body.senior-mode .mp-room-pill strong {
+  font-size: 20px;
+}
+
+body.senior-mode .mp-top-bar .hud-btn {
+  font-size: 17px;
+  padding: 8px 12px;
+  min-height: 44px;
+  border-radius: 11px;
+  -webkit-border-radius: 11px;
+}
+
+body.senior-mode .mp-turn-banner {
+  font-size: 28px;
+  padding: 10px 30px;
+}
+
+body.senior-mode .mp-emote-toast {
+  font-size: 21px;
+  padding: 9px 20px;
+}
+
+body.senior-mode .mp-emote-bar {
+  max-width: 560px;
+}
+
+body.senior-mode .mp-emote-bar .mp-emote-btn {
+  font-size: 18px;
+  padding: 9px 14px;
+}
+
+body.senior-mode #mp-opponents-area {
+  height: 110px;
+  padding: 4px 16px 2px 16px;
+}
+
+body.senior-mode .mp-opp-panel {
+  height: 104px;
+  padding: 7px 11px;
+}
+
+body.senior-mode .mp-opp-name {
+  font-size: 18px;
+}
+
+body.senior-mode .mp-opp-cash {
+  font-size: 21px;
+  padding: 2px 9px;
+}
+
+body.senior-mode .mp-opp-cards-lbl {
+  display: none;
+}
+
+body.senior-mode .mp-opp-speech {
+  font-size: 15px;
+  padding: 3px 9px;
+}
+
+body.senior-mode .mp-opp-panel .mp-mini-discard .card.card-xs {
+  width: 46px;
+  height: 64px;
+}
+
+body.senior-mode #mp-action-bar {
+  height: 66px;
+  padding: 0 18px;
+}
+
+body.senior-mode #mp-action-bar .action-buttons .btn {
+  font-size: 22px;
+  padding: 12px 22px;
+  min-height: 54px;
+}
+
+body.senior-mode #mp-player-area {
+  height: 264px;
+  padding: 8px 12px 18px 218px;
+  -webkit-align-items: flex-end;
+  align-items: flex-end;
+}
+
+body.senior-mode #mp-player-hand .card {
+  width: 122px;
+  height: 172px;
+  border-radius: 11px;
+  -webkit-border-radius: 11px;
+}
+
+body.senior-mode #mp-player-hand>.card-wrap {
+  margin: 0 3px;
+}
+
+body.senior-mode #mp-player-hand .hand-pair-group .card-wrap {
+  margin: 0;
+}
+
+body.senior-mode #mp-player-hand .hand-pair-group .card-wrap.v-right {
+  margin-left: -61px;
+}
+
+body.senior-mode #stage.widescreen-stage #mp-player-area {
+  padding: 8px 18px 18px 228px;
+}
+
+body.senior-mode #stage.widescreen-stage #mp-player-hand .card {
+  width: 134px;
+  height: 188px;
+}
+
+body.senior-mode #stage.widescreen-stage #mp-player-hand>.card-wrap {
+  margin: 0 5px;
+}
+
+body.senior-mode #stage.widescreen-stage #mp-player-hand .hand-pair-group .card-wrap {
+  margin: 0;
+}
+
+body.senior-mode #stage.widescreen-stage #mp-player-hand .hand-pair-group .card-wrap.v-right {
+  margin-left: -67px;
+}
+
+body.senior-mode #mp-drag-toast {
+  font-size: 20px;
+  padding: 10px 22px;
+}
+
+/* --- Senior Mode: Online Round Result Modal --- */
+body.senior-mode .mp-res-player-name {
+  font-size: 20px;
+}
+
+body.senior-mode .mp-res-player-money {
+  font-size: 21px;
+}
+
+body.senior-mode .mp-ready-pill {
+  font-size: 15px;
+  padding: 3px 11px;
+}
+
+body.senior-mode .mp-res-cards-wrap .card.card-sm {
+  width: 66px;
+  height: 92px;
+}
+
+body.senior-mode .mp-res-scores {
+  font-size: 19px;
+}
+
+/* =========================================================
+   v4.5.0 DRAMATIC SLOW-MO PEEK, SPEED SELECTOR, DISCARD HISTORY,
+   PROFILE ANALYTICS & CROSS-DEVICE SAVE TRANSFER (100% iOS 9 Safe)
+   ========================================================= */
+
+/* 1. Dramatic Slow-Mo Peek Golden Aura */
+@-webkit-keyframes dramaticPeekAura {
+  0% {
+    -webkit-box-shadow: 0 0 14px rgba(255, 224, 102, 0.55);
+  }
+
+  50% {
+    -webkit-box-shadow: 0 0 38px rgba(255, 224, 102, 1), 0 0 64px rgba(255, 174, 0, 0.72);
+  }
+
+  100% {
+    -webkit-box-shadow: 0 0 22px rgba(255, 224, 102, 0.85);
+  }
+}
+
+@keyframes dramaticPeekAura {
+  0% {
+    box-shadow: 0 0 14px rgba(255, 224, 102, 0.55);
+  }
+
+  50% {
+    box-shadow: 0 0 38px rgba(255, 224, 102, 1), 0 0 64px rgba(255, 174, 0, 0.72);
+  }
+
+  100% {
+    box-shadow: 0 0 22px rgba(255, 224, 102, 0.85);
+  }
+}
+
+.fx-card-mover.is-dramatic-peek {
+  z-index: 360;
+}
+
+.fx-card-mover.is-dramatic-peek .card {
+  border: 3px solid #ffe066 !important;
+  -webkit-animation: dramaticPeekAura 0.75s ease-in-out infinite;
+  animation: dramaticPeekAura 0.75s ease-in-out infinite;
+}
+
+/* 2. Lobby Speed Selector Pills */
+.studio-speed-pills {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+}
+
+.studio-speed-pills .mp-pill {
+  -webkit-flex: 1;
+  flex: 1;
+  margin-right: 6px;
+  text-align: center;
+  padding: 6px 4px;
+  font-size: 13px;
+}
+
+.studio-speed-pills .mp-pill:last-child {
+  margin-right: 0;
+}
+
+.profile-analytics-bar {
+  text-align: center;
+  margin: 0 0 12px 0;
+}
+
+.profile-analytics-bar .btn {
+  padding: 8px 18px;
+  font-size: 15px;
+}
+
+/* 4. Profile Analytics & Cross-Device Save Transfer Modal */
+.analytics-modal {
+  width: 780px;
+  max-width: 94%;
+  max-height: 90%;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+}
+
+.analytics-panel {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  max-height: 490px;
+}
+
+.analytics-hero {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  -webkit-border-radius: 14px;
+  background-color: rgba(0, 0, 0, 0.30);
+  border: 1.5px solid rgba(255, 213, 79, 0.36);
+}
+
+.analytics-hero-info {
+  margin-left: 14px;
+  -webkit-flex: 1;
+  flex: 1;
+}
+
+.analytics-hero-top {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+}
+
+.analytics-hero-name {
+  font-size: 22px;
+  color: #ffffff;
+  margin-right: 10px;
+}
+
+.analytics-streak-line {
+  margin-top: 4px;
+  font-size: 14px;
+  color: #ffd980;
+}
+
+.analytics-kpi-row {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.analytics-kpi-card {
+  width: 32%;
+  padding: 12px 10px;
+  border-radius: 12px;
+  -webkit-border-radius: 12px;
+  background-color: rgba(0, 0, 0, 0.32);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.analytics-kpi-label {
+  font-size: 13px;
+  color: #bfe0cd;
+}
+
+.analytics-kpi-val {
+  font-size: 30px;
+  font-weight: bold;
+  margin: 4px 0 2px 0;
+}
+
+.analytics-kpi-val.is-gold {
+  color: #ffe066;
+}
+
+.analytics-kpi-val.is-mint {
+  color: #8af5b8;
+}
+
+.analytics-kpi-sub {
+  font-size: 12px;
+  color: #d6ebe0;
+}
+
+.analytics-section-title {
+  font-size: 15px;
+  font-weight: bold;
+  color: #ffe899;
+  margin: 0 0 8px 2px;
+}
+
+.analytics-hand-grid {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+}
+
+.an-hand-card {
+  width: 32%;
+  margin: 0 2% 10px 0;
+  padding: 10px 8px;
+  border-radius: 12px;
+  -webkit-border-radius: 12px;
+  background-color: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.an-hand-card:nth-child(3n) {
+  margin-right: 0;
+}
+
+.an-hand-icon {
+  font-size: 22px;
+  margin-bottom: 2px;
+}
+
+.an-hand-label {
+  font-size: 13px;
+  color: #cfe6d8;
+}
+
+.an-hand-val {
+  font-size: 22px;
+  font-weight: bold;
+  color: #ffffff;
+  margin-top: 2px;
+}
+
+.an-hand-val span {
+  font-size: 12px;
+  font-weight: normal;
+  color: #a8cdb8;
+}
+
+/* Cross-Device Save Code Transfer */
+.transfer-box {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  -webkit-border-radius: 14px;
+  background-color: rgba(0, 0, 0, 0.30);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+}
+
+.transfer-box-head {
+  margin-bottom: 8px;
+}
+
+.transfer-box-head strong {
+  display: block;
+  font-size: 16px;
+  color: #ffe27a;
+}
+
+.transfer-hint {
+  display: block;
+  font-size: 13px;
+  color: #c2dfd0;
+  margin-top: 2px;
+}
+
+.transfer-textarea {
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 10px;
+  -webkit-border-radius: 10px;
+  border: 1.5px solid rgba(255, 224, 102, 0.36);
+  background-color: rgba(4, 18, 12, 0.85);
+  color: #e6fff0;
+  font-family: monospace;
+  font-size: 12px;
+  resize: none;
+  box-sizing: border-box;
+}
+
+.transfer-btn-row {
+  display: -webkit-flex;
+  display: flex;
+  margin-top: 9px;
+}
+
+.transfer-btn-row .btn {
+  -webkit-flex: 1;
+  flex: 1;
+  margin-right: 10px;
+  padding: 10px 12px;
+  font-size: 15px;
+}
+
+.transfer-btn-row .btn:last-child {
+  margin-right: 0;
+}
+
+.transfer-status {
+  margin-top: 9px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  -webkit-border-radius: 10px;
+  font-size: 14px;
+  font-weight: bold;
+  text-align: center;
+}
+
+.transfer-status.is-ok {
+  background-color: rgba(46, 204, 113, 0.22);
+  border: 1.5px solid #2ecc71;
+  color: #c8ffe0;
+}
+
+.transfer-status.is-err {
+  background-color: rgba(231, 76, 60, 0.24);
+  border: 1.5px solid #ff6b6b;
+  color: #ffd5d5;
+}
+
+/* Senior Mode Support for v4.5.0 Features */
+body.senior-mode .studio-speed-pills .mp-pill {
+  font-size: 16px;
+  padding: 9px 6px;
+}
+
+body.senior-mode .analytics-hero-name {
+  font-size: 26px;
+}
+
+body.senior-mode .analytics-streak-line {
+  font-size: 17px;
+}
+
+body.senior-mode .analytics-kpi-label,
+body.senior-mode .an-hand-label {
+  font-size: 16px;
+}
+
+body.senior-mode .analytics-kpi-val {
+  font-size: 36px;
+}
+
+body.senior-mode .an-hand-val {
+  font-size: 26px;
+}
+
+body.senior-mode .transfer-box-head strong {
+  font-size: 20px;
+}
+
+body.senior-mode .transfer-hint {
+  font-size: 16px;
+}
+
+body.senior-mode .transfer-btn-row .btn {
+  font-size: 18px;
+  padding: 12px 14px;
+  min-height: 50px;
+}
+
+/* =========================================================
+   v4.5.1 ONE-TIME 6-DIGIT TRANSFER & EMOJI AUDIO STATUS BUTTONS
+   ========================================================= */
+.hud-btn.is-audio-on {
+  background-color: rgba(46, 204, 113, 0.22);
+  border-color: rgba(110, 240, 168, 0.65);
+  color: #eafff2;
+}
+
+.hud-btn.is-audio-off {
+  background-color: rgba(231, 76, 60, 0.22);
+  border-color: rgba(255, 138, 128, 0.52);
+  color: #ffd0cc;
+  opacity: 0.85;
+}
+
+.transfer-full-btn {
+  width: 100%;
+  padding: 13px 16px;
+  font-size: 16px;
+}
+
+.transfer-active-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  -webkit-border-radius: 12px;
+  background-color: rgba(255, 224, 102, 0.12);
+  border: 2px solid #ffe066;
+  text-align: center;
+}
+
+.transfer-code-label {
+  font-size: 13px;
+  color: #ffe899;
+  font-weight: bold;
+}
+
+.transfer-code-display {
+  font-size: 44px;
+  font-weight: bold;
+  letter-spacing: 8px;
+  color: #fff2b2;
+  margin: 4px 0 4px 0;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
+}
+
+.transfer-active-meta {
+  font-size: 13px;
+  color: #d6f0e2;
+  margin-bottom: 8px;
+}
+
+.transfer-claim-row {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+}
+
+.transfer-claim-input {
+  -webkit-flex: 1;
+  flex: 1;
+  height: 54px;
+  margin-right: 10px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  -webkit-border-radius: 12px;
+  border: 2px solid rgba(255, 224, 102, 0.55);
+  background-color: rgba(4, 18, 12, 0.88);
+  color: #ffe888;
+  font-size: 30px;
+  font-weight: bold;
+  letter-spacing: 8px;
+  text-align: center;
+  font-family: monospace;
+  box-sizing: border-box;
+}
+
+body.senior-mode .transfer-full-btn {
+  font-size: 20px;
+  padding: 15px 16px;
+  min-height: 56px;
+}
+
+body.senior-mode .transfer-code-display {
+  font-size: 54px;
+}
+
+body.senior-mode .transfer-claim-input {
+  height: 64px;
+  font-size: 38px;
+}
+
+body.senior-mode #btn-claim-transfer {
+  font-size: 20px;
+  min-height: 64px;
 }

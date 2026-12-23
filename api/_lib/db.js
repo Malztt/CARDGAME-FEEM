@@ -1,8 +1,8 @@
 'use strict';
 
-var cached = global.__phasomsipMongo || (global.__phasomsipMongo = { client: null, promise: null, indexReady: false });
+var cached = global.__phasomsipMongo || (global.__phasomsipMongo = { client: null, promise: null, indexReady: false, transferIndexReady: false });
 
-async function getRoomsCollection() {
+async function getDb() {
   var uri = process.env.MONGODB_URI;
   if (!uri) {
     throw new Error('MISSING_MONGODB_URI');
@@ -29,7 +29,11 @@ async function getRoomsCollection() {
   }
 
   var dbName = process.env.MONGODB_DB || 'phasomsip';
-  var db = cached.client.db(dbName);
+  return cached.client.db(dbName);
+}
+
+async function getRoomsCollection() {
+  var db = await getDb();
   var col = db.collection('rooms');
 
   if (!cached.indexReady) {
@@ -45,6 +49,24 @@ async function getRoomsCollection() {
   return col;
 }
 
+async function getTransfersCollection() {
+  var db = await getDb();
+  var col = db.collection('transfers');
+
+  if (!cached.transferIndexReady) {
+    cached.transferIndexReady = true;
+    try {
+      await col.createIndex({ code: 1 }, { unique: true });
+      await col.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }); // auto-expire unclaimed transfer codes!
+    } catch (e) {
+      // Ignore index races across cold starts
+    }
+  }
+
+  return col;
+}
+
 module.exports = {
-  getRoomsCollection: getRoomsCollection
+  getRoomsCollection: getRoomsCollection,
+  getTransfersCollection: getTransfersCollection
 };

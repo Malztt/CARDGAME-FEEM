@@ -256,6 +256,9 @@
 
   function buildDefaultStats() {
     return {
+      totalGames: 0,
+      losses: 0,
+      draws: 0,
       thokWins: 0,
       kinWins: 0,
       flushWins: 0,
@@ -264,6 +267,20 @@
       winStreak: 0,
       bestStreak: 0
     };
+  }
+
+  var GAME_SPEEDS = {
+    slow:   { key: 'slow',   mult: 1.45, hudLabel: '\uD83D\uDC22 ช้า',    fullLabel: 'ช้า-สบายตา' },
+    normal: { key: 'normal', mult: 1.00, hudLabel: '\u26A1 ปกติ',        fullLabel: 'ปกติ' },
+    fast:   { key: 'fast',   mult: 0.55, hudLabel: '\uD83D\uDE80 ไว',    fullLabel: 'ไวทันใจ' }
+  };
+  var GAME_SPEED_ORDER = ['slow', 'normal', 'fast'];
+
+  function getSpeedMult() {
+    var sk = (state.settings && state.settings.gameSpeed && GAME_SPEEDS[state.settings.gameSpeed])
+      ? state.settings.gameSpeed
+      : 'normal';
+    return GAME_SPEEDS[sk].mult;
   }
   var profileStore = {
     activeId: 'p_1',
@@ -464,7 +481,39 @@
     // Shop & Side-Expand Cosmetic Drawers
     dom.btnLobbyShop = $('btn-lobby-shop');
     dom.lobbyShopBadge = $('lobby-shop-badge');
+    dom.btnLobbyStats = $('btn-lobby-stats');
     dom.btnStudioShop = $('btn-studio-shop');
+    dom.lobbySpeedChoices = $('lobby-speed-choices');
+    dom.btnSpeed = $('btn-speed');
+    dom.soloTurnBanner = $('solo-turn-banner');
+
+    dom.btnProfileOpenAnalytics = $('btn-profile-open-analytics');
+    dom.analyticsOverlay = $('analytics-overlay');
+    dom.btnCloseAnalytics = $('btn-close-analytics');
+    dom.analyticsTabs = $('analytics-tabs');
+    dom.analyticsPanelStats = $('analytics-panel-stats');
+    dom.analyticsPanelTransfer = $('analytics-panel-transfer');
+    dom.anAvatar = $('an-avatar');
+    dom.anName = $('an-name');
+    dom.anRank = $('an-rank');
+    dom.anStreakLine = $('an-streak-line');
+    dom.anWinrate = $('an-winrate');
+    dom.anGamesSub = $('an-games-sub');
+    dom.anCash = $('an-cash');
+    dom.anBestSub = $('an-best-sub');
+    dom.anTrophies = $('an-trophies');
+    dom.anItemsSub = $('an-items-sub');
+    dom.anHandGrid = $('an-hand-grid');
+    dom.transferIdleBox = $('transfer-idle-box');
+    dom.btnCreateTransfer = $('btn-create-transfer');
+    dom.transferActiveBox = $('transfer-active-box');
+    dom.transferCodeDisplay = $('transfer-code-display');
+    dom.transferActiveMeta = $('transfer-active-meta');
+    dom.btnCopySaveCode = $('btn-copy-save-code');
+    dom.btnCancelTransfer = $('btn-cancel-transfer');
+    dom.transferClaimInput = $('transfer-claim-input');
+    dom.btnClaimTransfer = $('btn-claim-transfer');
+    dom.saveImportStatus = $('save-import-status');
     dom.fanRowDeck = $('fan-row-deck');
     dom.fanTriggerDeck = $('fan-trigger-deck');
     dom.fanThumbDeck = $('fan-thumb-deck');
@@ -643,6 +692,7 @@
       settings: {
         sound: true,
         voice: true,
+        gameSpeed: 'normal',
         tableTheme: 'emerald',
         deck: 'deck1',
         back: 'red',
@@ -671,6 +721,7 @@
     var saveSettings = {
       sound: state.settings.sound,
       voice: state.settings.voice !== false,
+      gameSpeed: (state.settings.gameSpeed && GAME_SPEEDS[state.settings.gameSpeed]) ? state.settings.gameSpeed : 'normal',
       tableTheme: state.settings.tableTheme || 'emerald',
       deck: state.settings.deck,
       back: state.settings.back,
@@ -695,6 +746,9 @@
       ownedDecks: (state.ownedDecks && state.ownedDecks.length > 0) ? state.ownedDecks.slice() : [],
       ownedBacks: (state.ownedBacks && state.ownedBacks.length > 0) ? state.ownedBacks.slice() : [],
       stats: {
+        totalGames: Math.max(st.totalGames || 0, state.totalWins || 0),
+        losses: st.losses || 0,
+        draws: st.draws || 0,
         thokWins: st.thokWins || 0,
         kinWins: st.kinWins || 0,
         flushWins: st.flushWins || 0,
@@ -731,6 +785,7 @@
     state.settings = {
       sound: true,
       voice: true,
+      gameSpeed: 'normal',
       tableTheme: 'emerald',
       deck: 'deck1',
       back: 'red',
@@ -775,7 +830,12 @@
       state.ownedBacks = parsed.ownedBacks.slice();
     }
     if (parsed.stats) {
+      var parsedWins = Math.max(0, state.totalWins || 0);
+      var parsedGames = Math.max(0, parsed.stats.totalGames || 0);
       state.stats = {
+        totalGames: Math.max(parsedGames, parsedWins),
+        losses: Math.max(0, parsed.stats.losses || 0),
+        draws: Math.max(0, parsed.stats.draws || 0),
         thokWins: Math.max(0, parsed.stats.thokWins || 0),
         kinWins: Math.max(0, parsed.stats.kinWins || 0),
         flushWins: Math.max(0, parsed.stats.flushWins || 0),
@@ -788,6 +848,9 @@
     if (parsed.settings) {
       if (typeof parsed.settings.sound === 'boolean') { state.settings.sound = parsed.settings.sound; }
       if (typeof parsed.settings.voice === 'boolean') { state.settings.voice = parsed.settings.voice; }
+      if (parsed.settings.gameSpeed && GAME_SPEEDS[parsed.settings.gameSpeed]) {
+        state.settings.gameSpeed = parsed.settings.gameSpeed;
+      }
       if (parsed.settings.tableTheme && TABLE_THEMES[parsed.settings.tableTheme] && isCosmeticOwned('table', parsed.settings.tableTheme)) {
         state.settings.tableTheme = parsed.settings.tableTheme;
       }
@@ -1201,13 +1264,72 @@
     // Deprecated: All voices now play bright studio MP3 clips via playVoiceClips (never robotic device TTS!)
   }
 
-  /* ---------------- TIMERS & FX CLEANUP ---------------- */
-  function schedule(fn, ms) {
+  /* ---------------- TIMERS, TURN ALERT & TAB FLASH ---------------- */
+  var BASE_DOC_TITLE = 'ไพ่ผสมสิบ (ฉบับคุณยาย)';
+  var tabFlashTimer = null;
+  var tabFlashFlip = false;
+  var soloTurnBannerTimer = null;
+
+  function clearPlayerTurnTitle() {
+    if (tabFlashTimer) {
+      window.clearInterval(tabFlashTimer);
+      tabFlashTimer = null;
+    }
+    tabFlashFlip = false;
+    try { document.title = BASE_DOC_TITLE; } catch (eT) { /* ignore */ }
+  }
+
+  function sfxTurnChime() {
+    if (!state.settings.sound) { return; }
+    playTone(587.33, 0.09, 'sine', 0.11, 0);
+    playTone(880.00, 0.14, 'triangle', 0.11, 0.08);
+  }
+
+  function sfxDramaticPeek() {
+    if (!state.settings.sound) { return; }
+    playTone(440.00, 0.16, 'sine', 0.08, 0);
+    playTone(554.37, 0.18, 'sine', 0.09, 0.10);
+    playTone(659.25, 0.22, 'triangle', 0.10, 0.20);
+    playTone(880.00, 0.28, 'triangle', 0.11, 0.34);
+  }
+
+  function notifyPlayerTurn(modeTag) {
+    sfxTurnChime();
+    // Flash browser tab title so player notices immediately even if on another tab!
+    clearPlayerTurnTitle();
+    try { document.title = '\u2B50 ตาคุณแล้ว! — ไพ่ผสมสิบ'; } catch (eT1) { /* ignore */ }
+    tabFlashFlip = true;
+    tabFlashTimer = window.setInterval(function () {
+      tabFlashFlip = !tabFlashFlip;
+      try {
+        document.title = tabFlashFlip ? '\u2B50 ตาคุณแล้ว! — ไพ่ผสมสิบ' : BASE_DOC_TITLE;
+      } catch (eT2) { /* ignore */ }
+    }, 950);
+
+    // Show crisp floating "⭐ ตาคุณแล้ว!" banner in Solo Mode too!
+    if (modeTag === 'solo' && dom.soloTurnBanner) {
+      if (soloTurnBannerTimer) { window.clearTimeout(soloTurnBannerTimer); }
+      dom.soloTurnBanner.className = 'mp-turn-banner hidden';
+      var _sf = dom.soloTurnBanner.offsetWidth;
+      void _sf;
+      dom.soloTurnBanner.className = 'mp-turn-banner';
+      soloTurnBannerTimer = window.setTimeout(function () {
+        if (dom.soloTurnBanner) { dom.soloTurnBanner.className = 'mp-turn-banner hidden'; }
+        soloTurnBannerTimer = null;
+      }, 1450);
+    }
+  }
+
+  function schedule(fn, ms, rawMs) {
+    var delay = ms;
+    if (!rawMs && typeof ms === 'number' && ms > 60) {
+      delay = Math.max(80, Math.round(ms * getSpeedMult()));
+    }
     var id = window.setTimeout(function () {
       var idx = state.timers.indexOf(id);
       if (idx !== -1) { state.timers.splice(idx, 1); }
       fn();
-    }, ms);
+    }, delay);
     state.timers.push(id);
     return id;
   }
@@ -1220,6 +1342,7 @@
     state.timers = [];
     state.busy = false;
     cancelActiveDrag();
+    clearPlayerTurnTitle();
     if (dom.fxLayer) {
       dom.fxLayer.innerHTML = '';
     }
@@ -1991,7 +2114,12 @@
   function flyCard(card, fromRect, toRect, opts, onDone) {
     var options = opts || {};
     var baseDuration = options.duration || 360;
-    var duration = state.settings.seniorMode ? Math.round(baseDuration * 1.18) : baseDuration;
+    var dramaticPeek = !!options.dramaticPeek;
+    var duration = Math.round(baseDuration * getSpeedMult() * (state.settings.seniorMode ? 1.15 : 1));
+    if (dramaticPeek) {
+      duration = Math.max(880, Math.round(duration * 1.65));
+      sfxDramaticPeek();
+    }
     var flipToFace = !!options.flipToFace;
     var faceDown = !!options.faceDown;
     var fadeOut = !!options.fadeOut;
@@ -1999,7 +2127,7 @@
     var endTilt = options.endTilt || 0;
 
     var mover = document.createElement('div');
-    mover.className = 'fx-card-mover';
+    mover.className = 'fx-card-mover' + (dramaticPeek ? ' is-dramatic-peek' : '');
     mover.style.width = toRect.width + 'px';
     mover.style.height = toRect.height + 'px';
 
@@ -2065,9 +2193,13 @@
     }
 
     if (flipInner) {
+      if (dramaticPeek) {
+        flipInner.style.webkitTransitionDuration = Math.round(duration * 0.52) + 'ms';
+        flipInner.style.transitionDuration = Math.round(duration * 0.52) + 'ms';
+      }
       schedule(function () {
         flipInner.className = 'fx-flip-inner is-flipped';
-      }, Math.floor(duration * 0.18));
+      }, Math.floor(duration * (dramaticPeek ? 0.36 : 0.18)), true);
     }
 
     schedule(function () {
@@ -2075,7 +2207,7 @@
         mover.parentNode.removeChild(mover);
       }
       if (onDone) { onDone(); }
-    }, duration + 30);
+    }, duration + 30, true);
   }
 
   /* ---------------- EXACT THAI BAHT BREAKDOWN, CASH MATS & FLYING PAYMENT ---------------- */
@@ -2408,6 +2540,11 @@
     if (dom.btnLobbySenior) {
       dom.btnLobbySenior.className = 'hud-btn lobby-back-btn senior-toggle-btn' + (on ? ' senior-on' : '');
       dom.btnLobbySenior.textContent = on ? '\uD83D\uDC53 ผู้สูงวัย: เปิด' : '\uD83D\uDC53 ผู้สูงวัย';
+    }
+    var mpSeniorBtn = $('mp-btn-senior');
+    if (mpSeniorBtn) {
+      mpSeniorBtn.className = 'hud-btn lobby-back-btn senior-toggle-btn' + (on ? ' senior-on' : '');
+      mpSeniorBtn.textContent = on ? '\uD83D\uDC53 ผู้สูงวัย: เปิด' : '\uD83D\uDC53 ผู้สูงวัย';
     }
   }
 
@@ -3003,10 +3140,15 @@
     var iconSrc = getWealthIcon(net);
     syncSeniorModeUI();
     syncProfileHeaderBadges();
-    dom.btnSound.textContent = state.settings.sound ? 'เสียง' : 'ปิดเสียง';
+    var soundOn = !!state.settings.sound;
+    var voiceOn = (state.settings.voice !== false);
+    if (dom.btnSound) {
+      dom.btnSound.className = 'hud-btn ' + (soundOn ? 'is-audio-on' : 'is-audio-off');
+      dom.btnSound.textContent = soundOn ? '\uD83D\uDD0A เสียง: เปิด' : '\uD83D\uDD07 เสียง: ปิด';
+    }
     if (dom.btnVoice) {
-      dom.btnVoice.className = 'hud-btn';
-      dom.btnVoice.textContent = (state.settings.voice !== false) ? 'พากย์: เปิด' : 'พากย์: ปิด';
+      dom.btnVoice.className = 'hud-btn ' + (voiceOn ? 'is-audio-on' : 'is-audio-off');
+      dom.btnVoice.textContent = voiceOn ? '\uD83C\uDF99\uFE0F พากย์: เปิด' : '\uD83D\uDD15 พากย์: ปิด';
     }
     if (dom.lobbyWealthIcon) { dom.lobbyWealthIcon.src = iconSrc; }
 
@@ -3052,6 +3194,8 @@
         dom.lobbyShopBadge.className = 'shop-count-badge hidden';
       }
     }
+
+    syncSpeedUI();
 
     // Render Tap-to-Fan Side-Expanding Cosmetic Drawers (Decks / Backs / Tables)
     renderCosmeticFanDrawers();
@@ -3811,9 +3955,11 @@
         dom.drawnSpotlightSub.textContent = isSpotlightPop ? 'แตะใบนี้หรือกด "กิน!" เลย!' : 'เปิดให้เห็นทุกคน';
       }
     } else {
-      dom.drawnSpotlight.className = 'center-pile-col hidden';
-      dom.drawnCardSlot.className = 'pile-slot spotlight-slot';
-      dom.drawnCardSlot.innerHTML = '';
+      dom.drawnSpotlight.className = 'center-pile-col';
+      dom.drawnCardSlot.className = 'pile-slot spotlight-slot is-empty';
+      dom.drawnCardSlot.innerHTML = '<div class="empty-slot-label">รอเปิดจั่ว</div>';
+      dom.drawnSpotlightTitle.textContent = 'ช่องเปิดจั่ว';
+      dom.drawnSpotlightSub.textContent = '\u00A0';
     }
 
     // 5. Right pile: Player's discard
@@ -5468,11 +5614,13 @@
       setStatus('ตาคุณ — แตะกองจั่วเพื่อเปิดไพ่', false);
     }
     renderAll();
+    notifyPlayerTurn('solo');
   }
 
   /* ---------------- PLAYER ACTIONS (WITH SMOOTH FLIGHT & FLIP) ---------------- */
   function onPickLeftDiscard(overrideFromRect, pairWithCardId) {
     if (state.busy || state.phase !== 'PLAYER_CHOOSE') { return; }
+    clearPlayerTurnTitle();
     if (state.botDiscard.length === 0) { return; }
     var topCard = state.botDiscard[state.botDiscard.length - 1];
     if (isJoker(topCard)) {
@@ -5529,6 +5677,7 @@
     if (state.deck.length === 0) { return; }
 
     unlockAudio();
+    clearPlayerTurnTitle();
     if (getPlayerTensionState()) {
       sfxTension();
     } else {
@@ -5544,15 +5693,18 @@
     state.lastAcquireSource = 'draw';
     state.drawnCardHidden = true;
     state.phase = 'RESOLVING_PLAYER_DRAW';
-    setStatus('คุณเปิดไพ่จั่ว: ' + cardText(flipped) + ' (เปิดให้เห็นทุกคน)', false);
+    var peekWinCheck = evaluateWin(state.playerHand.concat([flipped]), state.jokerRank, state.deadRank, getBotCount() + 1);
+    var isDramaticDraw = !!(peekWinCheck || isJoker(flipped));
+    setStatus(isDramaticDraw ? '\u2728 กำลังแง้มไพ่ลุ้น...' : ('คุณเปิดไพ่จั่ว: ' + cardText(flipped) + ' (เปิดให้เห็นทุกคน)'), false);
     renderAll();
 
     var spotlightRect = getStageRect(dom.drawnCardSlot);
 
-    // Fly & 3D Flip drawn card slowly from deck to center spotlight!
+    // Fly & 3D Flip drawn card slowly from deck to center spotlight (with Dramatic Slow-Mo Peek on Win/Joker!)
     flyCard(flipped, deckRect, spotlightRect, {
       duration: 600,
       flipToFace: true,
+      dramaticPeek: isDramaticDraw,
       startTilt: -5,
       endTilt: 0
     }, function () {
@@ -6376,6 +6528,7 @@
     var prevRoyalUnlocked = isTableThemeUnlocked('royal');
     var prevTeakUnlocked = isTableThemeUnlocked('teak');
     if (!state.stats) { state.stats = buildDefaultStats(); }
+    state.stats.totalGames = (state.stats.totalGames || 0) + 1;
 
     if (winner === 'player') {
       state.totalWins += 1;
@@ -6444,6 +6597,7 @@
       renderResultCards(dom.resultOtherCards, state.bots[0].hand, null);
       state.nextStarter = 'player';
     } else {
+      state.stats.losses = (state.stats.losses || 0) + 1;
       var wIdx = parseBotKeyIndex(winner);
       if (wIdx < 0 || wIdx >= bc) { wIdx = 0; }
       var winBot = state.bots[wIdx];
@@ -6729,6 +6883,10 @@
     var isKo = !!(state.ko && state.ko.active);
     if (!isKo) { ensureBotsArray(false); }
     state.phase = 'ROUND_END';
+    if (!state.stats) { state.stats = buildDefaultStats(); }
+    state.stats.totalGames = (state.stats.totalGames || 0) + 1;
+    state.stats.draws = (state.stats.draws || 0) + 1;
+    saveData();
     sfxSelect();
     playVoiceClips(['draw'], 'เสมอจ้า ตาหน้าเอาใหม่นะ!', 'oops');
 
@@ -7136,6 +7294,288 @@
     }
   }
 
+  /* ---------------- SPEED CONTROL, DISCARD HISTORY, ANALYTICS & SAVE TRANSFER ---------------- */
+  function syncSpeedUI() {
+    var sk = (state.settings && state.settings.gameSpeed && GAME_SPEEDS[state.settings.gameSpeed])
+      ? state.settings.gameSpeed
+      : 'normal';
+    var sp = GAME_SPEEDS[sk];
+    if (dom.btnSpeed) {
+      dom.btnSpeed.textContent = sp.hudLabel;
+    }
+    if (dom.lobbySpeedChoices) {
+      var pills = dom.lobbySpeedChoices.querySelectorAll('.mp-pill[data-speed]');
+      var si;
+      for (si = 0; si < pills.length; si++) {
+        var pv = pills[si].getAttribute('data-speed');
+        pills[si].className = 'mp-pill' + (pv === sk ? ' active' : '');
+      }
+    }
+  }
+
+  function setGameSpeed(speedKey, showNotice) {
+    if (!GAME_SPEEDS[speedKey]) { return; }
+    state.settings.gameSpeed = speedKey;
+    saveData();
+    syncSpeedUI();
+    if (showNotice) {
+      showDragToast('ความเร็วเกม: ' + GAME_SPEEDS[speedKey].fullLabel, 'ok');
+    }
+  }
+
+  /* ---------------- PROFILE ANALYTICS & ONE-TIME 6-DIGIT CROSS-DEVICE TRANSFER ---------------- */
+  var currentAnalyticsTab = 'stats';
+  var TRANSFER_SESSION_KEY = 'phasomsip_pending_transfer_v1';
+  var pendingTransfer = null; // { code, cancelToken, expiresAt, name }
+  var transferBusy = false;
+
+  function loadPendingTransfer() {
+    try {
+      var raw = window.sessionStorage.getItem(TRANSFER_SESSION_KEY);
+      if (raw) {
+        var obj = JSON.parse(raw);
+        if (obj && obj.code && obj.cancelToken && obj.expiresAt > Date.now()) {
+          pendingTransfer = obj;
+          return;
+        }
+      }
+    } catch (ePt) { /* ignore */ }
+    pendingTransfer = null;
+  }
+
+  function savePendingTransfer(obj) {
+    pendingTransfer = obj || null;
+    try {
+      if (pendingTransfer) {
+        window.sessionStorage.setItem(TRANSFER_SESSION_KEY, JSON.stringify(pendingTransfer));
+      } else {
+        window.sessionStorage.removeItem(TRANSFER_SESSION_KEY);
+      }
+    } catch (ePts) { /* ignore */ }
+  }
+
+  function transferApiPost(bodyObj, cb) {
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', './api/transfer', true);
+    xhr.timeout = 12000;
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4) { return; }
+      var data = null;
+      try { data = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch (eP) { data = null; }
+      if (xhr.status >= 200 && xhr.status < 300 && data) {
+        cb(null, data);
+      } else {
+        var msg = (data && data.error) ? data.error : (xhr.status === 0 ? 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ (การย้ายเครื่องต้องต่อเน็ตเพื่อกันไอดีซ้ำ)' : ('เซิร์ฟเวอร์ขัดข้อง (' + xhr.status + ')'));
+        cb(msg, data);
+      }
+    };
+    xhr.ontimeout = function () { cb('เชื่อมต่อช้าเกินไป กรุณาลองใหม่อีกครั้ง', null); };
+    xhr.onerror = function () { cb('เชื่อมต่ออินเทอร์เน็ตไม่ได้ (การย้ายเครื่องต้องต่อเน็ตเพื่อกันไอดีซ้ำ)', null); };
+    xhr.send(JSON.stringify(bodyObj));
+  }
+
+  function buildExportBundle() {
+    var act = getActiveProfile();
+    return {
+      app: 'phasomsip_grandma',
+      v: 5,
+      exportedAt: Date.now(),
+      name: act ? act.name : 'ผู้เล่น 1',
+      avatar: normalizeAvatarKey(act ? act.avatar : PROFILE_AVATARS[0]),
+      data: extractCurrentStatePayload()
+    };
+  }
+
+  function wipeTransferredProfileFromOldDevice() {
+    var act = getActiveProfile();
+    if (!act) { return; }
+    if (profileStore.profiles.length > 1) {
+      // Remove ONLY the transferred profile and switch cleanly to another remaining profile!
+      var kept = [];
+      var pi;
+      for (pi = 0; pi < profileStore.profiles.length; pi++) {
+        if (profileStore.profiles[pi].id !== act.id) {
+          kept.push(profileStore.profiles[pi]);
+        }
+      }
+      profileStore.profiles = kept;
+      profileStore.activeId = kept[0].id;
+      applyProfileDataToState(kept[0].data);
+    } else {
+      // Only 1 profile on this device -> wipe it cleanly back to fresh starter state (100 ฿, no save, starter items only!)
+      var fresh = buildDefaultProfileData(100, !!state.settings.seniorMode);
+      fresh.hasSave = false;
+      act.name = 'ผู้เล่น 1';
+      act.avatar = PROFILE_AVATARS[0];
+      act.data = fresh;
+      applyProfileDataToState(fresh);
+    }
+    saveData();
+    syncSeniorModeUI();
+    syncProfileHeaderBadges();
+    syncTitleUI();
+    syncLobbyUI();
+  }
+
+  function restoreBundleIntoThisDevice(bundle, statusPrefix) {
+    if (!bundle || !bundle.data) { return; }
+    var act = getActiveProfile();
+    var targetProfile = null;
+    // If current active profile already has progress AND there's room (< MAX_PROFILES), add as a new profile so we never overwrite another family member!
+    if (act && state.hasSave && profileStore.profiles.length < MAX_PROFILES) {
+      var newId = 'p_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+      targetProfile = {
+        id: newId,
+        name: String(bundle.name || 'ผู้เล่นย้ายมา').slice(0, 14),
+        avatar: normalizeAvatarKey(bundle.avatar),
+        data: bundle.data
+      };
+      profileStore.profiles.push(targetProfile);
+      profileStore.activeId = newId;
+    } else if (act) {
+      act.name = String(bundle.name || act.name || 'ผู้เล่น 1').slice(0, 14);
+      act.avatar = normalizeAvatarKey(bundle.avatar || act.avatar);
+      act.data = bundle.data;
+      targetProfile = act;
+    }
+    applyProfileDataToState(bundle.data);
+    state.hasSave = true;
+    saveData();
+    syncSeniorModeUI();
+    syncProfileHeaderBadges();
+    syncTitleUI();
+    syncLobbyUI();
+    if (dom.saveImportStatus) {
+      dom.saveImportStatus.className = 'transfer-status is-ok';
+      dom.saveImportStatus.textContent = '\u2705 ' + statusPrefix + ' "' + (targetProfile ? targetProfile.name : 'ผู้เล่น') + '" สำเร็จ! (เงิน ' + state.playerScore + ' ฿ • ชนะ ' + state.totalWins + ' ตา)';
+    }
+    renderAnalyticsModal();
+    sfxCoinClink();
+    sfxWin();
+    showDragToast('\u2705 ' + statusPrefix + 'สำเร็จแล้ว!', 'ok');
+  }
+
+  function copyStringSafe(text, label) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text);
+        showDragToast('\uD83D\uDCCB คัดลอก' + label + 'เรียบร้อยแล้ว!', 'ok');
+        return;
+      }
+    } catch (eC) { /* fallback */ }
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showDragToast('\uD83D\uDCCB คัดลอก' + label + 'เรียบร้อยแล้ว!', 'ok');
+    } catch (eC2) {
+      window.prompt('คัดลอก' + label + ':', text);
+    }
+    document.body.removeChild(ta);
+  }
+
+  function renderTransferBoxUI() {
+    loadPendingTransfer();
+    if (!dom.transferIdleBox || !dom.transferActiveBox) { return; }
+    if (pendingTransfer && pendingTransfer.expiresAt > Date.now()) {
+      dom.transferIdleBox.className = 'hidden';
+      dom.transferActiveBox.className = 'transfer-active-box';
+      if (dom.transferCodeDisplay) {
+        var cStr = String(pendingTransfer.code || '');
+        dom.transferCodeDisplay.textContent = (cStr.length === 6) ? (cStr.slice(0, 3) + ' ' + cStr.slice(3)) : cStr;
+      }
+      if (dom.transferActiveMeta) {
+        var minsLeft = Math.max(1, Math.ceil((pendingTransfer.expiresAt - Date.now()) / 60000));
+        dom.transferActiveMeta.textContent = 'ล้าง "' + pendingTransfer.name + '" จากเครื่องนี้แล้ว • เหลือเวลา ' + minsLeft + ' นาที (รับได้ 1 ครั้ง)';
+      }
+    } else {
+      dom.transferIdleBox.className = '';
+      dom.transferActiveBox.className = 'transfer-active-box hidden';
+    }
+  }
+
+  function renderAnalyticsModal() {
+    if (!dom.analyticsOverlay) { return; }
+    var tab = currentAnalyticsTab || 'stats';
+    if (dom.analyticsTabs) {
+      var tabs = dom.analyticsTabs.querySelectorAll('.shop-tab-btn');
+      var t;
+      for (t = 0; t < tabs.length; t++) {
+        tabs[t].className = 'shop-tab-btn' + (tabs[t].getAttribute('data-atab') === tab ? ' active' : '');
+      }
+    }
+    if (dom.analyticsPanelStats) {
+      dom.analyticsPanelStats.className = 'analytics-panel' + (tab === 'stats' ? '' : ' hidden');
+    }
+    if (dom.analyticsPanelTransfer) {
+      dom.analyticsPanelTransfer.className = 'analytics-panel' + (tab === 'transfer' ? '' : ' hidden');
+    }
+
+    var act = getActiveProfile();
+    var st = state.stats || buildDefaultStats();
+    var walletCash = getActiveWalletCashForShop();
+    var wins = Math.max(0, state.totalWins || 0);
+    var totalGames = Math.max(wins, st.totalGames || 0, wins + (st.losses || 0) + (st.draws || 0));
+    var winRate = (totalGames > 0) ? Math.round((wins / totalGames) * 100) : 0;
+    var rank = getPlayerRank(wins, state.trophies, state.bestNetWorth);
+    var ownedTotal = getOwnedCountByType('deck') + getOwnedCountByType('back') + getOwnedCountByType('table');
+    var allTotal = DECK_CATALOG.length + BACK_CATALOG.length + TABLE_CATALOG.length;
+
+    if (dom.anAvatar) { applyAvatarMedallion(dom.anAvatar, act ? act.avatar : PROFILE_AVATARS[0], 'av-lg'); }
+    if (dom.anName) { dom.anName.textContent = act ? act.name : 'ผู้เล่น 1'; }
+    if (dom.anRank) { dom.anRank.textContent = rank.icon + ' ' + rank.title; }
+    if (dom.anStreakLine) {
+      dom.anStreakLine.textContent = '\uD83D\uDD25 ชนะรวดตอนนี้: ' + (st.winStreak || 0) + ' ตา • สถิติชนะรวดสูงสุด: ' + (st.bestStreak || 0) + ' ตา';
+    }
+    if (dom.anWinrate) { dom.anWinrate.textContent = winRate + '%'; }
+    if (dom.anGamesSub) { dom.anGamesSub.textContent = 'ชนะ ' + wins + ' / เล่น ' + totalGames + ' ตา'; }
+    if (dom.anCash) { dom.anCash.textContent = walletCash + ' ฿'; }
+    if (dom.anBestSub) { dom.anBestSub.textContent = 'สูงสุดตลอดกาล ' + (state.bestNetWorth || walletCash) + ' ฿'; }
+    if (dom.anTrophies) { dom.anTrophies.textContent = '\uD83C\uDFC6 ' + (state.trophies || 0); }
+    if (dom.anItemsSub) { dom.anItemsSub.textContent = 'ของแต่งโต๊ะ ' + ownedTotal + '/' + allTotal + ' ชิ้น'; }
+
+    if (dom.anHandGrid) {
+      var rows = [
+        { icon: '\u2B50', label: 'น็อคถก (2×)',       val: st.thokWins || 0,  unit: 'ครั้ง' },
+        { icon: '\uD83C\uDCCF', label: 'น็อคกิน (1×)',  val: st.kinWins || 0,   unit: 'ครั้ง' },
+        { icon: '\uD83D\uDC51', label: 'ตองตอนแจก (3×)', val: st.tongCount || 0, unit: 'ครั้ง' },
+        { icon: '\uD83D\uDC8E', label: 'ดอกล้วน (4×)',  val: st.flushWins || 0, unit: 'ครั้ง' },
+        { icon: '\uD83D\uDD25', label: 'ไพ่ขอบล้วน (5×)', val: st.courtWins || 0, unit: 'ครั้ง' },
+        { icon: '\uD83C\uDFAF', label: 'ชนะรวดสูงสุด',  val: st.bestStreak || 0, unit: 'ตาติด' }
+      ];
+      dom.anHandGrid.innerHTML = '';
+      var ri;
+      for (ri = 0; ri < rows.length; ri++) {
+        var cEl = document.createElement('div');
+        cEl.className = 'an-hand-card';
+        cEl.innerHTML = '<div class="an-hand-icon">' + rows[ri].icon + '</div>' +
+          '<div class="an-hand-label">' + rows[ri].label + '</div>' +
+          '<div class="an-hand-val">' + rows[ri].val + ' <span>' + rows[ri].unit + '</span></div>';
+        dom.anHandGrid.appendChild(cEl);
+      }
+    }
+
+    if (tab === 'transfer') {
+      renderTransferBoxUI();
+    }
+  }
+
+  function openAnalyticsModal(tab) {
+    currentAnalyticsTab = (tab === 'transfer') ? 'transfer' : 'stats';
+    if (dom.saveImportStatus) { dom.saveImportStatus.className = 'transfer-status hidden'; }
+    renderAnalyticsModal();
+    if (dom.analyticsOverlay) { dom.analyticsOverlay.className = 'overlay'; }
+  }
+
+  function closeAnalyticsModal() {
+    if (dom.analyticsOverlay) { dom.analyticsOverlay.className = 'overlay hidden'; }
+  }
+
   function bindEvents() {
     document.addEventListener('touchstart', function unlockTouch() {
       unlockAudio();
@@ -7313,6 +7753,180 @@
         openShopModal(state.shopTab || 'deck');
       };
     }
+    if (dom.btnLobbyStats) {
+      dom.btnLobbyStats.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        openAnalyticsModal('stats');
+      };
+    }
+    if (dom.btnProfileOpenAnalytics) {
+      dom.btnProfileOpenAnalytics.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        closeProfileModal();
+        openAnalyticsModal('stats');
+      };
+    }
+    if (dom.btnCloseAnalytics) {
+      dom.btnCloseAnalytics.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        closeAnalyticsModal();
+      };
+    }
+    if (dom.analyticsTabs) {
+      var aTabBtns = dom.analyticsTabs.querySelectorAll('.shop-tab-btn');
+      for (i = 0; i < aTabBtns.length; i++) {
+        (function (ab) {
+          ab.onclick = function () {
+            unlockAudio();
+            sfxSelect();
+            currentAnalyticsTab = ab.getAttribute('data-atab') || 'stats';
+            renderAnalyticsModal();
+          };
+        })(aTabBtns[i]);
+      }
+    }
+    if (dom.btnCreateTransfer) {
+      dom.btnCreateTransfer.onclick = function () {
+        if (transferBusy) { return; }
+        unlockAudio();
+        sfxSelect();
+        var bundle = buildExportBundle();
+        transferBusy = true;
+        dom.btnCreateTransfer.disabled = true;
+        dom.btnCreateTransfer.textContent = 'กำลังสร้างรหัส 6 หลัก...';
+        if (dom.saveImportStatus) { dom.saveImportStatus.className = 'transfer-status hidden'; }
+        transferApiPost({ action: 'create', bundle: bundle }, function (err, data) {
+          transferBusy = false;
+          dom.btnCreateTransfer.disabled = false;
+          dom.btnCreateTransfer.textContent = '\uD83D\uDCE4 สร้างรหัสย้าย 6 หลัก (ล้างเครื่องนี้ทันที)';
+          if (err || !data || !data.code) {
+            sfxInvalid();
+            if (dom.saveImportStatus) {
+              dom.saveImportStatus.className = 'transfer-status is-err';
+              dom.saveImportStatus.textContent = '\u26A0\uFE0F ' + (err || 'สร้างรหัสไม่สำเร็จ');
+            }
+            return;
+          }
+          // Save pending cancel handle in sessionStorage & IMMEDIATELY wipe profile from old device!
+          savePendingTransfer({
+            code: data.code,
+            cancelToken: data.cancelToken,
+            expiresAt: data.expiresAt,
+            name: bundle.name
+          });
+          wipeTransferredProfileFromOldDevice();
+          sfxCoinClink();
+          renderAnalyticsModal();
+          if (dom.saveImportStatus) {
+            dom.saveImportStatus.className = 'transfer-status is-ok';
+            dom.saveImportStatus.textContent = '\u2705 สร้างรหัส ' + data.code + ' และล้างโปรไฟล์ออกจากเครื่องนี้แล้ว! กรอกรหัสนี้ในเครื่องใหม่ได้เลย';
+          }
+        });
+      };
+    }
+    if (dom.btnCopySaveCode) {
+      dom.btnCopySaveCode.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        if (pendingTransfer && pendingTransfer.code) {
+          copyStringSafe(pendingTransfer.code, 'รหัสย้ายเครื่อง ' + pendingTransfer.code);
+        }
+      };
+    }
+    if (dom.btnCancelTransfer) {
+      dom.btnCancelTransfer.onclick = function () {
+        if (transferBusy || !pendingTransfer) { return; }
+        unlockAudio();
+        sfxSelect();
+        transferBusy = true;
+        dom.btnCancelTransfer.disabled = true;
+        dom.btnCancelTransfer.textContent = 'กำลังดึงเซฟกลับ...';
+        transferApiPost({
+          action: 'cancel',
+          code: pendingTransfer.code,
+          cancelToken: pendingTransfer.cancelToken
+        }, function (err, data) {
+          transferBusy = false;
+          dom.btnCancelTransfer.disabled = false;
+          dom.btnCancelTransfer.textContent = '\u21A9\uFE0F ยกเลิกการย้าย (ดึงกลับ)';
+          if (err || !data || !data.bundle) {
+            sfxInvalid();
+            savePendingTransfer(null);
+            renderTransferBoxUI();
+            if (dom.saveImportStatus) {
+              dom.saveImportStatus.className = 'transfer-status is-err';
+              dom.saveImportStatus.textContent = '\u26A0\uFE0F ' + (err || 'ไม่สามารถดึงกลับได้ (เครื่องใหม่อาจรับไปแล้ว)');
+            }
+            return;
+          }
+          savePendingTransfer(null);
+          restoreBundleIntoThisDevice(data.bundle, 'ดึงเซฟกลับคืน');
+        });
+      };
+    }
+    if (dom.btnClaimTransfer) {
+      dom.btnClaimTransfer.onclick = function () {
+        if (transferBusy) { return; }
+        unlockAudio();
+        var rawCode = dom.transferClaimInput ? dom.transferClaimInput.value.replace(/\D/g, '') : '';
+        if (rawCode.length !== 6) {
+          sfxInvalid();
+          if (dom.saveImportStatus) {
+            dom.saveImportStatus.className = 'transfer-status is-err';
+            dom.saveImportStatus.textContent = '\u26A0\uFE0F กรุณากรอกรหัสย้ายเครื่อง 6 หลักให้ครบครับ';
+          }
+          return;
+        }
+        transferBusy = true;
+        dom.btnClaimTransfer.disabled = true;
+        dom.btnClaimTransfer.textContent = 'กำลังรับเซฟ...';
+        transferApiPost({ action: 'claim', code: rawCode }, function (err, data) {
+          transferBusy = false;
+          dom.btnClaimTransfer.disabled = false;
+          dom.btnClaimTransfer.textContent = '\uD83D\uDCE5 รับเซฟเลย!';
+          if (err || !data || !data.bundle) {
+            sfxInvalid();
+            if (dom.saveImportStatus) {
+              dom.saveImportStatus.className = 'transfer-status is-err';
+              dom.saveImportStatus.textContent = '\u26A0\uFE0F ' + (err || 'ไม่พบรหัสนี้');
+            }
+            return;
+          }
+          if (dom.transferClaimInput) { dom.transferClaimInput.value = ''; }
+          if (pendingTransfer && pendingTransfer.code === rawCode) {
+            savePendingTransfer(null);
+          }
+          restoreBundleIntoThisDevice(data.bundle, 'ย้ายเซฟเข้าเครื่องนี้');
+        });
+      };
+    }
+
+    // Game Speed Controls (Lobby Pills + In-Game HUD Cycle)
+    if (dom.lobbySpeedChoices) {
+      var spBtns = dom.lobbySpeedChoices.querySelectorAll('.mp-pill[data-speed]');
+      for (i = 0; i < spBtns.length; i++) {
+        (function (sb) {
+          sb.onclick = function () {
+            unlockAudio();
+            sfxSelect();
+            setGameSpeed(sb.getAttribute('data-speed'), false);
+          };
+        })(spBtns[i]);
+      }
+    }
+    if (dom.btnSpeed) {
+      dom.btnSpeed.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        var curIdx = GAME_SPEED_ORDER.indexOf(state.settings.gameSpeed || 'normal');
+        var nextKey = GAME_SPEED_ORDER[(curIdx + 1) % GAME_SPEED_ORDER.length];
+        setGameSpeed(nextKey, true);
+      };
+    }
+
     if (dom.btnStudioShop) {
       dom.btnStudioShop.onclick = function () {
         unlockAudio();
@@ -7869,6 +8483,20 @@
     window.playStudioVoice = playVoiceClips;
     window.stopStudioVoice = stopVoicePlayback;
     window.getBotEventVoiceKeys = getBotEventVoiceKeys;
+    window.notifyPlayerTurn = notifyPlayerTurn;
+    window.clearPlayerTurnTitle = clearPlayerTurnTitle;
+    window.getGameSpeedMult = getSpeedMult;
+    window.sfxDramaticPeekGlobal = sfxDramaticPeek;
+    window.toggleSeniorModeGlobal = function () {
+      unlockAudio();
+      sfxSelect();
+      state.settings.seniorMode = !state.settings.seniorMode;
+      saveData();
+      syncSeniorModeUI();
+      syncTitleUI();
+      syncLobbyUI();
+      return !!state.settings.seniorMode;
+    };
     window.getOwnedCosmetics = function () {
       var decks = [];
       var backs = [];
