@@ -1,11 +1,11 @@
 CACHE MANIFEST
-# Version 4.6.3 - Clear active redeem codes (keep input box ready)
+# Version 4.6.4 - Keep ONLY FEEM1000 and FEEM2000 one-time redeem codes
 
 CACHE:
 index.html
-style.css?v=463
-game.js?v=463
-multiplayer.js?v=463
+style.css?v=464
+game.js?v=464
+multiplayer.js?v=464
 assets/icon-152.png
 assets/icon-180.png
 assets/deck1.jpg
