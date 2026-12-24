@@ -43,7 +43,7 @@
     { key: 'deck11', name: 'ตัวต่อเลโก้', desc: 'ไพ่บล็อกตัวต่อ 3 มิติ อัศวิน-ราชินี-ราชา', price: 2000, badge: 'ใหม่' },
     { key: 'deck12', name: 'ริมทะเลซัมเมอร์', desc: 'ไพ่คลื่นทะเลสดใส ธีมพักร้อนสุดชิล', price: 2000, badge: 'ใหม่' },
     { key: 'deck13', name: 'GOT7 อากาเซ่', desc: 'ไพ่คอลเลกชัน GOT7 ครบ 7 เมมเบอร์และลายเซ็นสุดพิเศษ', price: 5000, badge: 'VIP' },
-    { key: 'deck14', name: 'Game of Thrones', desc: 'ไพ่มหาศึกชิงบัลลังก์ ครบ 4 ตระกูลใหญ่แห่งเวสเทอรอส', price: 5000, badge: 'VIP' }
+    { key: 'deck14', name: 'Game of Thrones', desc: 'ไพ่มหาศึกชิงบัลลังก์ ครบ 4 ตระกูลใหญ่แห่งเวสเทอรอส', price: 3000, badge: 'VIP' }
   ];
 
   var BACK_CATALOG = [
@@ -62,7 +62,7 @@
     { key: 'back_brick', name: 'ตัวต่อดำทอง', desc: 'หลังไพ่บล็อกตัวต่อสีดำตัดลายทองหรูหรา', price: 1000, badge: 'ใหม่' },
     { key: 'back_beach', name: 'เข็มทิศริมทะเล', desc: 'คลื่นสีฟ้าเข็มทิศหอยเชลล์และใบมะพร้าว', price: 1000, badge: 'ใหม่' },
     { key: 'back_got7', name: 'อากาเซ่ GOT7', desc: 'หลังไพ่นกอากาเซ่เขียวนีออนและมงกุฎ GOT7', price: 2000, badge: 'VIP' },
-    { key: 'back_got', name: 'บัลลังก์เหล็ก GOT', desc: 'หลังไพ่ตราสัญลักษณ์ 7 อาณาจักร Game of Thrones โลหะทองโบราณ', price: 2000, badge: 'VIP' }
+    { key: 'back_got', name: 'บัลลังก์เหล็ก GOT', desc: 'หลังไพ่ตราสัญลักษณ์ 7 อาณาจักร Game of Thrones โลหะทองโบราณ', price: 1000, badge: 'VIP' }
   ];
 
   var TABLE_CATALOG = [
