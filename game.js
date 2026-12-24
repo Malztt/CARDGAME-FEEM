@@ -1877,7 +1877,6 @@
     var jr = state.jokerRank;
     var dr = state.deadRank;
     var rankSeen = seenInfo ? seenInfo.rankSeen : {};
-    var suitSeen = seenInfo ? seenInfo.suitSeen : {};
 
     var liveJokers = Math.max(0, 4 - ((rankSeen[jr] || 0) + (ownRankCount[jr] || 0)));
     var evScore = 0;
@@ -1897,12 +1896,24 @@
     // 2. Exact 4x Flush unseen outs (when all 5 cards are same suit/joker)
     var flushOuts = 0;
     if (maxSuitReady >= 5) {
-      // Subtract dead card of this suit if not already seen/held (at most 1 dead card per suit)
-      var deadInSuitPenalty = (dr !== null && dr !== jr) ? 1 : 0;
-      flushOuts = Math.max(0, 13 - (suitSeen[bestSuitKey] || 0) - bestSuitCount - deadInSuitPenalty) + liveJokers;
+      flushOuts = countLiveFlushOuts(bestSuitKey, bestSuitCount, seenInfo, liveJokers);
       if (courtReady >= 5) {
         // Avoid double-counting unseen court cards of bestSuitKey + jokers
-        flushOuts = Math.max(0, flushOuts - Math.min(flushOuts, liveJokers + (14 - minCourtRank)));
+        var overlapCourtInSuit = 0;
+        var cardSeenMap = (seenInfo && seenInfo.cardSeen) ? seenInfo.cardSeen : {};
+        var ownCardMap = {};
+        var ci;
+        for (ci = 0; ci < cards.length; ci++) {
+          ownCardMap[cards[ci].rank + '_' + cards[ci].suit] = true;
+        }
+        for (rRank = minCourtRank; rRank <= 13; rRank++) {
+          if (rRank === jr || rRank === dr) { continue; }
+          var ck = rRank + '_' + bestSuitKey;
+          if (!cardSeenMap[ck] && !ownCardMap[ck]) {
+            overlapCourtInSuit++;
+          }
+        }
+        flushOuts = Math.max(0, flushOuts - liveJokers - overlapCourtInSuit);
       }
       evScore += flushOuts * 16; // 4x multiplier weight!
     }
@@ -1938,14 +1949,29 @@
     return evScore;
   }
 
+  function countLiveFlushOuts(bestSuitKey, bestSuitCount, seenInfo, liveJokers) {
+    var jr = state.jokerRank;
+    var dr = state.deadRank;
+    var suitSeen = (seenInfo && seenInfo.suitSeen) ? seenInfo.suitSeen : {};
+    var cardSeen = (seenInfo && seenInfo.cardSeen) ? seenInfo.cardSeen : {};
+    var totalNonJokerInSuit = (jr !== null) ? 12 : 13;
+    var jokerOfSuitSeen = (jr !== null && cardSeen[jr + '_' + bestSuitKey]) ? 1 : 0;
+    var nonJokerSuitSeen = Math.max(0, (suitSeen[bestSuitKey] || 0) - jokerOfSuitSeen);
+    var deadInSuitUnseen = (dr !== null && dr !== jr && !cardSeen[dr + '_' + bestSuitKey]) ? 1 : 0;
+    var nonJokerLiveSuit = Math.max(0, totalNonJokerInSuit - nonJokerSuitSeen - bestSuitCount - deadInSuitUnseen);
+    return nonJokerLiveSuit + liveJokers;
+  }
+
   function getVisibleDiscardedCounts() {
     // 100% FAIR: Only counts publicly visible cards (discards + face-up joker) — NEVER peeks at player hand or deck!
     var rankSeen = {};
     var suitSeen = { S: 0, H: 0, D: 0, C: 0 };
+    var cardSeen = {};
     function countCard(c) {
       if (!c) { return; }
       rankSeen[c.rank] = (rankSeen[c.rank] || 0) + 1;
       suitSeen[c.suit] = (suitSeen[c.suit] || 0) + 1;
+      cardSeen[c.rank + '_' + c.suit] = true;
     }
     var i, b;
     countCard(state.jokerCard);
@@ -1954,7 +1980,7 @@
       var bd = state.bots[b].discard || [];
       for (i = 0; i < bd.length; i++) { countCard(bd[i]); }
     }
-    return { rankSeen: rankSeen, suitSeen: suitSeen };
+    return { rankSeen: rankSeen, suitSeen: suitSeen, cardSeen: cardSeen };
   }
 
   function scoreFiveCardHand(cards, botObj, cachedSeenInfo) {
@@ -2143,9 +2169,10 @@
       // True Human-Like Fair Master AI: weighs live unseen outs + table threat + per-round tempo + natural human variance!
       var seenInfo = getVisibleDiscardedCounts();
       var liveJokers = Math.max(0, 4 - ((seenInfo.rankSeen[jr] || 0) + (ownRankCount[jr] || 0)));
-      var liveSuitOuts = Math.max(0, 13 - (seenInfo.suitSeen[bestSuitKey] || 0) - bestSuitCnt) + liveJokers;
+      var liveSuitOuts = countLiveFlushOuts(bestSuitKey, bestSuitCnt, seenInfo, liveJokers);
       var rRank, liveCourtOuts = liveJokers;
       for (rRank = minCourtRank; rRank <= 13; rRank++) {
+        if (rRank === jr) { continue; }
         liveCourtOuts += Math.max(0, 4 - ((seenInfo.rankSeen[rRank] || 0) + (ownRankCount[rRank] || 0)));
       }
 
