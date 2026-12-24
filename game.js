@@ -1189,7 +1189,7 @@
       return;
     }
     var xhr = new XMLHttpRequest();
-    xhr.open('GET', 'assets/voice/' + key + '.mp3?v=460', true);
+    xhr.open('GET', 'assets/voice/' + key + '.mp3?v=465', true);
     xhr.responseType = 'arraybuffer';
     xhr.onload = function () {
       if (xhr.status >= 200 && xhr.status < 300 && xhr.response) {
@@ -1235,7 +1235,7 @@
             voiceAudioEl.playbackRate = rateVal;
           } catch (eR) { /* ignore */ }
         };
-        voiceAudioEl.src = 'assets/voice/' + key + '.mp3?v=460';
+        voiceAudioEl.src = 'assets/voice/' + key + '.mp3?v=465';
         var pr = voiceAudioEl.play();
         if (pr && pr.catch) { pr.catch(function () { }); }
       } catch (eH) { /* ignore */ }
@@ -8644,7 +8644,7 @@
         if (dom.shopOverlay && dom.shopOverlay.className.indexOf('hidden') === -1) {
           renderShopModal();
         }
-        playVoiceClips(['theme_unlock'], 'ซื้อของแต่งโต๊ะใหม่แล้วจ้า!', 'excited');
+        playVoiceClips(['theme_unlock'], 'เย้! ปลดล็อคแล้วจ้า!', 'excited');
         showDragToast('\uD83C\uDF89 ซื้อ ' + item.name + ' สำเร็จ! (-' + item.price + ' ฿)', 'ok');
       };
     }
