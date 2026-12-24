@@ -1,12 +1,12 @@
 /* Service Worker for modern iOS / Android / Desktop PWA offline play
    (iPad Gen 2 / iOS 9.3.5 uses cache.appcache automatically and ignores sw.js) */
-var CACHE_NAME = 'phasomsip-grandma-v4.6.1';
+var CACHE_NAME = 'phasomsip-grandma-v4.6.2';
 var PRECACHE_URLS = [
   './',
   './index.html',
-  './style.css?v=461',
-  './game.js?v=461',
-  './multiplayer.js?v=461',
+  './style.css?v=462',
+  './game.js?v=462',
+  './multiplayer.js?v=462',
   './manifest.json',
   './assets/icon-152.png',
   './assets/icon-180.png',

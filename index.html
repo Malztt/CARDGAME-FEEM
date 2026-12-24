@@ -20,7 +20,7 @@
   <link rel="icon"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23124a32'/%3E%3Crect x='14' y='8' width='36' height='48' rx='6' fill='%23ffffff' stroke='%23d4af37' stroke-width='3'/%3E%3Ctext x='32' y='40' font-size='26' text-anchor='middle' fill='%23d62828'%3E%E2%99%A5%3C/text%3E%3C/svg%3E">
   <title>ไพ่ผสมสิบ (ฉบับคุณยาย)</title>
-  <link rel="stylesheet" href="style.css?v=461">
+  <link rel="stylesheet" href="style.css?v=462">
 </head>
 
 <body class="deck-1 back-red">
@@ -59,7 +59,7 @@
         </div>
         <button type="button" id="btn-title-fullscreen" class="hud-btn title-fs-btn" title="โหมดเต็มจอ">เต็มจอ</button>
         <div class="title-hero">
-          <div class="title-fan-art">
+          <div id="title-logo-fan" class="title-fan-art">
             <div class="title-fan-card tf-left">
               <div class="card card-preview sprite-face sprite-deck1" style="background-position: 0% 0%;"></div>
             </div>
@@ -71,8 +71,8 @@
             </div>
           </div>
 
-          <h1 class="title-main-heading">ไพ่ผสมสิบ</h1>
-          <div class="title-edition-pill">ฉบับคุณยาย &bull; v4.6.1</div>
+          <h1 id="title-logo-heading" class="title-main-heading">ไพ่ผสมสิบ</h1>
+          <div class="title-edition-pill">ฉบับคุณยาย &bull; v4.6.2</div>
           <div id="title-rank-row" class="title-rank-row">
             <span id="title-rank-badge" class="rank-badge-pill">&#127793; มือใหม่หัดจั่ว</span>
             <span id="title-streak-badge" class="streak-badge-pill hidden">&#128293; ชนะรวด 2 ตา</span>
@@ -876,7 +876,7 @@
 
           <div class="modal-actions">
             <button type="button" id="btn-result-lobby" class="btn btn-secondary">กลับหน้าแรก</button>
-            <button type="button" id="btn-borrow-in-result" class="btn btn-emerald hidden">ยืมเงินทุน (+100 ฿)</button>
+            <button type="button" id="btn-borrow-in-result" class="btn btn-emerald hidden">ยืมเงินทุนเล่นต่อ</button>
             <button type="button" id="btn-next-round" class="btn btn-gold btn-large">เริ่มตาต่อไป</button>
           </div>
         </div>
@@ -978,15 +978,43 @@
 
       <!-- Borrow Loan Modal (shown when Player has 0 Baht and starts next round) -->
       <div id="borrow-overlay" class="overlay hidden">
-        <div class="modal-card confirm-modal">
-          <img src="assets/money/note_100.png" alt="" class="borrow-note-img">
+        <div class="modal-card confirm-modal borrow-modal">
+          <img id="borrow-note-img" src="assets/money/note_100.png" alt="" class="borrow-note-img">
           <h2>เงินหน้าตักหมดแล้ว (0 ฿)</h2>
-          <p id="borrow-modal-desc">ขอยืมเงินทุนเพิ่ม <strong>+100 ฿</strong>
-            เพื่อเล่นต่อไหมครับ?<br>ยอดที่ยืมจะลงบัญชีหนี้ไว้และ <strong>หักคืนอัตโนมัติตอนชนะ</strong> (ไม่มีดอกเบี้ย)
-          </p>
+          <p id="borrow-modal-desc">เลือกจำนวนเงินทุนที่ต้องการยืม (<strong>100 – 1,000 ฿</strong>)<br>ลงบัญชีหนี้และ <strong>หักคืนอัตโนมัติตอนชนะ</strong> (ไม่มีดอกเบี้ย)</p>
+          <div class="borrow-picker-box">
+            <div class="borrow-preset-row" id="borrow-preset-row">
+              <button type="button" class="borrow-preset-btn active" data-loan="100">100 ฿</button>
+              <button type="button" class="borrow-preset-btn" data-loan="300">300 ฿</button>
+              <button type="button" class="borrow-preset-btn" data-loan="500">500 ฿</button>
+              <button type="button" class="borrow-preset-btn" data-loan="1000">1,000 ฿</button>
+            </div>
+            <div class="borrow-stepper-row">
+              <button type="button" id="btn-borrow-minus" class="borrow-step-btn">&minus;100</button>
+              <div id="borrow-amount-val" class="borrow-amount-display">100 ฿</div>
+              <button type="button" id="btn-borrow-plus" class="borrow-step-btn">+100</button>
+            </div>
+            <input type="range" id="borrow-amount-slider" class="borrow-slider" min="100" max="1000" step="100" value="100">
+          </div>
           <div class="modal-actions">
             <button type="button" id="btn-borrow-home" class="btn btn-secondary">กลับหน้าแรก</button>
             <button type="button" id="btn-confirm-borrow" class="btn btn-gold btn-large">ยืมเงิน +100 ฿ เล่นต่อ</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Secret Redeem Code Modal (tap Title Logo 5 times) -->
+      <div id="secret-code-overlay" class="overlay hidden">
+        <div class="modal-card confirm-modal secret-code-modal">
+          <div class="secret-code-icon">&#127873;</div>
+          <h2>กรอกโค้ดรับเงินทุน</h2>
+          <p class="secret-code-desc">ใส่โค้ดลับเพื่อรับเงินเข้ากระเป๋าโปรไฟล์นี้<br>(แต่ละโค้ดใช้ได้ 1 ครั้งต่อโปรไฟล์)</p>
+          <input type="text" id="secret-code-input" class="secret-code-input" maxlength="24" autocomplete="off"
+            autocapitalize="characters" spellcheck="false" placeholder="พิมพ์โค้ดที่นี่...">
+          <div id="secret-code-msg" class="secret-code-msg hidden"></div>
+          <div class="modal-actions">
+            <button type="button" id="btn-secret-code-close" class="btn btn-secondary">ปิด</button>
+            <button type="button" id="btn-secret-code-submit" class="btn btn-gold btn-large">รับเงินเลย!</button>
           </div>
         </div>
       </div>
@@ -1524,8 +1552,8 @@
     </div>
   </div>
 
-  <script src="game.js?v=461"></script>
-  <script src="multiplayer.js?v=461"></script>
+  <script src="game.js?v=462"></script>
+  <script src="multiplayer.js?v=462"></script>
 </body>
 
 </html>

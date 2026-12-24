@@ -312,6 +312,7 @@
     unlockedThemes: ['emerald'],
     ownedDecks: [],
     ownedBacks: [],
+    redeemedCodes: [],
     openCosmeticDrawer: null, // null | 'deck' | 'back' | 'table'
     shopTab: 'deck',          // 'deck' | 'back' | 'table'
     stats: buildDefaultStats(),
@@ -383,6 +384,8 @@
 
     // Title, Lobby & Pre-game Rules Screen
     dom.titleScreen = $('title-screen');
+    dom.titleLogoFan = $('title-logo-fan');
+    dom.titleLogoHeading = $('title-logo-heading');
     dom.titleContinuePanel = $('title-continue-panel');
     dom.titleFirstPanel = $('title-first-panel');
     dom.titleWealthIcon = $('title-wealth-icon');
@@ -616,9 +619,20 @@
     dom.btnTongContinue = $('btn-tong-continue');
 
     dom.borrowOverlay = $('borrow-overlay');
+    dom.borrowNoteImg = $('borrow-note-img');
     dom.borrowModalDesc = $('borrow-modal-desc');
+    dom.borrowPresetRow = $('borrow-preset-row');
+    dom.btnBorrowMinus = $('btn-borrow-minus');
+    dom.btnBorrowPlus = $('btn-borrow-plus');
+    dom.borrowAmountVal = $('borrow-amount-val');
+    dom.borrowAmountSlider = $('borrow-amount-slider');
     dom.btnBorrowHome = $('btn-borrow-home');
     dom.btnConfirmBorrow = $('btn-confirm-borrow');
+    dom.secretCodeOverlay = $('secret-code-overlay');
+    dom.secretCodeInput = $('secret-code-input');
+    dom.secretCodeMsg = $('secret-code-msg');
+    dom.btnSecretCodeClose = $('btn-secret-code-close');
+    dom.btnSecretCodeSubmit = $('btn-secret-code-submit');
 
     dom.rulesOverlay = $('rules-overlay');
     dom.btnCloseRules = $('btn-close-rules');
@@ -746,6 +760,7 @@
       unlockedThemes: (state.unlockedThemes && state.unlockedThemes.length > 0) ? state.unlockedThemes.slice() : ['emerald'],
       ownedDecks: (state.ownedDecks && state.ownedDecks.length > 0) ? state.ownedDecks.slice() : [],
       ownedBacks: (state.ownedBacks && state.ownedBacks.length > 0) ? state.ownedBacks.slice() : [],
+      redeemedCodes: (state.redeemedCodes && state.redeemedCodes.length > 0) ? state.redeemedCodes.slice() : [],
       stats: {
         totalGames: Math.max(st.totalGames || 0, state.totalWins || 0),
         losses: st.losses || 0,
@@ -780,6 +795,7 @@
     state.unlockedThemes = ['emerald'];
     state.ownedDecks = [];
     state.ownedBacks = [];
+    state.redeemedCodes = [];
     state.stats = buildDefaultStats();
     state.roundNum = 1;
     state.nextStarter = 'player';
@@ -829,6 +845,9 @@
     }
     if (parsed.ownedBacks && parsed.ownedBacks.length > 0) {
       state.ownedBacks = parsed.ownedBacks.slice();
+    }
+    if (parsed.redeemedCodes && parsed.redeemedCodes.length > 0) {
+      state.redeemedCodes = parsed.redeemedCodes.slice();
     }
     if (parsed.stats) {
       var parsedWins = Math.max(0, state.totalWins || 0);
@@ -2945,15 +2964,162 @@
     return 'assets/money/pouch.png';
   }
 
+  var selectedBorrowAmount = 100;
+  var pendingBorrowIncrementRound = false;
+
+  function formatBahtNumber(n) {
+    var s = String(Math.max(0, Math.floor(n || 0)));
+    return s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  function setBorrowModalAmount(amt) {
+    var v = parseInt(amt, 10);
+    if (isNaN(v)) { v = 100; }
+    v = Math.round(v / 100) * 100;
+    if (v < 100) { v = 100; }
+    if (v > 1000) { v = 1000; }
+    selectedBorrowAmount = v;
+
+    var fmt = formatBahtNumber(v);
+    if (dom.borrowAmountVal) { dom.borrowAmountVal.textContent = fmt + ' ฿'; }
+    if (dom.borrowAmountSlider) { dom.borrowAmountSlider.value = String(v); }
+    if (dom.btnBorrowMinus) { dom.btnBorrowMinus.disabled = (v <= 100); }
+    if (dom.btnBorrowPlus) { dom.btnBorrowPlus.disabled = (v >= 1000); }
+    if (dom.btnConfirmBorrow) { dom.btnConfirmBorrow.textContent = 'ยืมเงิน +' + fmt + ' ฿ เล่นต่อ'; }
+    if (dom.borrowNoteImg) {
+      dom.borrowNoteImg.src = (v >= 1000)
+        ? 'assets/money/note_1000.png'
+        : ((v >= 500) ? 'assets/money/note_500.png' : 'assets/money/note_100.png');
+    }
+    if (dom.borrowPresetRow) {
+      var btns = dom.borrowPresetRow.querySelectorAll('.borrow-preset-btn');
+      var i;
+      for (i = 0; i < btns.length; i++) {
+        var bVal = parseInt(btns[i].getAttribute('data-loan'), 10);
+        btns[i].className = 'borrow-preset-btn' + (bVal === v ? ' active' : '');
+      }
+    }
+  }
+
+  function openBorrowModal(incrementRound) {
+    pendingBorrowIncrementRound = !!incrementRound;
+    setBorrowModalAmount(selectedBorrowAmount || 100);
+    dom.resultOverlay.className = 'overlay hidden';
+    renderHud();
+    dom.borrowOverlay.className = 'overlay';
+  }
+
+  /* ---------------- SECRET REDEEM CODES (ONE-TIME USE PER PROFILE, TAP LOGO 5x) ---------------- */
+  var SECRET_REDEEM_CODES = {
+    'YAY500':     { amount: 500,   clearDebt: false, label: '+500 ฿' },
+    'FEEM1000':   { amount: 1000,  clearDebt: false, label: '+1,000 ฿' },
+    'FEEM2000':   { amount: 2000,  clearDebt: false, label: '+2,000 ฿' },
+    'GRANDMA999': { amount: 3000,  clearDebt: false, label: '+3,000 ฿' },
+    'FEEM5000':   { amount: 5000,  clearDebt: false, label: '+5,000 ฿' },
+    'SIAN2026':   { amount: 5000,  clearDebt: false, label: '+5,000 ฿' },
+    'LUCK8888':   { amount: 8888,  clearDebt: false, label: '+8,888 ฿' },
+    'GOLD10K':    { amount: 10000, clearDebt: false, label: '+10,000 ฿' },
+    'VIP25000':   { amount: 25000, clearDebt: false, label: '+25,000 ฿' },
+    'KING50K':    { amount: 50000, clearDebt: true,  label: '+50,000 ฿ (ล้างหนี้ฟรี!)' }
+  };
+
+  var logoTapCount = 0;
+  var logoTapTimer = null;
+
+  function showSecretCodeMessage(text, isOk) {
+    if (!dom.secretCodeMsg) { return; }
+    if (!text) {
+      dom.secretCodeMsg.className = 'secret-code-msg hidden';
+      dom.secretCodeMsg.textContent = '';
+      return;
+    }
+    dom.secretCodeMsg.className = 'secret-code-msg ' + (isOk ? 'ok' : 'err');
+    dom.secretCodeMsg.textContent = text;
+  }
+
+  function openSecretCodeModal() {
+    if (!dom.secretCodeOverlay) { return; }
+    if (dom.secretCodeInput) { dom.secretCodeInput.value = ''; }
+    showSecretCodeMessage('', false);
+    dom.secretCodeOverlay.className = 'overlay';
+    if (dom.secretCodeInput) {
+      window.setTimeout(function () {
+        try { dom.secretCodeInput.focus(); } catch (e) { }
+      }, 60);
+    }
+  }
+
+  function onTitleLogoSecretTap() {
+    logoTapCount += 1;
+    if (logoTapTimer) { window.clearTimeout(logoTapTimer); }
+    if (logoTapCount >= 5) {
+      logoTapCount = 0;
+      logoTapTimer = null;
+      unlockAudio();
+      sfxCoinClink();
+      openSecretCodeModal();
+      return;
+    }
+    logoTapTimer = window.setTimeout(function () {
+      logoTapCount = 0;
+      logoTapTimer = null;
+    }, 2500);
+  }
+
+  function submitSecretRedeemCode() {
+    unlockAudio();
+    var raw = dom.secretCodeInput ? dom.secretCodeInput.value : '';
+    var code = String(raw || '').replace(/\s+/g, '').toUpperCase();
+    if (!code) {
+      sfxInvalid();
+      showSecretCodeMessage('กรุณาพิมพ์โค้ดก่อนครับ', false);
+      return;
+    }
+    var reward = SECRET_REDEEM_CODES[code];
+    if (!reward) {
+      sfxInvalid();
+      showSecretCodeMessage('ไม่พบโค้ดนี้ หรือพิมพ์ไม่ถูกต้อง', false);
+      return;
+    }
+    if (!state.redeemedCodes) { state.redeemedCodes = []; }
+    if (state.redeemedCodes.indexOf(code) !== -1) {
+      sfxInvalid();
+      showSecretCodeMessage('โค้ดนี้ถูกใช้งานไปแล้ว! (ใช้ได้ครั้งเดียว)', false);
+      return;
+    }
+
+    state.redeemedCodes.push(code);
+    state.hasSave = true;
+    state.playerScore = Math.max(0, (state.playerScore || 0) + reward.amount);
+    if (reward.clearDebt) {
+      state.playerDebt = 0;
+    }
+    var curNet = getNetWorth();
+    if (curNet > state.bestNetWorth) {
+      state.bestNetWorth = curNet;
+    }
+    lastDisplayedPlayerCash = state.playerScore;
+    saveData();
+    syncTitleUI();
+    syncLobbyUI();
+    renderHud();
+    sfxWin();
+    sfxCoinClink();
+    if (dom.secretCodeInput) { dom.secretCodeInput.value = ''; }
+    showSecretCodeMessage('\uD83C\uDF89 รับเงิน ' + reward.label + ' สำเร็จ! (ยอดเงินตอนนี้ ' + formatBahtNumber(state.playerScore) + ' ฿)', true);
+  }
+
   function borrowLoan(amount) {
-    var loan = amount || 100;
+    var loan = parseInt(amount, 10);
+    if (isNaN(loan) || loan < 100) { loan = 100; }
+    if (loan > 1000) { loan = 1000; }
     state.playerScore += loan;
     state.playerDebt += loan;
     saveData();
     sfxCoinClink();
     renderHud();
     bounceCashMat(dom.playerMoneyPile);
-    showDragToast('ยืมเงินทุน +' + loan + ' ฿ แล้ว (หนี้ค้างรวม ' + state.playerDebt + ' ฿ — หักคืนตอนชนะ)', 'normal');
+    showDragToast('ยืมเงินทุน +' + formatBahtNumber(loan) + ' ฿ แล้ว (หนี้ค้างรวม ' + formatBahtNumber(state.playerDebt) + ' ฿ — หักคืนตอนชนะ)', 'normal');
   }
 
   function startFreshSave(startCash) {
@@ -5453,11 +5619,9 @@
       var botSwapped = false;
       var swapNotices = [];
     } else {
-      // If Player has 0 Baht cash on table, prompt to borrow +100 Baht first!
+      // If Player has 0 Baht cash on table, prompt to borrow 100-1,000 Baht first!
       if (state.playerScore <= 0) {
-        dom.resultOverlay.className = 'overlay hidden';
-        renderHud();
-        dom.borrowOverlay.className = 'overlay';
+        openBorrowModal(incrementRound);
         return;
       }
 
@@ -8658,15 +8822,50 @@
 
     dom.btnBorrowInResult.onclick = function () {
       unlockAudio();
-      borrowLoan(100);
-      dom.resultOverlay.className = 'overlay hidden';
-      startNewRound(true);
+      sfxSelect();
+      openBorrowModal(true);
     };
+    if (dom.borrowPresetRow) {
+      var bPresets = dom.borrowPresetRow.querySelectorAll('.borrow-preset-btn');
+      var bpi;
+      for (bpi = 0; bpi < bPresets.length; bpi++) {
+        (function (btn) {
+          btn.onclick = function () {
+            unlockAudio();
+            sfxSelect();
+            setBorrowModalAmount(parseInt(btn.getAttribute('data-loan'), 10));
+          };
+        })(bPresets[bpi]);
+      }
+    }
+    if (dom.btnBorrowMinus) {
+      dom.btnBorrowMinus.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        setBorrowModalAmount(selectedBorrowAmount - 100);
+      };
+    }
+    if (dom.btnBorrowPlus) {
+      dom.btnBorrowPlus.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        setBorrowModalAmount(selectedBorrowAmount + 100);
+      };
+    }
+    if (dom.borrowAmountSlider) {
+      var onBorrowSlide = function () {
+        setBorrowModalAmount(parseInt(dom.borrowAmountSlider.value, 10));
+      };
+      dom.borrowAmountSlider.oninput = onBorrowSlide;
+      dom.borrowAmountSlider.onchange = onBorrowSlide;
+    }
     dom.btnConfirmBorrow.onclick = function () {
       unlockAudio();
-      borrowLoan(100);
+      borrowLoan(selectedBorrowAmount);
       dom.borrowOverlay.className = 'overlay hidden';
-      startNewRound(false);
+      var shouldInc = pendingBorrowIncrementRound;
+      pendingBorrowIncrementRound = false;
+      startNewRound(shouldInc);
     };
     dom.btnBorrowHome.onclick = function () {
       unlockAudio();
@@ -8674,6 +8873,28 @@
       dom.borrowOverlay.className = 'overlay hidden';
       showLobby();
     };
+
+    if (dom.titleLogoFan) { dom.titleLogoFan.onclick = onTitleLogoSecretTap; }
+    if (dom.titleLogoHeading) { dom.titleLogoHeading.onclick = onTitleLogoSecretTap; }
+    if (dom.btnSecretCodeClose) {
+      dom.btnSecretCodeClose.onclick = function () {
+        unlockAudio();
+        sfxSelect();
+        if (dom.secretCodeOverlay) { dom.secretCodeOverlay.className = 'overlay hidden'; }
+      };
+    }
+    if (dom.btnSecretCodeSubmit) {
+      dom.btnSecretCodeSubmit.onclick = submitSecretRedeemCode;
+    }
+    if (dom.secretCodeInput) {
+      dom.secretCodeInput.onkeydown = function (ev) {
+        var e = ev || window.event;
+        if ((e.keyCode || e.which) === 13) {
+          if (e.preventDefault) { e.preventDefault(); }
+          submitSecretRedeemCode();
+        }
+      };
+    }
 
     if (dom.btnTongContinue) {
       dom.btnTongContinue.onclick = function () {
