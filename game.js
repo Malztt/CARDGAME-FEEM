@@ -2135,9 +2135,9 @@
       else if (tempo === 'hunter') { pMult *= 1.38; }
       else { pMult *= 1.14; }
 
-      // Cut-off instinct: if an opponent actually passed or shows strong 4x/5x tells, take the guaranteed win to stop them!
-      // (~7% human greed slip: occasionally pushes anyway like a real player)
-      var humanGreedSlip = (Math.random() < 0.07);
+      // Cut-off instinct: if an opponent shows strong 4x/5x tells, take the guaranteed win to stop them!
+      // (~12% human greed slip: occasionally pushes anyway like a real player)
+      var humanGreedSlip = (Math.random() < 0.12);
       var threatCut = 1.0;
       if (maxThreat >= 0.55 && !humanGreedSlip) {
         threatCut = 0.25;
@@ -2253,8 +2253,8 @@
     var seenInfo = (trueMaster || state.settings.mode === 'normal' || state.settings.mode === 'knockout')
       ? getVisibleDiscardedCounts()
       : null;
-    // Human-like imperfection (~8% per turn): occasionally focuses only on own hand and forgets to block!
-    var humanSlip = (!isEvalOnly && trueMaster && Math.random() < 0.08);
+    // Human-like imperfection (~15% per turn): occasionally focuses only on own hand and forgets to block!
+    var humanSlip = (!isEvalOnly && trueMaster && Math.random() < 0.15);
 
     for (i = 0; i < hand6.length; i++) {
       if (excludeCardId && hand6[i] && hand6[i].id === excludeCardId) {
@@ -2269,9 +2269,9 @@
       if (isJoker(hand6[i])) { sc -= (trueMaster ? 46 : 38); }
       if (trueMaster) {
         sc += evaluateDefensiveDiscardScore(hand6[i], botObj, seenInfo, humanSlip);
-        // Gentle close-call human judgment jitter (±2..5 pts triangular) so close 50/50 choices feel organic, never robotic
+        // Gentle close-call human judgment jitter (±3..7 pts triangular) so close 50/50 choices feel organic, never robotic
         if (!isEvalOnly && !isDead(hand6[i]) && !isJoker(hand6[i])) {
-          sc += (Math.random() - Math.random()) * 5;
+          sc += (Math.random() - Math.random()) * 7;
         }
       }
       if (preferLastOnTie && i === hand6.length - 1) {
