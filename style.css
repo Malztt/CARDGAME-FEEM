@@ -8092,6 +8092,12 @@ body.senior-mode .mp-opp-panel .mp-opp-name {
   border-color: #8ce652;
 }
 
+.sprite-deck14 {
+  background-image: url("assets/deck14.jpg");
+  background-color: #14181e;
+  border-color: #c8a256;
+}
+
 /* --- 2. 8 NEW SHOP CARD BACKS (6 in backs2.jpg + 2 custom singles!) --- */
 .sprite-back.back-pos-back_thai,
 .sprite-back.back-pos-back_phoenix,
@@ -8155,6 +8161,15 @@ body.senior-mode .mp-opp-panel .mp-opp-name {
   background-position: center center;
   background-color: #ffffff;
   border-color: #8ce652;
+}
+
+.sprite-back.back-pos-back_got {
+  background-image: url("assets/back_got.jpg");
+  background-size: 100% 100%;
+  -webkit-background-size: 100% 100%;
+  background-position: center center;
+  background-color: #14181e;
+  border-color: #c8a256;
 }
 
 /* --- 3. 4 NEW SHOP TABLE FELT THEMES --- */

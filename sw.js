@@ -1,12 +1,12 @@
 /* Service Worker for modern iOS / Android / Desktop PWA offline play
    (iPad Gen 2 / iOS 9.3.5 uses cache.appcache automatically and ignores sw.js) */
-var CACHE_NAME = 'phasomsip-grandma-v4.6.6';
+var CACHE_NAME = 'phasomsip-grandma-v4.6.7';
 var PRECACHE_URLS = [
   './',
   './index.html',
-  './style.css?v=466',
-  './game.js?v=466',
-  './multiplayer.js?v=466',
+  './style.css?v=467',
+  './game.js?v=467',
+  './multiplayer.js?v=467',
   './manifest.json',
   './assets/icon-152.png',
   './assets/icon-180.png',
@@ -25,11 +25,13 @@ var PRECACHE_URLS = [
   './assets/deck11.jpg',
   './assets/deck12.jpg',
   './assets/deck13.jpg',
+  './assets/deck14.jpg',
   './assets/backs.jpg',
   './assets/backs2.jpg',
   './assets/back_brick.jpg',
   './assets/back_beach.jpg',
   './assets/back_got7.jpg',
+  './assets/back_got.jpg',
   './assets/money/note_20.png',
   './assets/money/note_50.png',
   './assets/money/note_100.png',
