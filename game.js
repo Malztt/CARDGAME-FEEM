@@ -3011,8 +3011,9 @@
 
   /* ---------------- SECRET REDEEM CODES (ONE-TIME USE PER PROFILE, TAP LOGO 5x) ---------------- */
   var SECRET_REDEEM_CODES = {
-    'FEEM1000': { amount: 1000, clearDebt: false, label: '+1,000 ฿' },
-    'FEEM2000': { amount: 2000, clearDebt: false, label: '+2,000 ฿' }
+    'FEEM1000':    { amount: 1000, clearDebt: false, label: '+1,000 ฿' },
+    'FEEM2000':    { amount: 2000, clearDebt: false, label: '+2,000 ฿' },
+    'GRANDMA5555': { amount: 5555, clearDebt: false, label: '+5,555 ฿' }
   };
 
   var logoTapCount = 0;
