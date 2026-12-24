@@ -3010,18 +3010,7 @@
   }
 
   /* ---------------- SECRET REDEEM CODES (ONE-TIME USE PER PROFILE, TAP LOGO 5x) ---------------- */
-  var SECRET_REDEEM_CODES = {
-    'YAY500':     { amount: 500,   clearDebt: false, label: '+500 ฿' },
-    'FEEM1000':   { amount: 1000,  clearDebt: false, label: '+1,000 ฿' },
-    'FEEM2000':   { amount: 2000,  clearDebt: false, label: '+2,000 ฿' },
-    'GRANDMA999': { amount: 3000,  clearDebt: false, label: '+3,000 ฿' },
-    'FEEM5000':   { amount: 5000,  clearDebt: false, label: '+5,000 ฿' },
-    'SIAN2026':   { amount: 5000,  clearDebt: false, label: '+5,000 ฿' },
-    'LUCK8888':   { amount: 8888,  clearDebt: false, label: '+8,888 ฿' },
-    'GOLD10K':    { amount: 10000, clearDebt: false, label: '+10,000 ฿' },
-    'VIP25000':   { amount: 25000, clearDebt: false, label: '+25,000 ฿' },
-    'KING50K':    { amount: 50000, clearDebt: true,  label: '+50,000 ฿ (ล้างหนี้ฟรี!)' }
-  };
+  var SECRET_REDEEM_CODES = {};
 
   var logoTapCount = 0;
   var logoTapTimer = null;
