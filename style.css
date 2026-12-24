@@ -6684,11 +6684,12 @@ body.table-teak .studio-preview-stage {
 /* --- 3. 3-COLUMN MODE CARDS (EASY / NORMAL / MASTER AI) --- */
 .mode-choices .mode-card {
   width: 32%;
-  padding: 10px 6px;
+  padding: 12px 6px;
 }
 
 .mode-choices .mode-title {
   font-size: 16px;
+  margin-bottom: 0;
 }
 
 .mode-choices .mode-sub {
@@ -6824,6 +6825,12 @@ body.table-teak .studio-preview-stage {
   background-color: rgba(26, 98, 132, 0.74);
   color: #d6f4ff;
   border-color: #7ad3f8;
+}
+
+.bot-style-master {
+  background-color: rgba(88, 32, 138, 0.86);
+  color: #ffe89e;
+  border-color: #f3c95b;
 }
 
 .bot-avatar-dot {

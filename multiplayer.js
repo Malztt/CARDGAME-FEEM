@@ -569,14 +569,21 @@
   }
 
   function autoSortEasy() {
-    var pairsIdx = findBestPartialPairs(mp.handOrder);
+    // Keep Joker cards free (never auto-paired) so player can save or manually drag them onto any card
+    var nonJokers = [];
+    var i;
+    for (i = 0; i < mp.handOrder.length; i++) {
+      if (!isJoker(mp.handOrder[i])) {
+        nonJokers.push(mp.handOrder[i]);
+      }
+    }
+    var pairsIdx = findBestPartialPairs(nonJokers);
     var list = [];
     var used = {};
     var sorted = [];
-    var i;
     for (i = 0; i < pairsIdx.length; i++) {
-      var cA = mp.handOrder[pairsIdx[i][0]];
-      var cB = mp.handOrder[pairsIdx[i][1]];
+      var cA = nonJokers[pairsIdx[i][0]];
+      var cB = nonJokers[pairsIdx[i][1]];
       list.push([cA.id, cB.id]);
       sorted.push(cA);
       sorted.push(cB);
@@ -1482,15 +1489,13 @@
     // Real-time sync of online winnings / losses directly back into your real local profile wallet (NO debt in online mode!)
     var mePl = (room.players && room.players[room.mySeat]) ? room.players[room.mySeat] : null;
     if (mePl && room.status === 'PLAYING') {
-      var prevWins = (typeof mp.lastSyncedWins === 'number') ? mp.lastSyncedWins : mePl.wins;
-      var winDiff = Math.max(0, (mePl.wins || 0) - prevWins);
-      if (mp.lastSyncedCash !== mePl.cash || winDiff > 0) {
+      if (mp.lastSyncedCash !== mePl.cash) {
         mp.lastSyncedCash = mePl.cash;
-        mp.lastSyncedWins = mePl.wins || 0;
         if (typeof window.syncOnlineWalletToProfile === 'function') {
-          window.syncOnlineWalletToProfile(mePl.cash, undefined, winDiff);
+          window.syncOnlineWalletToProfile(mePl.cash, undefined, 0);
         }
       }
+      mp.lastSyncedWins = mePl.wins || 0;
     } else if (mePl && room.status === 'WAITING') {
       mp.lastSyncedCash = mePl.cash;
       mp.lastSyncedWins = mePl.wins || 0;
@@ -1532,6 +1537,9 @@
       if (room.lastTongBonus && room.lastTongBonus.roundNum === room.roundNum && mp.lastTongRoundShown !== tongRoundKey) {
         mp.lastTongRoundShown = tongRoundKey;
         pendingTongCelebrate = room.lastTongBonus;
+        if (room.lastTongBonus.winnerSeat === room.mySeat && typeof window.recordOnlineStatEvent === 'function') {
+          window.recordOnlineStatEvent({ type: 'tong', key: 'tong_' + tongRoundKey });
+        }
       }
     } else {
       syncHandFromServer(room.myHand || [], false);
@@ -1635,6 +1643,21 @@
       if (mp.lastResultRoundShown !== roundResultKey) {
         mp.lastResultRoundShown = roundResultKey;
         mp.resultModalRevealed = false;
+        if (typeof window.recordOnlineStatEvent === 'function') {
+          if (lr.type === 'draw') {
+            window.recordOnlineStatEvent({ type: 'draw', key: 'res_' + roundResultKey });
+          } else if (lr.winnerSeat === room.mySeat) {
+            window.recordOnlineStatEvent({
+              type: 'win',
+              winType: lr.winType,
+              isFlush: !!lr.isFlush,
+              isCourtWin: !!lr.isCourtWin,
+              key: 'res_' + roundResultKey
+            });
+          } else {
+            window.recordOnlineStatEvent({ type: 'loss', key: 'res_' + roundResultKey });
+          }
+        }
         var openSummaryNow = function () {
           // Guard: if next round already started before timer fired, do nothing
           if (!mp.active || !mp.room || mp.room.phase !== 'ROUND_END') { return; }

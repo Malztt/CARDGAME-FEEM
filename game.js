@@ -340,6 +340,7 @@
     turnKnockBlocked: false,  // True when turn card came from discard pile or player chose to Pass knock
     pickedCardId: null,       // Card ID picked from left discard this turn (cannot re-discard same card)
     drawWinQueue: [],         // Priority-sorted simultaneous win candidates on current drawn card
+    roundMemory: { picks: {}, keeps: {} }, // Strictly visible table actions in current round (picks & face-up keeps ONLY — never knows silent passes!)
     drawnCard: null,   // Face-up card currently in center spotlight
     drawnOwner: null,  // 'player' or 'bot'
     lastAcquireSource: null, // 'draw' | 'pick'
@@ -1169,7 +1170,7 @@
       return;
     }
     var xhr = new XMLHttpRequest();
-    xhr.open('GET', 'assets/voice/' + key + '.mp3?v=422', true);
+    xhr.open('GET', 'assets/voice/' + key + '.mp3?v=460', true);
     xhr.responseType = 'arraybuffer';
     xhr.onload = function () {
       if (xhr.status >= 200 && xhr.status < 300 && xhr.response) {
@@ -1215,7 +1216,7 @@
             voiceAudioEl.playbackRate = rateVal;
           } catch (eR) { /* ignore */ }
         };
-        voiceAudioEl.src = 'assets/voice/' + key + '.mp3?v=422';
+        voiceAudioEl.src = 'assets/voice/' + key + '.mp3?v=460';
         var pr = voiceAudioEl.play();
         if (pr && pr.catch) { pr.catch(function () { }); }
       } catch (eH) { /* ignore */ }
@@ -1629,7 +1630,293 @@
     return bestPairs;
   }
 
-  /* ---------------- BOT AI (FAIR CARD-COUNTING MASTER MODE + PERSONALITIES) ---------------- */
+  /* ---------------- BOT AI (3-TIER FAIR AI: EASY / PROMOTED NORMAL / HUMAN-LIKE MASTER) ---------------- */
+  function resetRoundMemory() {
+    state.roundMemory = { picks: {}, keeps: {} };
+  }
+
+  function recordPublicAction(actorKey, kind, card) {
+    if (!actorKey || !kind || !card) { return; }
+    if (kind !== 'pick' && kind !== 'keep') { return; }
+    if (!state.roundMemory) { resetRoundMemory(); }
+    var bucket = (kind === 'pick') ? state.roundMemory.picks : state.roundMemory.keeps;
+    if (!bucket[actorKey]) { bucket[actorKey] = []; }
+    bucket[actorKey].push({ rank: card.rank, suit: card.suit });
+  }
+
+  function isTrueMasterAI() {
+    if (state.settings.mode === 'master') { return true; }
+    if (state.settings.mode === 'knockout' && state.ko && state.ko.active && state.ko.levelIdx >= 2) {
+      return true;
+    }
+    return false;
+  }
+
+  function pickBotRoundTempo(personality) {
+    // In True Master AI, completely unlock from fixed personality so every bot can freely shift gears round-to-round!
+    var r = Math.random();
+    if (isTrueMasterAI()) {
+      return (r < 0.25) ? 'sniper' : ((r < 0.65) ? 'balanced' : 'hunter');
+    }
+    var pKey = personality ? personality.key : 'chill';
+    if (pKey === 'safe') {
+      return (r < 0.55) ? 'sniper' : ((r < 0.90) ? 'balanced' : 'hunter');
+    }
+    if (pKey === 'bold') {
+      return (r < 0.55) ? 'hunter' : ((r < 0.88) ? 'balanced' : 'sniper');
+    }
+    if (pKey === 'sharp') {
+      return (r < 0.35) ? 'sniper' : ((r < 0.72) ? 'balanced' : 'hunter');
+    }
+    return (r < 0.30) ? 'sniper' : ((r < 0.70) ? 'balanced' : 'hunter');
+  }
+
+  function getRightNeighborKey(botObj) {
+    // Counter-clockwise order: player -> bot_0 -> bot_1 -> ... -> bot_(bc-1) -> player
+    if (!botObj || typeof botObj.index !== 'number') { return 'player'; }
+    var bc = getBotCount();
+    if (botObj.index >= bc - 1) { return 'player'; }
+    return 'bot_' + (botObj.index + 1);
+  }
+
+  function getPublicDiscardPile(actorKey) {
+    // 100% FAIR: Only reads publicly visible face-up discard piles on the table!
+    if (actorKey === 'player') { return state.playerDiscard || []; }
+    if (actorKey && actorKey.indexOf('bot_') === 0) {
+      var idx = parseInt(actorKey.slice(4), 10);
+      if (state.bots[idx]) { return state.bots[idx].discard || []; }
+    }
+    return [];
+  }
+
+  function estimateOpponentProfile(targetKey) {
+    // 100% REAL-TABLE FAIR: Infers opponent intent STRICTLY from visible picks, face-up keeps, and discards.
+    // NEVER peeks at hidden hands, undealt deck, or whether an opponent silently passed a win!
+    var mem = state.roundMemory || { picks: {}, keeps: {} };
+    var picks = mem.picks[targetKey] || [];
+    var keeps = mem.keeps[targetKey] || [];
+    var discards = getPublicDiscardPile(targetKey);
+    var jr = state.jokerRank;
+    var minCourtRank = (getBotCount() >= 3) ? 10 : 11;
+
+    var acquired = [];
+    var suitAcq = { S: 0, H: 0, D: 0, C: 0 };
+    var suitDisc = { S: 0, H: 0, D: 0, C: 0 };
+    var discardedRanks = {};
+    var acqCourt = 0;
+    var discCourt = 0;
+    var acqNonJoker = 0;
+    var i, c;
+
+    for (i = 0; i < picks.length; i++) {
+      c = picks[i];
+      acquired.push(c);
+      if (c.rank !== jr) {
+        acqNonJoker++;
+        suitAcq[c.suit] = (suitAcq[c.suit] || 0) + 1;
+        if (c.rank >= minCourtRank) { acqCourt++; }
+      }
+    }
+    for (i = 0; i < keeps.length; i++) {
+      c = keeps[i];
+      acquired.push(c);
+      if (c.rank !== jr) {
+        acqNonJoker++;
+        suitAcq[c.suit] = (suitAcq[c.suit] || 0) + 1;
+        if (c.rank >= minCourtRank) { acqCourt++; }
+      }
+    }
+    for (i = 0; i < discards.length; i++) {
+      c = discards[i];
+      discardedRanks[c.rank] = (discardedRanks[c.rank] || 0) + 1;
+      suitDisc[c.suit] = (suitDisc[c.suit] || 0) + 1;
+      if (c.rank >= minCourtRank) { discCourt++; }
+    }
+
+    // Detect suspected Flush suit (picked/kept cards concentrate in 1 suit AND they avoid discarding that suit)
+    var suits = ['S', 'H', 'D', 'C'];
+    var suspectedSuit = null;
+    var bestSuitScore = 0;
+    for (i = 0; i < suits.length; i++) {
+      var sk = suits[i];
+      var sScore = (suitAcq[sk] * 2.2) - (suitDisc[sk] * 1.1);
+      if (discards.length >= 3 && suitDisc[sk] === 0) { sScore += 1.0; }
+      if (sScore > bestSuitScore) {
+        bestSuitScore = sScore;
+        suspectedSuit = sk;
+      }
+    }
+    var suitConfidence = 0;
+    if (suspectedSuit && bestSuitScore >= 2.0) {
+      suitConfidence = Math.min(1, (bestSuitScore - 1.0) / 4.2);
+    }
+
+    // Detect suspected 5x Court chase (acquiring court cards while dumping low cards)
+    var lowDiscards = Math.max(0, discards.length - discCourt);
+    var courtSignal = (acqCourt * 2.2) - (discCourt * 1.4) + (lowDiscards >= 3 && discCourt === 0 ? 1.1 : 0);
+    var courtConfidence = 0;
+    if (courtSignal >= 2.0) {
+      courtConfidence = Math.min(1, (courtSignal - 1.0) / 4.0);
+    }
+
+    // Overall threat (0..1): strictly from visible table tells (clearly building a Flush/Court, or repeated picks/keeps)
+    // Never knows when an opponent silently passed!
+    var threat = 0;
+    if (picks.length >= 2) { threat += (picks.length - 1) * 0.22; }
+    else if (picks.length === 1) { threat += 0.10; }
+    if (keeps.length >= 3) { threat += 0.18; }
+    else if (keeps.length === 2) { threat += 0.08; }
+    if (suitConfidence >= 0.55) { threat += 0.28 + (suitConfidence - 0.55) * 0.35; }
+    if (courtConfidence >= 0.55) { threat += 0.28 + (courtConfidence - 0.55) * 0.35; }
+    if (state.deck.length <= 12 && (picks.length >= 1 || keeps.length >= 2)) { threat += 0.14; }
+    if (threat > 1) { threat = 1; }
+
+    return {
+      suspectedSuit: suspectedSuit,
+      suitConfidence: suitConfidence,
+      courtConfidence: courtConfidence,
+      discardedRanks: discardedRanks,
+      acquired: acquired,
+      threat: threat
+    };
+  }
+
+  function getMaxTableThreat(excludeKey) {
+    var maxT = 0;
+    var bc = getBotCount();
+    var p, i;
+    if (excludeKey !== 'player') {
+      p = estimateOpponentProfile('player');
+      if (p.threat > maxT) { maxT = p.threat; }
+    }
+    for (i = 0; i < bc; i++) {
+      var k = 'bot_' + i;
+      if (k === excludeKey) { continue; }
+      p = estimateOpponentProfile(k);
+      if (p.threat > maxT) { maxT = p.threat; }
+    }
+    return maxT;
+  }
+
+  function evaluateDefensiveDiscardScore(card, botObj, seenInfo, skipDefense) {
+    // Higher score = SAFER card to discard; negative score = DANGEROUS (feeds right neighbor)!
+    // Tuned as smart tie-breaker & close-choice steering (capped so Master NEVER breaks its own pairs or 4-5 Flush/Court!)
+    if (!card || skipDefense) { return 0; }
+    var jr = state.jokerRank;
+    var dr = state.deadRank;
+    if (isDead(card, dr) || isJoker(card, jr)) { return 0; }
+
+    var minCourtRank = (getBotCount() >= 3) ? 10 : 11;
+    var rightKey = getRightNeighborKey(botObj);
+    var rightProf = estimateOpponentProfile(rightKey);
+    var adj = 0;
+    var i;
+
+    // 1. Avoid feeding right neighbor's suspected Flush suit
+    if (rightProf.suspectedSuit && rightProf.suitConfidence >= 0.45 && card.suit === rightProf.suspectedSuit) {
+      adj -= Math.round(7 + rightProf.suitConfidence * 11);
+    }
+
+    // 2. Avoid feeding right neighbor's suspected 5x Court hand
+    if (rightProf.courtConfidence >= 0.45 && card.rank >= minCourtRank) {
+      adj -= Math.round(8 + rightProf.courtConfidence * 11);
+    }
+
+    // 3. Avoid feeding the exact 10-partner of a card right neighbor publicly picked or kept
+    var partnerRank = (card.rank <= 9) ? (10 - card.rank) : card.rank;
+    for (i = 0; i < rightProf.acquired.length; i++) {
+      var acq = rightProf.acquired[i];
+      if (acq.rank === partnerRank) {
+        adj -= 9;
+        break;
+      }
+    }
+
+    // 4. Safe "ตามหลัง" discard: right neighbor already dumped this exact rank publicly
+    if (rightProf.discardedRanks[card.rank]) {
+      adj += 9;
+    }
+
+    // 5. Safe "ไพ่ตัน" discard: partner is Dead Rank or 3+ copies are already visible on table
+    if (partnerRank === dr) {
+      adj += 7;
+    } else if (seenInfo && seenInfo.rankSeen) {
+      var gonePartners = seenInfo.rankSeen[partnerRank] || 0;
+      if (gonePartners >= 3) { adj += 8; }
+      else if (gonePartners === 2) { adj += 3; }
+    }
+
+    if (adj > 20) { adj = 20; }
+    if (adj < -24) { adj = -24; }
+    return adj;
+  }
+
+  function computeExactNextDrawEV(cards, bestPairs, courtReady, maxSuitReady, bestSuitKey, bestSuitCount, jokerCount, minCourtRank, seenInfo, ownRankCount) {
+    // 100% FAIR closed-form O(1) exact unseen winning-card EV (uses ONLY public discards + joker + bot's own 5 cards!)
+    var jr = state.jokerRank;
+    var dr = state.deadRank;
+    var rankSeen = seenInfo ? seenInfo.rankSeen : {};
+    var suitSeen = seenInfo ? seenInfo.suitSeen : {};
+
+    var liveJokers = Math.max(0, 4 - ((rankSeen[jr] || 0) + (ownRankCount[jr] || 0)));
+    var evScore = 0;
+
+    // 1. Exact 5x Court unseen outs (when all 5 cards are court/joker)
+    var courtOuts = 0;
+    var rRank;
+    if (courtReady >= 5) {
+      for (rRank = minCourtRank; rRank <= 13; rRank++) {
+        if (rRank === jr) { continue; }
+        courtOuts += Math.max(0, 4 - ((rankSeen[rRank] || 0) + (ownRankCount[rRank] || 0)));
+      }
+      courtOuts += liveJokers;
+      evScore += courtOuts * 22; // 5x multiplier weight!
+    }
+
+    // 2. Exact 4x Flush unseen outs (when all 5 cards are same suit/joker)
+    var flushOuts = 0;
+    if (maxSuitReady >= 5) {
+      // Subtract dead card of this suit if not already seen/held (at most 1 dead card per suit)
+      var deadInSuitPenalty = (dr !== null && dr !== jr) ? 1 : 0;
+      flushOuts = Math.max(0, 13 - (suitSeen[bestSuitKey] || 0) - bestSuitCount - deadInSuitPenalty) + liveJokers;
+      if (courtReady >= 5) {
+        // Avoid double-counting unseen court cards of bestSuitKey + jokers
+        flushOuts = Math.max(0, flushOuts - Math.min(flushOuts, liveJokers + (14 - minCourtRank)));
+      }
+      evScore += flushOuts * 16; // 4x multiplier weight!
+    }
+
+    // 3. Exact 2x Pair unseen outs (when 2 pairs are ready)
+    if (bestPairs.length === 2) {
+      var pairedMap = {};
+      var i;
+      for (i = 0; i < bestPairs.length; i++) {
+        pairedMap[bestPairs[i][0]] = true;
+        pairedMap[bestPairs[i][1]] = true;
+      }
+      for (i = 0; i < cards.length; i++) {
+        if (!pairedMap[i]) {
+          var lo = cards[i];
+          if (isJoker(lo, jr)) {
+            // Leftover Joker pairs with almost any unseen non-dead card!
+            evScore += 110;
+          } else {
+            var nr = (lo.rank <= 9) ? (10 - lo.rank) : lo.rank;
+            var liveP = Math.max(0, 4 - ((rankSeen[nr] || 0) + (ownRankCount[nr] || 0)));
+            var pairOuts = liveP + ((courtReady < 5 && maxSuitReady < 5) ? liveJokers : 0);
+            evScore += pairOuts * 9;
+            if (liveP === 0 && courtReady < 5 && maxSuitReady < 5) {
+              evScore -= 38; // Severe penalty for dead wait when no 4x/5x backup!
+            }
+          }
+          break;
+        }
+      }
+    }
+
+    return evScore;
+  }
+
   function getVisibleDiscardedCounts() {
     // 100% FAIR: Only counts publicly visible cards (discards + face-up joker) — NEVER peeks at player hand or deck!
     var rankSeen = {};
@@ -1649,14 +1936,15 @@
     return { rankSeen: rankSeen, suitSeen: suitSeen };
   }
 
-  function scoreFiveCardHand(cards, botObj) {
+  function scoreFiveCardHand(cards, botObj, cachedSeenInfo) {
     var jr = state.jokerRank;
     var dr = state.deadRank;
     var mode = state.settings.mode;
-    var isMaster = (mode === 'master');
+    var trueMaster = isTrueMasterAI();
     var personality = botObj ? getBotPersonality(botObj.name) : BOT_PERSONALITIES.chill;
-    var useCardCount = (isMaster || personality.key === 'sharp');
-    var seenInfo = useCardCount ? getVisibleDiscardedCounts() : null;
+    // Promoted Old Master AI -> Normal Mode! Both Normal, Master, Knockout, and 'sharp' bots count public discards fairly!
+    var useCardCount = (mode === 'normal' || mode === 'master' || mode === 'knockout' || personality.key === 'sharp');
+    var seenInfo = useCardCount ? (cachedSeenInfo || getVisibleDiscardedCounts()) : null;
     var score = 0;
     var i;
     var deadCount = 0;
@@ -1690,8 +1978,24 @@
     score += jokerCount * 48;
 
     var outs = 0;
+    var liveJokersGlobal = (useCardCount && seenInfo)
+      ? Math.max(0, 4 - ((seenInfo.rankSeen[jr] || 0) + (ownRankCount[jr] || 0)))
+      : 2;
+
     if (deadCount === 0) {
-      if (bestPairs.length === 2) {
+      if (trueMaster && seenInfo) {
+        // Grandmaster Exact Unseen Win-Out EV (100% fair: counts exact unseen 5x/4x/2x outs!)
+        score += computeExactNextDrawEV(cards, bestPairs, courtReady, maxSuitReady, bestSuitKey, bestSuitCount, jokerCount, minCourtRank, seenInfo, ownRankCount);
+        if (bestPairs.length === 2) { score += 55; }
+        else {
+          for (i = 0; i < cards.length; i++) {
+            if (isJoker(cards[i], jr)) { continue; }
+            var nrM = (cards[i].rank <= 9) ? (10 - cards[i].rank) : cards[i].rank;
+            var livePM = Math.max(0, 4 - ((seenInfo.rankSeen[nrM] || 0) + (ownRankCount[nrM] || 0)));
+            score += livePM * 3.5;
+          }
+        }
+      } else if (bestPairs.length === 2) {
         score += 62;
         var pairedMap = {};
         for (i = 0; i < bestPairs.length; i++) {
@@ -1707,9 +2011,8 @@
               var needRank = (leftover.rank <= 9) ? (10 - leftover.rank) : leftover.rank;
               var alreadyGone = (seenInfo.rankSeen[needRank] || 0) + (ownRankCount[needRank] || 0);
               var livePartners = Math.max(0, 4 - alreadyGone);
-              var liveJokers = Math.max(0, 4 - ((seenInfo.rankSeen[jr] || 0) + (ownRankCount[jr] || 0)));
-              outs += livePartners * 2 + liveJokers;
-              if (livePartners === 0) { score -= 28; } // Penalize dead wait!
+              outs += livePartners * 2 + liveJokersGlobal;
+              if (livePartners === 0) { score -= 28; } // Avoid dead wait!
             } else if (leftover.rank <= 9 && leftover.rank !== 5) {
               outs += 4;
             } else {
@@ -1729,19 +2032,37 @@
 
       var isChaserMode = (mode === 'normal' || mode === 'master' || mode === 'knockout');
       var earlyDeck = (state.deck.length >= 12);
-      var jpMult = isChaserMode ? personality.jackpotBonus : 0.6;
-      if (courtReady >= 5) { score += Math.round((isChaserMode ? 260 : 120) * jpMult); }
-      else if (courtReady >= 4) { score += Math.round((isChaserMode ? 102 : 55) * jpMult); }
-      else if (isChaserMode && earlyDeck && courtReady === 3 && bestPairs.length < 2) { score += Math.round(28 * jpMult); }
+      var jpMult;
+      if (trueMaster) {
+        // Unlocked from fixed personality: smart Grandmaster tempo (even sniper values rich 4x/5x!)
+        var mTempo = (botObj && botObj.roundTempo) ? botObj.roundTempo : 'balanced';
+        jpMult = (mTempo === 'hunter') ? 1.48 : ((mTempo === 'sniper') ? 1.05 : 1.25);
+      } else {
+        jpMult = isChaserMode ? personality.jackpotBonus : 0.6;
+      }
+
+      var courtLiveBonus = 1;
+      if (trueMaster && seenInfo) {
+        var rRank, remCourt = 0;
+        for (rRank = minCourtRank; rRank <= 13; rRank++) {
+          if (rRank === jr) { continue; }
+          remCourt += Math.max(0, 4 - ((seenInfo.rankSeen[rRank] || 0) + (ownRankCount[rRank] || 0)));
+        }
+        remCourt += liveJokersGlobal;
+        courtLiveBonus = (remCourt >= 8) ? 1.24 : (remCourt >= 5 ? 0.96 : 0.52);
+      }
+      if (courtReady >= 5) { score += Math.round((isChaserMode ? 280 : 120) * jpMult * courtLiveBonus); }
+      else if (courtReady >= 4) { score += Math.round((isChaserMode ? (trueMaster ? 132 : 102) : 55) * jpMult * courtLiveBonus); }
+      else if (isChaserMode && earlyDeck && courtReady === 3 && bestPairs.length < 2) { score += Math.round((trueMaster ? 38 : 28) * jpMult * courtLiveBonus); }
 
       var suitLiveBonus = 1;
       if (useCardCount && seenInfo) {
         var remainingSuit = Math.max(0, 13 - (seenInfo.suitSeen[bestSuitKey] || 0) - bestSuitCount);
-        suitLiveBonus = (remainingSuit >= 4) ? 1.15 : (remainingSuit >= 2 ? 0.85 : 0.45);
+        suitLiveBonus = (remainingSuit >= 5) ? 1.22 : (remainingSuit >= 3 ? 0.92 : 0.45);
       }
-      if (maxSuitReady >= 5) { score += Math.round((isChaserMode ? 225 : 100) * jpMult * suitLiveBonus); }
-      else if (maxSuitReady >= 4) { score += Math.round((isChaserMode ? 88 : 45) * jpMult * suitLiveBonus); }
-      else if (isChaserMode && earlyDeck && maxSuitReady === 3 && bestPairs.length < 2) { score += Math.round(22 * jpMult * suitLiveBonus); }
+      if (maxSuitReady >= 5) { score += Math.round((isChaserMode ? 245 : 100) * jpMult * suitLiveBonus); }
+      else if (maxSuitReady >= 4) { score += Math.round((isChaserMode ? (trueMaster ? 112 : 88) : 45) * jpMult * suitLiveBonus); }
+      else if (isChaserMode && earlyDeck && maxSuitReady === 3 && bestPairs.length < 2) { score += Math.round((trueMaster ? 30 : 22) * jpMult * suitLiveBonus); }
     }
 
     score += outs * 5;
@@ -1760,9 +2081,12 @@
     var minDeckCutoff = isMulti ? 8 : 10;
     if (deckLeft < minDeckCutoff) { return null; }
 
+    var trueMaster = isTrueMasterAI();
     var personality = getBotPersonality(bot.name);
-    var pMult = personality.passMult || 1;
-    if (mode === 'master') { pMult *= 1.12; }
+    var pMult = trueMaster ? 1.0 : (personality.passMult || 1);
+    if (mode === 'normal' || (mode === 'knockout' && !trueMaster)) {
+      pMult *= 1.08; // Promoted old Master sharpness in Normal Mode
+    }
 
     var jr = state.jokerRank;
     var dr = state.deadRank;
@@ -1772,8 +2096,10 @@
     var jokerCnt = 0;
     var courtReady = 0;
     var suitCnt = { S: 0, H: 0, D: 0, C: 0 };
+    var ownRankCount = {};
     var i;
     for (i = 0; i < checkCards.length; i++) {
+      ownRankCount[checkCards[i].rank] = (ownRankCount[checkCards[i].rank] || 0) + 1;
       if (isDead(checkCards[i], dr)) { deadCnt++; }
       if (isJoker(checkCards[i], jr)) {
         jokerCnt++;
@@ -1784,8 +2110,96 @@
       }
     }
     if (deadCnt > 0) { return null; }
-    var maxSuitReady = Math.max(suitCnt.S, suitCnt.H, suitCnt.D, suitCnt.C) + jokerCnt;
 
+    var bestSuitKey = 'S';
+    var bestSuitCnt = suitCnt.S;
+    if (suitCnt.H > bestSuitCnt) { bestSuitKey = 'H'; bestSuitCnt = suitCnt.H; }
+    if (suitCnt.D > bestSuitCnt) { bestSuitKey = 'D'; bestSuitCnt = suitCnt.D; }
+    if (suitCnt.C > bestSuitCnt) { bestSuitKey = 'C'; bestSuitCnt = suitCnt.C; }
+    var maxSuitReady = bestSuitCnt + jokerCnt;
+
+    if (trueMaster) {
+      // True Human-Like Fair Master AI: weighs live unseen outs + table threat + per-round tempo + natural human variance!
+      var seenInfo = getVisibleDiscardedCounts();
+      var liveJokers = Math.max(0, 4 - ((seenInfo.rankSeen[jr] || 0) + (ownRankCount[jr] || 0)));
+      var liveSuitOuts = Math.max(0, 13 - (seenInfo.suitSeen[bestSuitKey] || 0) - bestSuitCnt) + liveJokers;
+      var rRank, liveCourtOuts = liveJokers;
+      for (rRank = minCourtRank; rRank <= 13; rRank++) {
+        liveCourtOuts += Math.max(0, 4 - ((seenInfo.rankSeen[rRank] || 0) + (ownRankCount[rRank] || 0)));
+      }
+
+      var selfKey = 'bot_' + (typeof bot.index === 'number' ? bot.index : 0);
+      var maxThreat = getMaxTableThreat(selfKey);
+      var tempo = bot.roundTempo || 'balanced';
+      if (tempo === 'sniper') { pMult *= 0.82; }
+      else if (tempo === 'hunter') { pMult *= 1.38; }
+      else { pMult *= 1.14; }
+
+      // Cut-off instinct: if an opponent actually passed or shows strong 4x/5x tells, take the guaranteed win to stop them!
+      // (~7% human greed slip: occasionally pushes anyway like a real player)
+      var humanGreedSlip = (Math.random() < 0.07);
+      var threatCut = 1.0;
+      if (maxThreat >= 0.55 && !humanGreedSlip) {
+        threatCut = 0.25;
+      } else if (maxThreat >= 0.35 && !humanGreedSlip) {
+        threatCut = 0.72;
+      }
+
+      // 1. Smart 5x Court chase (EV-driven by exact unseen court outs!)
+      if (liveCourtOuts >= 4 || humanGreedSlip) {
+        var courtOutFactor = (liveCourtOuts >= 9) ? 1.25 : ((liveCourtOuts >= 6) ? 1.05 : 0.55);
+        if (!isDrawer) {
+          // 5-ready Court vs 1x Kin is massive EV: even under threat, fight for 5x if outs are rich!
+          var courtThreat5 = (liveCourtOuts >= 8 && maxThreat < 0.90) ? Math.max(0.62, threatCut) : threatCut;
+          if (courtReady >= 5 && Math.random() < Math.min(0.96, (isMulti ? 0.90 : 0.88) * pMult * courtOutFactor * courtThreat5)) {
+            return { pass: true, reason: 'ไพ่ขอบ 5 เท่า' };
+          }
+          if (courtReady === 4 && deckLeft >= (isMulti ? 10 : 14) && Math.random() < Math.min(0.90, (isMulti ? 0.72 : 0.66) * pMult * courtOutFactor * threatCut)) {
+            return { pass: true, reason: 'ไพ่ขอบ 5 เท่า' };
+          }
+        } else {
+          if (courtReady >= 5 && liveCourtOuts >= 7 && deckLeft >= 12 && Math.random() < Math.min(0.78, (isMulti ? 0.50 : 0.54) * pMult * courtOutFactor * threatCut)) {
+            return { pass: true, reason: 'ไพ่ขอบ 5 เท่า' };
+          }
+        }
+      }
+
+      // 2. Smart 4x Flush chase (EV-driven by exact unseen suit outs!)
+      if (liveSuitOuts >= 4 || humanGreedSlip) {
+        var suitOutFactor = (liveSuitOuts >= 7) ? 1.24 : ((liveSuitOuts >= 5) ? 1.02 : 0.52);
+        if (!isDrawer) {
+          var suitThreat5 = (liveSuitOuts >= 7 && maxThreat < 0.90) ? Math.max(0.58, threatCut) : threatCut;
+          if (maxSuitReady >= 5 && Math.random() < Math.min(0.95, (isMulti ? 0.88 : 0.85) * pMult * suitOutFactor * suitThreat5)) {
+            return { pass: true, reason: 'ดอกล้วน 4 เท่า' };
+          }
+          if (maxSuitReady === 4 && deckLeft >= (isMulti ? 10 : 14) && Math.random() < Math.min(0.88, (isMulti ? 0.68 : 0.60) * pMult * suitOutFactor * threatCut)) {
+            return { pass: true, reason: 'ดอกล้วน 4 เท่า' };
+          }
+        } else {
+          if (maxSuitReady >= 5 && liveSuitOuts >= 6 && deckLeft >= 12 && Math.random() < Math.min(0.72, (isMulti ? 0.42 : 0.46) * pMult * suitOutFactor * threatCut)) {
+            return { pass: true, reason: 'ดอกล้วน 4 เท่า' };
+          }
+        }
+      }
+
+      // 3. Smart 1x Kin -> 2x Thok pass when table is calm & hand is strong
+      if (!isDrawer && maxThreat < 0.45) {
+        if (isMulti && deckLeft >= 13) {
+          var smartThokChance = Math.min(0.85, ((jokerCnt > 0) ? 0.62 : 0.40) * pMult);
+          if (Math.random() < smartThokChance) {
+            return { pass: true, reason: 'ถก 2 เท่า' };
+          }
+        } else if (!isMulti && deckLeft >= 20 && jokerCnt > 0) {
+          if (Math.random() < Math.min(0.65, 0.42 * pMult)) {
+            return { pass: true, reason: 'ถก 2 เท่า' };
+          }
+        }
+      }
+
+      return null;
+    }
+
+    // Normal Mode (Promoted Old Master AI): classic jackpot chaser
     // 1. Chase 5x Court (ไพ่ขอบ 5 เท่า)
     if (!isDrawer) {
       if (courtReady >= 5 && Math.random() < Math.min(0.95, (isMulti ? 0.85 : 0.80) * pMult)) {
@@ -1831,10 +2245,16 @@
     return null;
   }
 
-  function chooseBotDiscardIndex(hand6, preferLastOnTie, excludeCardId, botObj) {
+  function chooseBotDiscardIndex(hand6, preferLastOnTie, excludeCardId, botObj, isEvalOnly) {
     var bestIdx = -1;
     var bestScore = -999999;
     var i, j, sub, sc;
+    var trueMaster = isTrueMasterAI();
+    var seenInfo = (trueMaster || state.settings.mode === 'normal' || state.settings.mode === 'knockout')
+      ? getVisibleDiscardedCounts()
+      : null;
+    // Human-like imperfection (~8% per turn): occasionally focuses only on own hand and forgets to block!
+    var humanSlip = (!isEvalOnly && trueMaster && Math.random() < 0.08);
 
     for (i = 0; i < hand6.length; i++) {
       if (excludeCardId && hand6[i] && hand6[i].id === excludeCardId) {
@@ -1844,12 +2264,19 @@
       for (j = 0; j < hand6.length; j++) {
         if (j !== i) { sub.push(hand6[j]); }
       }
-      sc = scoreFiveCardHand(sub, botObj);
+      sc = scoreFiveCardHand(sub, botObj, seenInfo);
       if (isDead(hand6[i])) { sc += 55; }
-      if (isJoker(hand6[i])) { sc -= 38; }
+      if (isJoker(hand6[i])) { sc -= (trueMaster ? 46 : 38); }
+      if (trueMaster) {
+        sc += evaluateDefensiveDiscardScore(hand6[i], botObj, seenInfo, humanSlip);
+        // Gentle close-call human judgment jitter (±2..5 pts triangular) so close 50/50 choices feel organic, never robotic
+        if (!isEvalOnly && !isDead(hand6[i]) && !isJoker(hand6[i])) {
+          sc += (Math.random() - Math.random()) * 5;
+        }
+      }
       if (preferLastOnTie && i === hand6.length - 1) {
         sc += 0.6;
-      } else {
+      } else if (!isEvalOnly) {
         sc += Math.random() * 0.5;
       }
 
@@ -1871,9 +2298,13 @@
 
     var hand = handOverride || state.botHand;
     var test6 = hand.concat([topCard]);
+    var trueMaster = isTrueMasterAI();
+    var seenInfo = (trueMaster || state.settings.mode === 'normal' || state.settings.mode === 'knockout')
+      ? getVisibleDiscardedCounts()
+      : null;
 
-    var currentScore = scoreFiveCardHand(hand, botObj);
-    var bestDiscardIdx = chooseBotDiscardIndex(test6, false, topCard.id, botObj);
+    var currentScore = scoreFiveCardHand(hand, botObj, seenInfo);
+    var bestDiscardIdx = chooseBotDiscardIndex(test6, false, topCard.id, botObj, true);
     if (bestDiscardIdx === test6.length - 1) { return false; }
 
     var next5 = [];
@@ -1882,11 +2313,22 @@
       if (i !== bestDiscardIdx) { next5.push(test6[i]); }
     }
     var personality = botObj ? getBotPersonality(botObj.name) : BOT_PERSONALITIES.chill;
-    var reqDelta = (state.settings.mode === 'master') ? 68 : (personality.pickDelta || 75);
-    return (scoreFiveCardHand(next5, botObj) >= currentScore + reqDelta);
+    var reqDelta;
+    if (trueMaster) {
+      var tempo = (botObj && botObj.roundTempo) ? botObj.roundTempo : 'balanced';
+      reqDelta = (tempo === 'sniper') ? 76 : ((tempo === 'hunter') ? 86 : 80);
+      // Slight human variance on borderline pick decisions (±4..7 pts)
+      reqDelta += (Math.random() - Math.random()) * 7;
+    } else if (state.settings.mode === 'normal' || state.settings.mode === 'knockout') {
+      // Promoted Old Master pick sharpness
+      reqDelta = Math.round(((personality.pickDelta || 75) + 68) / 2);
+    } else {
+      reqDelta = personality.pickDelta || 75;
+    }
+    return (scoreFiveCardHand(next5, botObj, seenInfo) >= currentScore + reqDelta);
   }
 
-  /* ---------------- MULTI-BOT ROSTER HELPERS (36 THAI CHARACTERS + RANDOM 100-500 BANKROLL) ---------------- */
+  /* ---------------- MULTI-BOT ROSTER HELPERS (36 NORMAL + 16 EXCLUSIVE MASTER CHARACTERS) ---------------- */
   var BOT_NAME_POOL = [
     'บอทคุณยาย', 'บอทคุณตา', 'บอทป้าแจ่ม', 'บอทลุงสมชาย',
     'บอทป้าศรี', 'บอทลุงเปี๊ยก', 'บอทอาแปะ', 'บอทเจ๊หมวย',
@@ -1899,7 +2341,22 @@
     'บอทลุงเสือ', 'บอทน้าเล็ก', 'บอทเจ๊แต๋ว', 'บอทลุงหมึก'
   ];
 
+  var MASTER_BOT_NAME_POOL = [
+    'เซียนเก๋า', 'เซียนใหญ่', 'เซียนป้อม', 'เซียนตึ๋ง',
+    'เซียนอ๊อด', 'เซียนหน่อง', 'เซียนติ๋ว', 'เซียนแหม่ม',
+    'เซียนแป้ง', 'เซียนนก', 'เซียนเคี้ยง', 'เซียนโหน่ง',
+    'เซียนหน่อย', 'เซียนเจี๊ยบ', 'เซียนจ้อย', 'เซียนยอด'
+  ];
+
+  function getActiveBotNamePool() {
+    return (state.settings && state.settings.mode === 'master') ? MASTER_BOT_NAME_POOL : BOT_NAME_POOL;
+  }
+
   function getBotEventVoiceKeys(winnerName, eventSuffixKey) {
+    var mIdx = MASTER_BOT_NAME_POOL.indexOf(winnerName);
+    if (mIdx !== -1) {
+      return ['master_name_' + mIdx, eventSuffixKey];
+    }
     var idx = BOT_NAME_POOL.indexOf(winnerName);
     if (idx !== -1) {
       return ['bot_name_' + idx, eventSuffixKey];
@@ -1921,32 +2378,45 @@
   }
 
   function pickFreshBotName(excludeMap) {
+    var pool = getActiveBotNamePool();
     var available = [];
     var i;
-    for (i = 0; i < BOT_NAME_POOL.length; i++) {
-      if (!excludeMap || !excludeMap[BOT_NAME_POOL[i]]) {
-        available.push(BOT_NAME_POOL[i]);
+    for (i = 0; i < pool.length; i++) {
+      if (!excludeMap || !excludeMap[pool[i]]) {
+        available.push(pool[i]);
       }
     }
     if (available.length === 0) {
-      return BOT_NAME_POOL[Math.floor(Math.random() * BOT_NAME_POOL.length)];
+      return pool[Math.floor(Math.random() * pool.length)];
     }
     return available[Math.floor(Math.random() * available.length)];
   }
 
   function ensureBotsArray(resetCash) {
     var count = getBotCount();
+    var pool = getActiveBotNamePool();
     var i;
     var usedNames = {};
-    if (resetCash || state.bots.length !== count) {
+    var poolMismatch = false;
+    for (i = 0; i < state.bots.length; i++) {
+      if (state.bots[i] && pool.indexOf(state.bots[i].name) === -1) {
+        poolMismatch = true;
+        break;
+      }
+    }
+    if (resetCash || state.bots.length !== count || poolMismatch) {
       var prev = state.bots;
       state.bots = [];
       for (i = 0; i < count; i++) {
         var keepPrev = (!resetCash && prev[i] && prev[i].name && typeof prev[i].score === 'number');
+        var keepPrevName = (keepPrev && pool.indexOf(prev[i].name) !== -1 && !usedNames[prev[i].name]);
         var nameVal;
         var scoreVal;
-        if (keepPrev && !usedNames[prev[i].name]) {
+        if (keepPrevName) {
           nameVal = prev[i].name;
+          scoreVal = (i === 0 && prev.length === 1) ? state.botScore : prev[i].score;
+        } else if (keepPrev) {
+          nameVal = pickFreshBotName(usedNames);
           scoreVal = (i === 0 && prev.length === 1) ? state.botScore : prev[i].score;
         } else {
           nameVal = pickFreshBotName(usedNames);
@@ -3503,13 +3973,20 @@
   }
 
   function autoPopulateEasyPairs() {
-    var pairsIdx = findBestPartialPairs(state.playerHand, state.jokerRank, state.deadRank);
-    var list = [];
+    // Keep Joker cards free (never auto-paired) so player can save or manually drag them onto any card
+    var nonJokers = [];
     var i;
+    for (i = 0; i < state.playerHand.length; i++) {
+      if (!isJoker(state.playerHand[i], state.jokerRank)) {
+        nonJokers.push(state.playerHand[i]);
+      }
+    }
+    var pairsIdx = findBestPartialPairs(nonJokers, state.jokerRank, state.deadRank);
+    var list = [];
     for (i = 0; i < pairsIdx.length; i++) {
       list.push([
-        state.playerHand[pairsIdx[i][0]].id,
-        state.playerHand[pairsIdx[i][1]].id
+        nonJokers[pairsIdx[i][0]].id,
+        nonJokers[pairsIdx[i][1]].id
       ]);
     }
     state.manualPairs = list;
@@ -3672,7 +4149,8 @@
     }
 
     var bot0Pers = getBotPersonality(bot0Name);
-    if (dom.botMatOwner) { dom.botMatOwner.textContent = bot0Name + ' • ' + bot0Pers.label; }
+    var bot0BadgeLabel = isTrueMasterAI() ? 'เซียนไพ่' : bot0Pers.label;
+    if (dom.botMatOwner) { dom.botMatOwner.textContent = bot0Name + ' • ' + bot0BadgeLabel; }
     dom.botMatAmount.textContent = state.botScore + ' ฿';
     if (bc === 1) {
       renderCashMat(dom.botCashVisual, state.botScore, true);
@@ -3751,8 +4229,13 @@
       nm.textContent = bot.name + (b === bc - 1 ? ' (ซ้าย)' : '');
       hdr.appendChild(nm);
       var styleTag = document.createElement('span');
-      styleTag.className = 'bot-style-tag bot-style-' + pers.key;
-      styleTag.textContent = pers.avatar + ' ' + pers.label;
+      if (isTrueMasterAI()) {
+        styleTag.className = 'bot-style-tag bot-style-master';
+        styleTag.textContent = '\u265A เซียนไพ่';
+      } else {
+        styleTag.className = 'bot-style-tag bot-style-' + pers.key;
+        styleTag.textContent = pers.avatar + ' ' + pers.label;
+      }
       hdr.appendChild(styleTag);
       mainCol.appendChild(hdr);
 
@@ -5029,6 +5512,7 @@
     }
 
     state.deck = shuffleDeck(createDeck());
+    resetRoundMemory();
     state.playerHand = [];
     state.manualPairs = [];
     state.playerDiscard = [];
@@ -5047,6 +5531,10 @@
     state.newlyAddedId = null;
     state.phase = 'DEALING';
     state.busy = true;
+
+    for (bIdx = 0; bIdx < bc; bIdx++) {
+      state.bots[bIdx].roundTempo = pickBotRoundTempo(getBotPersonality(state.bots[bIdx].name));
+    }
 
     var i;
     for (i = 0; i < 5; i++) {
@@ -5536,7 +6024,7 @@
       return;
     }
 
-    // Candidate is a Bot! Check if Normal Mode bot decides to PASS on a 1x/2x win to chase 4x/5x!
+    // Candidate is a Bot! Check if Normal/Master Mode bot decides to PASS on a 1x/2x win to chase 4x/5x!
     var candBot = state.bots[cand.botIdx];
     var passDecision = shouldBotPassForJackpot(candBot, flipped, cand.winInfo, cand.isDrawer);
     if (passDecision && passDecision.pass) {
@@ -5637,6 +6125,7 @@
 
     var fromRect = overrideFromRect || getStageRect(dom.botDiscardSlot);
     var picked = state.botDiscard.pop();
+    recordPublicAction('player', 'pick', picked);
     state.lastAcquireSource = 'pick';
     state.turnKnockBlocked = true; // Rule: Cannot knock from a discard pile!
     state.pickedCardId = picked.id; // Rule: Cannot discard the exact card picked from discard pile on the same turn!
@@ -5763,6 +6252,7 @@
     }
     state.busy = true;
     var kept = state.drawnCard;
+    recordPublicAction('player', 'keep', kept);
     flySpotlightToPlayerHand(kept, function () {
       state.busy = false;
       var thokWin = (wasThok && !state.turnKnockBlocked) ? evaluateWin(state.playerHand) : null;
@@ -6045,6 +6535,7 @@
       state.busy = true;
       var fromRect = (idx === 0) ? getStageRect(dom.playerDiscardSlot) : getBotDiscardTargetRect(idx - 1);
       var picked = leftPile.pop();
+      recordPublicAction('bot_' + idx, 'pick', picked);
       bot.hand.push(picked);
       setSingleBotSpeech(idx, 'เก็บ ' + cardText(picked) + ' จาก' + (idx === 0 ? 'คุณ' : state.bots[idx - 1].name));
       setStatus(bot.name + ' เก็บไพ่ ' + cardText(picked) + ' จาก' + feederLabel, false);
@@ -6202,6 +6693,9 @@
     state.busy = true;
     state.drawnCard = null;
     state.drawnOwner = null;
+    if (!botWinDraw) {
+      recordPublicAction('bot_' + idx, 'keep', flipped);
+    }
     bot.hand.push(flipped);
     renderTableCenter();
     renderBotHand(bc === 1 ? (bot.hand.length - 1) : undefined);
@@ -8556,6 +9050,59 @@
         state.bestNetWorth = curNet;
       }
       lastDisplayedPlayerCash = state.playerScore;
+      saveData();
+      syncTitleUI();
+      syncLobbyUI();
+    };
+
+    var onlineStatDedup = {};
+    window.recordOnlineStatEvent = function (evt) {
+      if (!evt || !evt.type) { return; }
+      var dKey = evt.key ? String(evt.key) : '';
+      if (dKey) {
+        if (onlineStatDedup[dKey]) { return; }
+        try {
+          if (window.sessionStorage && window.sessionStorage.getItem('ps_mp_stat_' + dKey)) {
+            onlineStatDedup[dKey] = true;
+            return;
+          }
+          if (window.sessionStorage) {
+            window.sessionStorage.setItem('ps_mp_stat_' + dKey, '1');
+          }
+        } catch (e) { }
+        onlineStatDedup[dKey] = true;
+      }
+      if (!state.stats) { state.stats = buildDefaultStats(); }
+      state.hasSave = true;
+
+      if (evt.type === 'tong') {
+        state.stats.tongCount = (state.stats.tongCount || 0) + 1;
+      } else if (evt.type === 'win') {
+        state.totalWins = (state.totalWins || 0) + 1;
+        state.stats.totalGames = Math.max((state.stats.totalGames || 0) + 1, state.totalWins);
+        if (evt.isCourtWin) {
+          state.stats.courtWins = (state.stats.courtWins || 0) + 1;
+        } else if (evt.isFlush) {
+          state.stats.flushWins = (state.stats.flushWins || 0) + 1;
+        } else if (evt.winType === 'kin') {
+          state.stats.kinWins = (state.stats.kinWins || 0) + 1;
+        } else {
+          state.stats.thokWins = (state.stats.thokWins || 0) + 1;
+        }
+        state.stats.winStreak = (state.stats.winStreak || 0) + 1;
+        if (state.stats.winStreak > (state.stats.bestStreak || 0)) {
+          state.stats.bestStreak = state.stats.winStreak;
+        }
+      } else if (evt.type === 'loss') {
+        state.stats.totalGames = (state.stats.totalGames || 0) + 1;
+        state.stats.losses = (state.stats.losses || 0) + 1;
+        state.stats.winStreak = 0;
+      } else if (evt.type === 'draw') {
+        state.stats.totalGames = (state.stats.totalGames || 0) + 1;
+        state.stats.draws = (state.stats.draws || 0) + 1;
+        state.stats.winStreak = 0;
+      }
+
       saveData();
       syncTitleUI();
       syncLobbyUI();
