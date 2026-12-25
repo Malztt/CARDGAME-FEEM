@@ -1191,7 +1191,7 @@
       return;
     }
     var xhr = new XMLHttpRequest();
-    xhr.open('GET', 'assets/voice/' + key + '.mp3?v=465', true);
+    xhr.open('GET', 'assets/voice/' + key + '.mp3?v=471', true);
     xhr.responseType = 'arraybuffer';
     xhr.onload = function () {
       if (xhr.status >= 200 && xhr.status < 300 && xhr.response) {
@@ -1220,7 +1220,7 @@
     stopVoicePlayback();
     var mySeq = voicePlaySeq;
     voiceQueue = keys.slice();
-    var rateVal = (mood === 'excited') ? 1.15 : ((mood === 'oops') ? 1.06 : 1.12);
+    var rateVal = 1.0;
 
     function playNextHtml5(key) {
       if (typeof window.Audio !== 'function') { return; }
@@ -1232,12 +1232,12 @@
         };
         voiceAudioEl.onloadedmetadata = function () {
           try {
-            if ('preservesPitch' in voiceAudioEl) { voiceAudioEl.preservesPitch = false; }
-            if ('webkitPreservesPitch' in voiceAudioEl) { voiceAudioEl.webkitPreservesPitch = false; }
+            if ('preservesPitch' in voiceAudioEl) { voiceAudioEl.preservesPitch = true; }
+            if ('webkitPreservesPitch' in voiceAudioEl) { voiceAudioEl.webkitPreservesPitch = true; }
             voiceAudioEl.playbackRate = rateVal;
           } catch (eR) { /* ignore */ }
         };
-        voiceAudioEl.src = 'assets/voice/' + key + '.mp3?v=465';
+        voiceAudioEl.src = 'assets/voice/' + key + '.mp3?v=471';
         var pr = voiceAudioEl.play();
         if (pr && pr.catch) { pr.catch(function () { }); }
       } catch (eH) { /* ignore */ }

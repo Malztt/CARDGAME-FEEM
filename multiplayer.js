@@ -149,7 +149,7 @@
     mpVoiceSeq += 1;
     var seq = mpVoiceSeq;
     mpVoiceQueue = keys.slice();
-    var rateVal = (mood === 'excited') ? 1.15 : ((mood === 'oops') ? 1.06 : 1.12);
+    var rateVal = 1.0;
     if (mpVoiceEl) {
       try { mpVoiceEl.onended = null; mpVoiceEl.pause(); } catch (e0) { /* ignore */ }
     }
@@ -164,12 +164,12 @@
         };
         mpVoiceEl.onloadedmetadata = function () {
           try {
-            if ('preservesPitch' in mpVoiceEl) { mpVoiceEl.preservesPitch = false; }
-            if ('webkitPreservesPitch' in mpVoiceEl) { mpVoiceEl.webkitPreservesPitch = false; }
+            if ('preservesPitch' in mpVoiceEl) { mpVoiceEl.preservesPitch = true; }
+            if ('webkitPreservesPitch' in mpVoiceEl) { mpVoiceEl.webkitPreservesPitch = true; }
             mpVoiceEl.playbackRate = rateVal;
           } catch (eR) { /* ignore */ }
         };
-        mpVoiceEl.src = 'assets/voice/' + k + '.mp3?v=422';
+        mpVoiceEl.src = 'assets/voice/' + k + '.mp3?v=471';
         var pr = mpVoiceEl.play();
         if (pr && pr.catch) { pr.catch(function () {}); }
       } catch (e1) { /* ignore */ }
